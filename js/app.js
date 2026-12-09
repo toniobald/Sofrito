@@ -378,6 +378,9 @@ function puntoNube() {
 function bloqueNube() {
   var e = NUBE.estado(), r = NUBE.repo(), x = "";
   if (!r) {
+    var vieja = NUBE.antigua();
+    if (vieja && !UI.nb.repo && !UI.nb.token) UI.nb = { repo: vieja.repo, token: vieja.token };
+    if (vieja) x += '<p class="peq" style="margin:0 0 12px;color:var(--ok)"><b>He encontrado en este móvil la conexión de la Sofrito antigua.</b> Ya está rellenada: pulsa Conectar.</p>';
     x += '<p class="peq mut" style="margin:0 0 12px">Como en Okane: esta app es la carcasa pública y tus datos van a un repositorio privado tuyo. Si cambias de móvil, conectas el mismo repositorio y aparece todo.</p>';
     x += '<label class="nube-c"><span>Repositorio privado</span><input id="nb-repo" placeholder="usuario/Sofrito-Datos" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(UI.nb.repo || "") + '"></label>';
     x += '<label class="nube-c"><span>Token de acceso</span><input id="nb-token" type="password" placeholder="github_pat_…" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(UI.nb.token || "") + '"></label>';

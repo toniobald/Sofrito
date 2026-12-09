@@ -98,7 +98,11 @@ var NUBE = (function () {
     if (conexion()) { est.fase = "ok"; sync(); }
     addEventListener("online", function () { sync(); });
   }
+  /* La Sofrito antigua guardaba su conexión en otra clave de este mismo móvil: se reutiliza si existe */
+  function antigua() {
+    try { var c = JSON.parse(localStorage.getItem("sofrito-conexion-v1")); return c && c.repo && c.token ? { repo: c.repo, token: c.token } : null; } catch (e) { return null; }
+  }
   function repo() { var c = conexion(); return c ? c.repo : null; }
 
-  return { iniciar: iniciar, sync: sync, marcar: marcar, conectar: conectar, desconectar: desconectar, estado: function () { return est; }, repo: repo, pendiente: function () { return ls(KP) === "1"; } };
+  return { iniciar: iniciar, sync: sync, marcar: marcar, conectar: conectar, desconectar: desconectar, estado: function () { return est; }, antigua: antigua, repo: repo, pendiente: function () { return ls(KP) === "1"; } };
 })();
