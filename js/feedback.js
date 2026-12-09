@@ -24,7 +24,24 @@ var FX = (function () {
     o.connect(g); g.connect(a.destination);
     o.start(t); o.stop(t + dur + 0.02);
   }
-  function vibra(p) { if (S.cfg.vibra && navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} }
+  /* Vibración: Android usa navigator.vibrate; en iPhone (iOS 18+) se provoca el toque
+     háptico de un interruptor nativo oculto. Solo funciona dentro de un toque del usuario. */
+  var ultimo = 0;
+  function haptico() {
+    try {
+      var l = document.createElement("label"), i = document.createElement("input");
+      l.setAttribute("aria-hidden", "true"); l.style.display = "none";
+      i.type = "checkbox"; i.setAttribute("switch", ""); i.tabIndex = -1;
+      l.appendChild(i); document.head.appendChild(l); l.click(); document.head.removeChild(l);
+    } catch (e) {}
+  }
+  function vibra(p) {
+    if (!S.cfg.vibra) return;
+    if (navigator.vibrate) { try { navigator.vibrate(p || 8); } catch (e) {} return; }
+    var t = Date.now(); if (t - ultimo < 70) return; ultimo = t;
+    haptico();
+    if (Array.isArray(p) && p.length > 2) setTimeout(haptico, 140);
+  }
 
   var sonidos = {
     tap: function () { nota(900, 700, 0, 0.05, 0.035, "triangle"); vibra(6); },
