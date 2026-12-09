@@ -475,6 +475,7 @@ function vAjustes() {
   h += grupo("Copia en GitHub", '<div id="nube-blq">' + bloqueNube() + "</div>", !NUBE.repo(), puntoNube());
   x = '<p class="peq mut" style="margin:0 0 10px">Un archivo con todo, por si acaso. Guárdalo en Archivos o iCloud.</p><div class="fila"><button class="btn sec peq"' + attrs({ a: "exportar" }) + '>Exportar</button><button class="btn sec peq"' + attrs({ a: "importar" }) + '>Importar</button><button class="btn sec peq" style="color:var(--fuego)"' + attrs({ a: "borrar" }) + '>Borrar todo</button></div><input type="file" id="fimp" accept="application/json" hidden>';
   h += grupo("Archivo de copia", x);
+  h += '<p class="nota" id="version">Versión ' + esc(UI.version || "…") + "</p>";
   h += '<p class="nota">Proteína 190 g · grasa 75 g · hidratos = el resto. Revisa peso medio, cintura y rendimiento cada 2-3 semanas: si la cintura baja y mantienes cargas, no recortes más.</p>';
   return h;
 }
@@ -828,6 +829,19 @@ function iniciar() {
   render(true);
   intro();
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { autoPlanificar(); render(); NUBE.sync(); } });
-  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    /* updateViaCache "none": el propio sw.js tampoco sale de la caché. Al abrir o volver a la app se busca versión nueva,
+       y cuando la nueva toma el control se recarga una vez sola */
+    var tenia = !!navigator.serviceWorker.controller, recargada = false;
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
+      reg.update();
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) reg.update(); });
+    }).catch(function () {});
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (tenia && !recargada) { recargada = true; location.reload(); }
+    });
+    navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.version) { UI.version = e.data.version; var v = $("#version"); if (v) v.textContent = "Versión " + UI.version; } });
+    navigator.serviceWorker.ready.then(function (r) { if (r.active) r.active.postMessage("version"); });
+  }
 }
 document.addEventListener("DOMContentLoaded", iniciar);
