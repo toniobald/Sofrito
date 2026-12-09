@@ -8,7 +8,7 @@ function estadoInicial() {
     v: 1,
     cfg: {
       kcal: 2700, prot: 190, grasa: 75,
-      ajusteHC: true, postre: true, tandaDoble: true,
+      ajusteHC: true, postre: true, tandaDoble: true, sonido: true, vibra: true,
       cuotas: clone(CUOTAS_DEF),
       tiendas: clone(TIENDA_POR_SECCION),
       turnos: { m: clone(TURNOS.m.h), t: clone(TURNOS.t.h), n: clone(TURNOS.n.h), l: clone(TURNOS.l.h) },
@@ -434,4 +434,25 @@ function cantidad(id, q) {
   }
   if (q >= 1000) return num(q / 1000, 2) + " kg";
   return num(q, 0) + " g";
+}
+
+/* ---------- Progreso y racha ---------- */
+function diaCompleto(fecha) {
+  var d = deIso(fecha), sem = S.semanas[lunesDe(d)];
+  if (!sem) return false;
+  var dia = sem.dias[idxDia(d)];
+  return ["desayuno", "post", "comida", "cena"].every(function (k) { return dia.hecho[k] || dia.fuera[k]; });
+}
+function hechasDia(fecha) {
+  var d = deIso(fecha), sem = S.semanas[lunesDe(d)];
+  if (!sem) return 0;
+  var dia = sem.dias[idxDia(d)], n = 0;
+  ["desayuno", "post", "comida", "cena"].forEach(function (k) { if (dia.hecho[k] || dia.fuera[k]) n++; });
+  return n;
+}
+/* Días completos seguidos, contando hoy si ya está completo (si no, desde ayer) */
+function racha(hoyIso) {
+  var f = diaCompleto(hoyIso) ? hoyIso : sumaDias(hoyIso, -1), n = 0;
+  while (n < 400 && diaCompleto(f)) { n++; f = sumaDias(f, -1); }
+  return n;
 }
