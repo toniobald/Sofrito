@@ -366,3 +366,10 @@ details.aj[open] > .in { animation: subir .4s var(--spring); }
 @keyframes in-cae { from { transform: translateY(-110px) scale(.6); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
 @keyframes in-sube { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #intro { display: none; } }
+
+/* ---------- Copia en GitHub ---------- */
+.nube-pt { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-left: 10px; vertical-align: middle; flex: none; }
+.nube-c { display: block; margin-top: 10px; }
+.nube-c span { display: block; font-size: 13px; color: var(--mute); margin-bottom: 5px; }
+.nube-c input { width: 100%; height: 46px; border-radius: 14px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: 0 14px; font: 15px var(--mono); }
+.nube-c input:focus { outline: 2px solid var(--fuego); outline-offset: -1px; }

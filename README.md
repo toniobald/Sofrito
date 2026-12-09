@@ -11,3 +11,7 @@ App personal (PWA, sin servidor) para organizar la dieta según el turno de trab
 Los datos se guardan solo en el navegador (`localStorage`). Los macros son valores de referencia hasta que se editen con la etiqueta real.
 
 La versión anterior (método de contenido) está en `archivo/sofrito-contenido/`.
+
+## Datos
+
+Este repositorio es solo la carcasa pública: no contiene datos personales. Igual que Okane, la app guarda todo (objetivo, turnos, semanas, marcas, favoritos, etiquetas) en `datos.json` dentro de un repositorio privado propio (`Sofrito-Datos`), usando un token de acceso con permiso *Contents: Read and write* solo sobre ese repositorio. Se configura en Ajustes › Copia en GitHub. El token se queda en el móvil y no viaja ni en `datos.json` ni en Exportar.

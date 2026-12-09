@@ -21,7 +21,7 @@ var I = {
 };
 
 var TABS = ["hoy", "semana", "compra", "cocina", "ajustes"];
-var UI = { tab: "hoy", sem: null, plan: null, abiertas: {}, flash: null };
+var UI = { tab: "hoy", sem: null, plan: null, abiertas: {}, flash: null, nb: {} };
 var $ = function (s) { return document.querySelector(s); };
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function attrs(o) { var s = ""; for (var k in o) s += " data-" + k + '="' + esc(o[k]) + '"'; return s; }
@@ -371,6 +371,26 @@ function selDia(path, val) {
   return '<select class="sel"' + attrs({ cfg: path, tipo: "int" }) + ">" + DIAS.map(function (d, i) { return '<option value="' + i + '"' + (i === val ? " selected" : "") + ">" + d + "</option>"; }).join("") + "</select>";
 }
 function inHora(path, val) { return '<input class="inp time" type="time" value="' + esc(val) + '"' + attrs({ cfg: path, tipo: "str" }) + ">"; }
+function puntoNube() {
+  var e = NUBE.estado(), c = !NUBE.repo() ? "var(--line)" : e.fase === "error" ? "var(--fuego)" : e.fase === "ok" && !NUBE.pendiente() ? "var(--ok)" : "#E8A23A";
+  return '<span class="nube-pt" style="background:' + c + '"></span>';
+}
+function bloqueNube() {
+  var e = NUBE.estado(), r = NUBE.repo(), x = "";
+  if (!r) {
+    x += '<p class="peq mut" style="margin:0 0 12px">Como en Okane: esta app es la carcasa pública y tus datos van a un repositorio privado tuyo. Si cambias de móvil, conectas el mismo repositorio y aparece todo.</p>';
+    x += '<label class="nube-c"><span>Repositorio privado</span><input id="nb-repo" placeholder="usuario/Sofrito-Datos" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(UI.nb.repo || "") + '"></label>';
+    x += '<label class="nube-c"><span>Token de acceso</span><input id="nb-token" type="password" placeholder="github_pat_…" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(UI.nb.token || "") + '"></label>';
+    if (UI.nb.err) x += '<p class="peq" style="color:var(--fuego);margin:8px 0 0">' + esc(UI.nb.err) + "</p>";
+    x += '<button class="btn" style="margin-top:12px;width:100%"' + attrs({ a: "nube-conectar" }) + ">Conectar</button>";
+    x += '<p class="peq mut" style="margin:12px 0 0">Token: GitHub › Settings › Developer settings › Fine-grained tokens. Acceso solo a ese repositorio, permiso <b>Contents: Read and write</b>. Se guarda solo en este móvil.</p>';
+    return x;
+  }
+  var txt = e.fase === "subiendo" ? "Sincronizando…" : e.fase === "error" ? e.msg : e.fase === "offline" ? "Sin conexión: se subirá al volver" : NUBE.pendiente() ? "Cambios por subir" : e.hora ? "Al día · " + pad(e.hora.getHours()) + ":" + pad(e.hora.getMinutes()) : "Conectado";
+  x += '<div class="campo"><label>' + esc(r) + "<small" + (e.fase === "error" ? ' style="color:var(--fuego)"' : "") + ">" + esc(txt) + "</small></label>" + puntoNube() + "</div>";
+  x += '<div class="fila" style="margin-top:10px"><button class="btn sec peq"' + attrs({ a: "nube-sync" }) + ">Sincronizar ahora</button><button class=\"btn sec peq\" style=\"color:var(--fuego)\"" + attrs({ a: "nube-salir" }) + ">Desconectar</button></div>";
+  return x;
+}
 function grupo(titulo, contenido, abierto, extra) { return '<details class="aj"' + (abierto ? " open" : "") + "><summary>" + titulo + (extra || "") + '</summary><div class="in">' + contenido + "</div></details>"; }
 
 function vAjustes() {
@@ -448,8 +468,9 @@ function vAjustes() {
   S.veto.forEach(function (id) { x += '<div class="campo"><label>' + esc(plato(id).n) + '<small>vetado</small></label><button class="btn sec peq"' + attrs({ a: "veto", id: id }) + ">Recuperar</button></div>"; });
   h += grupo("Favoritos y vetados", x);
 
-  x = '<p class="peq mut" style="margin:0 0 10px">Tus datos viven solo en este móvil. Exporta de vez en cuando.</p><div class="fila"><button class="btn sec peq"' + attrs({ a: "exportar" }) + '>Exportar</button><button class="btn sec peq"' + attrs({ a: "importar" }) + '>Importar</button><button class="btn sec peq" style="color:var(--fuego)"' + attrs({ a: "borrar" }) + '>Borrar todo</button></div><input type="file" id="fimp" accept="application/json" hidden>';
-  h += grupo("Copia de seguridad", x);
+  h += grupo("Copia en GitHub", '<div id="nube-blq">' + bloqueNube() + "</div>", !NUBE.repo(), puntoNube());
+  x = '<p class="peq mut" style="margin:0 0 10px">Un archivo con todo, por si acaso. Guárdalo en Archivos o iCloud.</p><div class="fila"><button class="btn sec peq"' + attrs({ a: "exportar" }) + '>Exportar</button><button class="btn sec peq"' + attrs({ a: "importar" }) + '>Importar</button><button class="btn sec peq" style="color:var(--fuego)"' + attrs({ a: "borrar" }) + '>Borrar todo</button></div><input type="file" id="fimp" accept="application/json" hidden>';
+  h += grupo("Archivo de copia", x);
   h += '<p class="nota">Proteína 190 g · grasa 75 g · hidratos = el resto. Revisa peso medio, cintura y rendimiento cada 2-3 semanas: si la cintura baja y mantienes cargas, no recortes más.</p>';
   return h;
 }
@@ -676,6 +697,21 @@ var ACC = {
     var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "sofrito-" + iso(new Date()) + ".json"; a.click();
     return false;
   },
+  "nube-conectar": function () {
+    var repo = $("#nb-repo").value, token = $("#nb-token").value, bt = $("[data-a=nube-conectar]");
+    UI.nb = { repo: repo, token: token };
+    if (bt) { bt.textContent = "Conectando…"; bt.disabled = true; }
+    NUBE.conectar(repo, token).then(function (x) {
+      UI.nb = {}; render(); FX.s("logro");
+      toast(x === "bajado" ? "Datos cargados desde GitHub" : "Conectado · copia subida");
+    }, function (e) { UI.nb.err = e.message; render(); FX.s("uncheck"); });
+    return false;
+  },
+  "nube-sync": function () { NUBE.sync(); return false; },
+  "nube-salir": function () {
+    if (!confirm("¿Desconectar? Los datos se quedan en este móvil y en GitHub, pero dejan de sincronizarse.")) return false;
+    NUBE.desconectar(); return true;
+  },
   importar: function () { $("#fimp").click(); return false; },
   borrar: function () {
     if (!confirm("¿Borrar todos los datos de Sofrito en este móvil?")) return false;
@@ -777,10 +813,17 @@ function iniciar() {
     render();
   });
   $("#velo").addEventListener("click", function () { cerrarHoja(); });
+  NUBE.iniciar(function (cambiaronDatos) {
+    if (cambiaronDatos) { autoPlanificar(); render(); }
+    else if (NUBE.repo()) {
+      var b = $("#nube-blq"); if (b) b.innerHTML = bloqueNube();
+      var pt = $("summary .nube-pt"); if (pt) pt.outerHTML = puntoNube();
+    }
+  });
   autoPlanificar();
   render(true);
   intro();
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) { autoPlanificar(); render(); } });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { autoPlanificar(); render(); NUBE.sync(); } });
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
 }
 document.addEventListener("DOMContentLoaded", iniciar);
