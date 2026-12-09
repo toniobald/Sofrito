@@ -1,6 +1,6 @@
 /* Service worker: guarda la app (código, fuentes e iconos) para que funcione sin conexión. Nunca guarda tus datos.
    Sube VERSION cuando cambie cualquier archivo. */
-var VERSION = "cocina-1";
+var VERSION = "cocina-2";
 var CACHE = "sofrito-" + VERSION;
 var SHELL = ["./", "index.html", "css/app.css", "js/data.js", "js/engine.js", "js/app.js", "manifest.webmanifest",
   "icon-180.png", "icon-192.png", "icon-512.png", "fonts/syne-latin.woff2", "fonts/dm-sans-latin.woff2", "fonts/geist-mono-latin.woff2"];

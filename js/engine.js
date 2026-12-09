@@ -286,7 +286,7 @@ function ajustarHidratos(m, dia) {
   if (cfg.grasa) {
     var ac = aceite("comida"), an = aceite("cena");
     for (var g = 0; g < 8 && grasa() < cfg.grasa - 4; g++) {
-      var sig = ac[1] <= an[1] ? ac : an;
+      var sig = sumaMacros(m.comida.items).f <= sumaMacros(m.cena.items).f ? ac : an;
       if (sig[1] >= 20) sig = sig === ac ? an : ac;
       if (sig[1] >= 20) break;
       sig[1] += 5;
