@@ -387,7 +387,7 @@ function vAjustes() {
   h += grupo("Objetivo", x, true);
 
   x = campoSw("Sonidos", "Al marcar comidas, compra y logros", "sonido", c.sonido) +
-    campoSw("Vibración", "En iPhone el navegador no la permite", "vibra", c.vibra);
+    campoSw("Vibración", "Al tocar. En iPhone, toque háptico (iOS 18 o más)", "vibra", c.vibra);
   h += grupo("Sonido y vibración", x);
 
   var L = lunesDe(diaActivo());
@@ -694,12 +694,48 @@ function autoPlanificar() {
   if (pend && S.cal[pend]) { crearSemana(pend, S.cal[pend]); toast("Semana del " + fechaCorta(pend) + " planificada"); }
 }
 
+/* ---------- Intro: la sartén, los tres puntos y el saludo ---------- */
+function intro() {
+  var ov = document.getElementById("intro"); if (!ov) return;
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  scrollTo(0, 0);
+  if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) { ov.remove(); return; }
+  var d = diaActivo(), hr = ahora().getHours(), L = lunesDe(d), i = idxDia(d), sem = S.semanas[L];
+  var saludo = hr >= 6 && hr < 14 ? "Buenos <em>días</em>" : hr >= 14 && hr < 21 ? "Buenas <em>tardes</em>" : "Buenas <em>noches</em>";
+  var k = DIAS[i].toLowerCase() + " " + d.getDate(), linea, tc = "var(--fuego)";
+  if (!sem) linea = "Vamos a montar <b>tu semana</b>";
+  else {
+    var cd = comidasDia(L, i), T = TURNOS[cd.dia.t], sig = null;
+    k = (cd.dia.t === "l" ? "Día libre" : "Turno de " + T.n.toLowerCase()) + " · " + k;
+    tc = "var(--t-" + cd.dia.t + ")";
+    cd.lista.forEach(function (x) { if (!sig && !x.hecho && !x.fuera) sig = x; });
+    var nm = ahora().getHours() * 60 + ahora().getMinutes(); if (nm < 360) nm += 1440;
+    var sm = sig ? minutos(sig.hora) : 0; if (sm < 360) sm += 1440;
+    linea = sig ? (sm + 30 < nm ? "Tienes pendiente <b>" + etiquetaComida(sig, cd.dia)[0].toLowerCase() + "</b> de las <b>" : "Te toca <b>" + etiquetaComida(sig, cd.dia)[0].toLowerCase() + "</b> a las <b>") + esc(sig.hora) + "</b><span>" + esc(sig.ref.n) + "</span>"
+      : "Día <b>completo</b>. A descansar.";
+  }
+  ov.querySelector(".in-k").innerHTML = '<i style="background:' + tc + '"></i>' + esc(k);
+  ov.querySelector(".in-s").innerHTML = saludo;
+  ov.querySelector(".in-l").innerHTML = linea;
+  var hecho = false;
+  function salir() {
+    if (hecho) return; hecho = true;
+    ov.classList.add("fuera");
+    setTimeout(function () { scrollTo(0, 0); render(true); }, 380);
+    setTimeout(function () { ov.remove(); }, 900);
+  }
+  ov.addEventListener("click", salir);
+  setTimeout(salir, 2300);
+}
+
 /* ---------- Arranque ---------- */
 function iniciar() {
   cargar();
   document.addEventListener("click", function (ev) {
-    var el = ev.target.closest("[data-a],[data-tab]");
-    if (!el) return;
+    var el = ev.target.closest("[data-a],[data-tab],button,label,summary,a");
+    if (!el || el.closest("head")) return;
+    FX.vibra(8);
+    if (!el.dataset.a && !el.dataset.tab) return;
     if (el.dataset.tab && !el.dataset.a) {
       if (UI.tab !== el.dataset.tab) { UI.tab = el.dataset.tab; UI.plan = null; UI.sem = null; scrollTo(0, 0); FX.s("tab"); render(true); }
       return;
@@ -731,6 +767,7 @@ function iniciar() {
   $("#velo").addEventListener("click", function () { cerrarHoja(); });
   autoPlanificar();
   render(true);
+  intro();
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { autoPlanificar(); render(); } });
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(function () {});
 }
