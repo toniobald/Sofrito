@@ -1,7 +1,7 @@
 /* Sofrito · copia en un repositorio privado de GitHub (mismo esquema que Okane)
    - Este repo público es solo la carcasa: no lleva datos.
    - La conexión (repo + token) se guarda en este móvil, fuera del estado: no viaja en cocina.json ni en Exportar.
-   - cocina.json en el repo privado = todo el estado. Archivo propio: en Sofrito-Datos, datos.json es de la Sofrito antigua y no se toca.
+   - cocina.json en el repo privado = todo el estado. Archivo propio: no toca nada más del repo.
    - Contenido: (ajustes, objetivo, turnos, semanas, marcas, favoritos, etiquetas). */
 
 var NUBE = (function () {
