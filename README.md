@@ -14,4 +14,4 @@ La versión anterior (método de contenido) está en `archivo/sofrito-contenido/
 
 ## Datos
 
-Este repositorio es solo la carcasa pública: no contiene datos personales. Igual que Okane, la app guarda todo (objetivo, turnos, semanas, marcas, favoritos, etiquetas) en `cocina.json` dentro del repositorio privado `Sofrito-Datos` (el `datos.json` de ese repo es de la Sofrito antigua y no se toca), usando un token de acceso con permiso *Contents: Read and write* solo sobre ese repositorio. Se configura en Ajustes › Copia en GitHub. El token se queda en el móvil y no viaja ni en `cocina.json` ni en Exportar.
+Este repositorio es solo la carcasa pública: no contiene datos personales. Igual que Okane, la app guarda todo (objetivo, turnos, semanas, marcas, favoritos, etiquetas) en `cocina.json` dentro del repositorio privado `Sofrito-Datos` (lo de la Sofrito antigua está archivado en su carpeta `archivo-antigua/`), usando un token de acceso con permiso *Contents: Read and write* solo sobre ese repositorio. Se configura en Ajustes › Copia en GitHub. El token se queda en el móvil y no viaja ni en `cocina.json` ni en Exportar.

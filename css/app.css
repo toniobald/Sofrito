@@ -213,7 +213,10 @@ h3 { font: 700 16px/1.25 "DM Sans", sans-serif; margin: 0; }
 .dnum .g svg { width: 13px; height: 13px; }
 .slot { display: flex; align-items: center; gap: 10px; padding: 9px 0; width: 100%; text-align: left; border-top: 1px solid var(--line); }
 .slot:first-child { border-top: 0; padding-top: 0; }
-.slot .k { width: 52px; flex: none; font: 700 10px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+.slot .k { width: 62px; flex: none; font: 700 9.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--mute); }
+.slot .k b { display: block; font: 400 17px/1 var(--serif); letter-spacing: 0; color: var(--ink); margin-bottom: 3px; }
+.slot.k-desayuno .n, .slot.k-post .n { font-size: 16px; }
+.slot.hecho .n { text-decoration: line-through; text-decoration-color: var(--mute); color: var(--mute); }
 .slot .n { flex: 1; font: 400 19px/1.15 var(--serif); }
 .slot .b { display: flex; gap: 4px; }
 .mini { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; background: var(--paper2); color: var(--ink2); }

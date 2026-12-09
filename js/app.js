@@ -214,14 +214,15 @@ function vSemana() {
     var f = sumaDias(w, i), cd = comidasDia(w, i), porKey = {};
     cd.lista.forEach(function (x) { porKey[x.key] = x; });
     h += '<div id="d-' + i + '" class="card dcard t' + d.t + (f === hoyIso ? " hoy" : "") + '"><div class="dnum"><div class="n">' + deIso(f).getDate() + '</div><div class="l">' + DIAS[i].slice(0, 3) + '</div><span class="t">' + TURNOS[d.t].corto + "</span>" + (d.gym ? '<span class="g">' + I.gym + "</span>" : "") + "</div><div>";
-    ["comida", "cena"].forEach(function (k) {
-      var x = porKey[k], p = x.ref;
-      h += '<button class="slot"' + attrs({ a: "receta", l: w, i: i, k: k }) + '><span class="k">' + (k === "comida" ? "Comida" : "Cena") + '</span><span class="dot" style="background:' + COLORES_CAT[p.cat] + '"></span><span class="n">' + esc(p.n) + '</span><span class="b">' +
+    cd.lista.forEach(function (x) {
+      var k = x.key, p = x.ref, esPlato = x.tipo === "plato";
+      var color = esPlato ? COLORES_CAT[p.cat] : "var(--c-" + k + ")";
+      h += '<button class="slot k-' + k + (x.hecho ? " hecho" : "") + '"' + attrs({ a: "receta", l: w, i: i, k: k }) + '><span class="k"><b>' + esc(x.hora) + "</b>" + etiquetaComida(x, d)[0].replace("Merienda-cena", "Cena").replace("Post-entreno", "Post") + '</span><span class="dot" style="background:' + color + '"></span><span class="n">' + esc(p.n) + '</span><span class="b">' +
         (x.fuera ? '<span class="mini">' + I.fuera + "</span>" : "") +
-        (p.batch ? '<span class="mini tanda">' + I.tanda + "</span>" : "") +
+        (esPlato && p.batch ? '<span class="mini tanda">' + I.tanda + "</span>" : "") +
         (x.trabajo ? '<span class="mini">' + I.taper + "</span>" : "") + "</span></button>";
     });
-    h += '<div class="dextra">' + esc(desayuno(d.des).n) + " · " + esc(post(d.post).n) + "</div></div></div>";
+    h += "</div></div>";
   });
 
   var cuenta = {};
@@ -378,6 +379,9 @@ function puntoNube() {
 function bloqueNube() {
   var e = NUBE.estado(), r = NUBE.repo(), x = "";
   if (!r) {
+    var vieja = NUBE.antigua();
+    if (vieja && !UI.nb.repo && !UI.nb.token) UI.nb = { repo: vieja.repo, token: vieja.token };
+    if (vieja) x += '<p class="peq" style="margin:0 0 12px;color:var(--ok)"><b>He encontrado en este móvil la conexión de la Sofrito antigua.</b> Ya está rellenada: pulsa Conectar.</p>';
     x += '<p class="peq mut" style="margin:0 0 12px">Como en Okane: esta app es la carcasa pública y tus datos van a un repositorio privado tuyo. Si cambias de móvil, conectas el mismo repositorio y aparece todo.</p>';
     x += '<label class="nube-c"><span>Repositorio privado</span><input id="nb-repo" placeholder="usuario/Sofrito-Datos" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(UI.nb.repo || "") + '"></label>';
     x += '<label class="nube-c"><span>Token de acceso</span><input id="nb-token" type="password" placeholder="github_pat_…" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(UI.nb.token || "") + '"></label>';

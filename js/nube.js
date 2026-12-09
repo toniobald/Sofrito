@@ -1,7 +1,7 @@
 /* Sofrito · copia en un repositorio privado de GitHub (mismo esquema que Okane)
    - Este repo público es solo la carcasa: no lleva datos.
    - La conexión (repo + token) se guarda en este móvil, fuera del estado: no viaja en cocina.json ni en Exportar.
-   - cocina.json en el repo privado = todo el estado. Archivo propio: en Sofrito-Datos, datos.json es de la Sofrito antigua y no se toca.
+   - cocina.json en el repo privado = todo el estado. Archivo propio: no toca nada más del repo.
    - Contenido: (ajustes, objetivo, turnos, semanas, marcas, favoritos, etiquetas). */
 
 var NUBE = (function () {
@@ -98,7 +98,11 @@ var NUBE = (function () {
     if (conexion()) { est.fase = "ok"; sync(); }
     addEventListener("online", function () { sync(); });
   }
+  /* La Sofrito antigua guardaba su conexión en otra clave de este mismo móvil: se reutiliza si existe */
+  function antigua() {
+    try { var c = JSON.parse(localStorage.getItem("sofrito-conexion-v1")); return c && c.repo && c.token ? { repo: c.repo, token: c.token } : null; } catch (e) { return null; }
+  }
   function repo() { var c = conexion(); return c ? c.repo : null; }
 
-  return { iniciar: iniciar, sync: sync, marcar: marcar, conectar: conectar, desconectar: desconectar, estado: function () { return est; }, repo: repo, pendiente: function () { return ls(KP) === "1"; } };
+  return { iniciar: iniciar, sync: sync, marcar: marcar, conectar: conectar, desconectar: desconectar, estado: function () { return est; }, antigua: antigua, repo: repo, pendiente: function () { return ls(KP) === "1"; } };
 })();
