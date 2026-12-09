@@ -1,10 +1,11 @@
 /* Sofrito · copia en un repositorio privado de GitHub (mismo esquema que Okane)
    - Este repo público es solo la carcasa: no lleva datos.
-   - La conexión (repo + token) se guarda en este móvil, fuera del estado: no viaja en datos.json ni en Exportar.
-   - datos.json en el repo privado = todo el estado (ajustes, objetivo, turnos, semanas, marcas, favoritos, etiquetas). */
+   - La conexión (repo + token) se guarda en este móvil, fuera del estado: no viaja en cocina.json ni en Exportar.
+   - cocina.json en el repo privado = todo el estado. Archivo propio: en Sofrito-Datos, datos.json es de la Sofrito antigua y no se toca.
+   - Contenido: (ajustes, objetivo, turnos, semanas, marcas, favoritos, etiquetas). */
 
 var NUBE = (function () {
-  var KC = "sofrito-conexion", KS = "sofrito-sha", KP = "sofrito-pendiente", ARCH = "datos.json";
+  var KC = "sofrito-conexion", KS = "sofrito-sha", KP = "sofrito-pendiente", ARCH = "cocina.json";
   var est = { fase: "sin", msg: "", hora: null }, ocupado = false, tm = null, aviso = function () {};
 
   function conexion() { try { return JSON.parse(localStorage.getItem(KC)); } catch (e) { return null; } }
@@ -20,7 +21,11 @@ var NUBE = (function () {
       if (r.status === 404) return null;
       if (r.status === 401 || r.status === 403) throw new Error("El token no es válido o no tiene acceso a ese repositorio.");
       if (!r.ok) throw new Error("GitHub respondió " + r.status + ".");
-      return r.json().then(function (j) { return { datos: JSON.parse(b64d(j.content)), sha: j.sha }; });
+      return r.json().then(function (j) {
+        var d = JSON.parse(b64d(j.content));
+        if (!d || !d.cfg || !d.semanas) throw new Error(ARCH + " no tiene el formato de Sofrito. No lo toco.");
+        return { datos: d, sha: j.sha };
+      });
     });
   }
   function escribir(c, sha) {
