@@ -720,9 +720,21 @@ function intro() {
   var hecho = false;
   function salir() {
     if (hecho) return; hecho = true;
+    /* Un círculo a pantalla completa, encogido sobre la sartén, que crece solo con transform:
+       se rasteriza una vez a tamaño real y la GPU lo escala sin saltos */
+    var ola = ov.querySelector(".in-ola"), r = ov.querySelector(".in-sarten").getBoundingClientRect();
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var radio = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) + 4;
+    ola.style.cssText = "left:" + (cx - radio) + "px;top:" + (cy - radio) + "px;width:" + radio * 2 + "px;height:" + radio * 2 + "px;transition:none;transform:scale(" + (r.width * 0.5 / radio).toFixed(4) + ")";
+    ola.getBoundingClientRect();
     ov.classList.add("fuera");
-    setTimeout(function () { scrollTo(0, 0); render(true); }, 380);
-    setTimeout(function () { ov.remove(); }, 900);
+    requestAnimationFrame(function () { ola.style.transition = ""; ola.style.transform = "scale(1)"; });
+    /* Hoy se pinta cuando la pantalla ya está entera en naranja, no durante el crecimiento */
+    setTimeout(function () {
+      scrollTo(0, 0); render(true);
+      requestAnimationFrame(function () { ov.classList.add("sale"); });
+    }, 600);
+    setTimeout(function () { ov.remove(); }, 1150);
   }
   ov.addEventListener("click", salir);
   setTimeout(salir, 2300);
