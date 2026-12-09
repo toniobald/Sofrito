@@ -1,0 +1,437 @@
+/* Sofrito · motor: estado, fechas, rotación semanal, ajuste de raciones, compra y tanda. */
+
+var KEY = "sofrito-cocina-v1";
+
+/* ---------- Estado ---------- */
+function estadoInicial() {
+  return {
+    v: 1,
+    cfg: {
+      kcal: 2700, prot: 190, grasa: 75,
+      ajusteHC: true, postre: true, tandaDoble: true,
+      cuotas: clone(CUOTAS_DEF),
+      tiendas: clone(TIENDA_POR_SECCION),
+      turnos: { m: clone(TURNOS.m.h), t: clone(TURNOS.t.h), n: clone(TURNOS.n.h), l: clone(TURNOS.l.h) },
+      compra: clone(COMPRA_DEF),
+      planDia: 4, planHora: "18:00",
+      libres: [5, 6], gymDias: [0, 1, 3, 4],
+      alimentos: {}
+    },
+    semanas: {}, cal: {}, compra: {}, tanda: {}, tapers: [], fav: [], veto: []
+  };
+}
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+var S;
+function cargar() {
+  var base = estadoInicial();
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (raw) {
+      var d = JSON.parse(raw);
+      for (var k in d) base[k] = d[k];
+      var cfg0 = estadoInicial().cfg;
+      for (var c in cfg0) if (base.cfg[c] === undefined) base.cfg[c] = cfg0[c];
+      for (var q in CUOTAS_DEF) if (base.cfg.cuotas[q] === undefined) base.cfg.cuotas[q] = 0;
+    }
+  } catch (e) {}
+  S = base;
+  return S;
+}
+function guardar() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+
+/* ---------- Fechas (siempre locales) ---------- */
+function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+function pad(n) { return (n < 10 ? "0" : "") + n; }
+function deIso(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function sumaDias(s, n) { var d = deIso(s); d.setDate(d.getDate() + n); return iso(d); }
+function lunesDe(d) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); var w = (x.getDay() + 6) % 7; x.setDate(x.getDate() - w); return iso(x); }
+function idxDia(d) { return (d.getDay() + 6) % 7; }
+function minutos(h) { var p = (h || "00:00").split(":"); return (+p[0]) * 60 + (+p[1]); }
+var MESES_L = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+var MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+function fechaCorta(s) { var d = deIso(s); return d.getDate() + " " + MESES[d.getMonth()]; }
+
+/* ---------- Alimentos (con lo que haya editado el usuario) ---------- */
+function alimento(id) {
+  var a = ALIMENTOS[id], o = S.cfg.alimentos[id];
+  if (!o) return a;
+  var r = {}; for (var k in a) r[k] = a[k];
+  if (o.m) r.m = o.m;
+  if (o.packQ) r.pack = { q: o.packQ, n: (a.pack && a.pack.q === o.packQ) ? a.pack.n : "envase de " + o.packQ + (a.u === "ud" ? " " + (a.ul ? a.ul[1] : "uds") : " g"), pk: (a.pack && a.pack.pk) || ["envase", "envases"] };
+  if (o.src) r.src = o.src;
+  return r;
+}
+function kcalUnidad(id) { var a = alimento(id); return a.u === "ud" ? a.m.k : a.m.k / 100; }
+function macros(id, q) {
+  var a = alimento(id), f = a.u === "ud" ? q : q / 100;
+  return { k: a.m.k * f, p: a.m.p * f, c: a.m.c * f, f: a.m.f * f };
+}
+function sumaMacros(items) {
+  var t = { k: 0, p: 0, c: 0, f: 0 };
+  items.forEach(function (it) { var m = macros(it[0], it[1]); t.k += m.k; t.p += m.p; t.c += m.c; t.f += m.f; });
+  return t;
+}
+function carbsObjetivo() {
+  var c = S.cfg;
+  if (!c.kcal) return null;
+  return Math.max(0, Math.round((c.kcal - 4 * c.prot - 9 * c.grasa) / 4));
+}
+
+/* ---------- Azar con semilla ---------- */
+function rng(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function barajar(arr, r) { for (var i = arr.length - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; }
+function elegirPeso(lista, pesoFn, r) {
+  var tot = 0; lista.forEach(function (x) { tot += pesoFn(x); });
+  var u = r() * tot;
+  for (var i = 0; i < lista.length; i++) { u -= pesoFn(lista[i]); if (u <= 0) return lista[i]; }
+  return lista[lista.length - 1];
+}
+
+function plato(id) { for (var i = 0; i < PLATOS.length; i++) if (PLATOS[i].id === id) return PLATOS[i]; return null; }
+function desayuno(id) { for (var i = 0; i < DESAYUNOS.length; i++) if (DESAYUNOS[i].id === id) return DESAYUNOS[i]; return DESAYUNOS[0]; }
+function post(id) { for (var i = 0; i < POSTS.length; i++) if (POSTS[i].id === id) return POSTS[i]; return POSTS[0]; }
+
+/* ---------- Turnos y horario ---------- */
+function horario(t) { return S.cfg.turnos[t] || TURNOS[t].h; }
+function comeEnTrabajo(t, comida) { return TURNOS[t] && TURNOS[t].trabajo === comida; }
+function ordenComidas(t, gym) {
+  var h = horario(t);
+  var lista = ["desayuno", "post", "comida", "cena"];
+  /* Las horas de madrugada (antes de las 6) van al final del día */
+  function k(x) { var m = minutos(h[x]); return m < 360 ? m + 1440 : m; }
+  return lista.sort(function (a, b) { return k(a) - k(b); });
+}
+
+/* ---------- Generar semana ---------- */
+function platosSemanaAnterior(lunes) {
+  var prev = S.semanas[sumaDias(lunes, -7)], usados = {};
+  if (prev) prev.dias.forEach(function (d) { usados[d.comida] = 1; usados[d.cena] = 1; });
+  return usados;
+}
+
+function generarSemana(lunes, dias, extraSeed) {
+  var seed = hash(lunes + ":" + (extraSeed || 0));
+  var r = rng(seed);
+  var cfg = S.cfg, usados = platosSemanaAnterior(lunes);
+  var veto = {}; S.veto.forEach(function (v) { veto[v] = 1; });
+  var fav = {}; S.fav.forEach(function (v) { fav[v] = 1; });
+
+  /* 1. Categorías de la semana según cuotas (14 platos) */
+  var cats = [];
+  for (var c in cfg.cuotas) for (var i = 0; i < cfg.cuotas[c]; i++) cats.push(c);
+  barajar(cats, r);
+  if (cats.length > 14) cats = cats.slice(0, 14);
+  var relleno = ["pollo", "pavo", "ternera", "cerdo", "salmon", "blanco"];
+  var ri = 0;
+  while (cats.length < 14) { cats.push(relleno[ri % relleno.length]); ri++; }
+
+  var cuenta = {}; cats.forEach(function (x) { cuenta[x] = (cuenta[x] || 0) + 1; });
+
+  /* 2. Platos por categoría: las tandas cuentan doble */
+  function peso(p) { return (fav[p.id] ? 3 : 1) * (usados[p.id] ? 0.25 : 1); }
+  var raciones = [];
+  for (var cat in cuenta) {
+    var n = cuenta[cat];
+    var cand = PLATOS.filter(function (p) { return p.cat === cat && !veto[p.id]; });
+    if (!cand.length) cand = PLATOS.filter(function (p) { return p.cat === "pollo" && !veto[p.id]; });
+    if (!cand.length) cand = PLATOS.slice();
+    var puestos = {};
+    while (n > 0) {
+      var libres = cand.filter(function (p) { return !puestos[p.id]; });
+      if (!libres.length) { puestos = {}; libres = cand.slice(); }
+      var lotes = libres.filter(function (p) { return p.batch; });
+      var p;
+      if (cfg.tandaDoble && n >= 2 && lotes.length) {
+        p = elegirPeso(lotes, peso, r);
+        raciones.push({ id: p.id, lote: true }, { id: p.id, lote: true });
+        n -= 2;
+      } else {
+        p = elegirPeso(libres, peso, r);
+        raciones.push({ id: p.id, lote: false });
+        n -= 1;
+      }
+      puestos[p.id] = 1;
+    }
+  }
+
+  /* 3. Repartir en huecos (7 días × comida/cena) minimizando penalizaciones */
+  var huecos = [];
+  for (var d = 0; d < 7; d++) { huecos.push({ d: d, c: "comida" }); huecos.push({ d: d, c: "cena" }); }
+  function coste(orden) {
+    var s = 0;
+    for (var h = 0; h < 14; h++) {
+      var p = plato(orden[h].id), hu = huecos[h], t = dias[hu.d].t;
+      if (comeEnTrabajo(t, hu.c) && !p.taper) s += 100;
+      if (hu.c === "comida") {
+        var q = plato(orden[h + 1].id);
+        if (q.id === p.id) s += 50;
+        if (q.cat === p.cat) s += 8;
+        if (CATEGORIAS[q.cat].roja && CATEGORIAS[p.cat].roja) s += 6;
+      }
+      if (h + 1 < 14 && hu.c === "cena") {
+        var sig = plato(orden[h + 1].id);
+        if (sig.cat === p.cat) s += 2;
+      }
+    }
+    /* Las dos raciones de una tanda, separadas al menos 2 días */
+    var pos = {};
+    orden.forEach(function (x, h) { if (x.lote) (pos[x.id] = pos[x.id] || []).push(huecos[h].d); });
+    for (var id in pos) { var a = pos[id]; if (a.length > 1 && Math.abs(a[0] - a[1]) < 2) s += 6; }
+    return s;
+  }
+  var mejor = barajar(raciones.slice(), r), mc = coste(mejor);
+  for (var it = 0; it < 3000 && mc > 0; it++) {
+    var o = mejor.slice(), x = Math.floor(r() * 14), y = Math.floor(r() * 14);
+    var tmp = o[x]; o[x] = o[y]; o[y] = tmp;
+    var cc = coste(o);
+    if (cc <= mc) { mejor = o; mc = cc; }
+  }
+
+  /* 4. Desayunos y post-entrenos */
+  var desIdx = [];
+  DESAYUNOS.forEach(function (x) { for (var i = 0; i < x.peso; i++) desIdx.push(x.id); });
+  barajar(desIdx, r);
+  var postIdx = [];
+  POSTS.forEach(function (x) { for (var i = 0; i < x.peso; i++) postIdx.push(x.id); });
+  barajar(postIdx, r);
+
+  var semana = { id: lunes, seed: extraSeed || 0, creada: Date.now(), dias: [] };
+  for (var dd = 0; dd < 7; dd++) {
+    semana.dias.push({
+      t: dias[dd].t, gym: dias[dd].gym,
+      comida: mejor[dd * 2].id, cena: mejor[dd * 2 + 1].id,
+      des: desIdx[dd % desIdx.length], post: postIdx[dd % postIdx.length],
+      hecho: {}, fuera: {}
+    });
+  }
+  return semana;
+}
+
+function diasPorDefecto(turnoSemana) {
+  var cfg = S.cfg, r = [];
+  for (var d = 0; d < 7; d++) {
+    var libre = cfg.libres.indexOf(d) >= 0;
+    r.push({ t: libre ? "l" : turnoSemana, gym: cfg.gymDias.indexOf(d) >= 0 });
+  }
+  return r;
+}
+
+/* ---------- Comidas de un día, con raciones ajustadas ---------- */
+function comidasDia(lunes, i) {
+  var sem = S.semanas[lunes]; if (!sem) return null;
+  var dia = sem.dias[i], h = horario(dia.t);
+  var des = desayuno(dia.des), po = post(dia.post), pc = plato(dia.comida), pn = plato(dia.cena);
+  var m = {
+    desayuno: { key: "desayuno", ref: des, tipo: "des", items: des.ing.map(clone) },
+    post: { key: "post", ref: po, tipo: "post", items: po.ing.map(clone) },
+    comida: { key: "comida", ref: pc, tipo: "plato", items: pc.ing.map(clone) },
+    cena: { key: "cena", ref: pn, tipo: "plato", items: pn.ing.map(clone) }
+  };
+  m.comida.items.push(["fruta", 1, "x", "postre"]);
+  if (S.cfg.postre) m.cena.items.push(["skyr", 150, "x", "postre"]);
+
+  ajustarHidratos(m, dia);
+
+  var orden = ordenComidas(dia.t, dia.gym);
+  var lista = orden.map(function (k) {
+    var x = m[k];
+    x.hora = h[k];
+    x.trabajo = comeEnTrabajo(dia.t, k);
+    x.fuera = !!dia.fuera[k];
+    x.hecho = !!dia.hecho[k];
+    x.mac = sumaMacros(x.items);
+    return x;
+  });
+  var tot = { k: 0, p: 0, c: 0, f: 0 }, pendiente = false;
+  lista.forEach(function (x) {
+    if (x.fuera) { pendiente = true; return; }
+    tot.k += x.mac.k; tot.p += x.mac.p; tot.c += x.mac.c; tot.f += x.mac.f;
+  });
+  return { dia: dia, lista: lista, tot: tot, pendiente: pendiente, gymHora: h.gym };
+}
+
+function ajustarHidratos(m, dia) {
+  var cfg = S.cfg;
+  if (!cfg.ajusteHC || !cfg.kcal) return;
+  var pesos = { desayuno: 0.15, post: 0.25, comida: 0.3, cena: 0.3 };
+  function total() { var t = 0; for (var k in m) t += sumaMacros(m[k].items).k; return t; }
+  function itemHC(k) {
+    var its = m[k].items;
+    for (var i = 0; i < its.length; i++) if (its[i][2] === "c" && alimento(its[i][0]).sc) return its[i];
+    return null;
+  }
+  function fijar(it, q) {
+    var sc = alimento(it[0]).sc;
+    q = Math.round(q / sc.step) * sc.step;
+    it[1] = Math.max(sc.min, Math.min(sc.max, +q.toFixed(2)));
+  }
+  /* Primero la grasa: si el día se queda corto (proteínas magras), sube el aceite de oliva
+     de comida y cena de 5 en 5 g, hasta 20 g por plato. */
+  function grasa() { var t = 0; for (var k in m) t += sumaMacros(m[k].items).f; return t; }
+  function aceite(k) {
+    var its = m[k].items;
+    for (var i = 0; i < its.length; i++) if (its[i][0] === "aceite") return its[i];
+    var nuevo = ["aceite", 0, "x"]; its.push(nuevo); return nuevo;
+  }
+  if (cfg.grasa) {
+    var ac = aceite("comida"), an = aceite("cena");
+    for (var g = 0; g < 8 && grasa() < cfg.grasa - 4; g++) {
+      var sig = ac[1] <= an[1] ? ac : an;
+      if (sig[1] >= 20) sig = sig === ac ? an : ac;
+      if (sig[1] >= 20) break;
+      sig[1] += 5;
+    }
+    ["comida", "cena"].forEach(function (k) { m[k].items = m[k].items.filter(function (it) { return it[1] > 0; }); });
+  }
+  var diff = cfg.kcal - total();
+  var sumW = 0; for (var k in pesos) if (itemHC(k)) sumW += pesos[k];
+  if (!sumW) return;
+  for (var k2 in pesos) {
+    var it = itemHC(k2); if (!it) continue;
+    fijar(it, it[1] + (diff * pesos[k2] / sumW) / kcalUnidad(it[0]));
+  }
+  /* Afinado: paso a paso en comida y cena hasta quedar cerca */
+  for (var n = 0; n < 8; n++) {
+    diff = cfg.kcal - total();
+    var mejorIt = null, mejorErr = Math.abs(diff);
+    ["comida", "cena", "post"].forEach(function (k) {
+      var it2 = itemHC(k); if (!it2) return;
+      var sc = alimento(it2[0]).sc, paso = diff > 0 ? sc.step : -sc.step;
+      var nq = it2[1] + paso;
+      if (nq < sc.min || nq > sc.max) return;
+      var err = Math.abs(diff - paso * kcalUnidad(it2[0]));
+      if (err < mejorErr) { mejorErr = err; mejorIt = [it2, nq]; }
+    });
+    if (!mejorIt) break;
+    mejorIt[0][1] = +mejorIt[1].toFixed(2);
+  }
+}
+
+/* ---------- Lista de la compra ---------- */
+function necesidadesSemana(lunes) {
+  var tot = {};
+  for (var i = 0; i < 7; i++) {
+    var cd = comidasDia(lunes, i); if (!cd) return null;
+    cd.lista.forEach(function (x) {
+      if (x.fuera) return;
+      x.items.forEach(function (it) { tot[it[0]] = (tot[it[0]] || 0) + it[1]; });
+    });
+  }
+  return tot;
+}
+
+function redondeoCompra(id, q) {
+  var a = alimento(id);
+  if (a.u === "ud") return Math.ceil(q - 1e-9);
+  if (q <= 0) return 0;
+  var paso = q >= 1000 ? 100 : 50;
+  return Math.ceil(q / paso - 1e-9) * paso;
+}
+
+function listaCompra(lunes) {
+  var nec = necesidadesSemana(lunes); if (!nec) return null;
+  var st = S.compra[lunes] || { ok: {}, tengo: {} };
+  var items = [];
+  for (var id in nec) {
+    var a = alimento(id), q = nec[id], tengo = +st.tengo[id] || 0;
+    var falta = Math.max(0, q - tengo);
+    var it = { id: id, a: a, usa: q, tengo: tengo, falta: falta, ok: !!st.ok[id], desp: !!a.desp, tienda: S.cfg.tiendas[a.sec] || "Otro" };
+    if (a.pack && falta > 0) {
+      it.packs = Math.ceil(falta / a.pack.q - 1e-9);
+      it.sobra = it.packs * a.pack.q - falta;
+    }
+    it.compra = a.pack ? (it.packs || 0) * a.pack.q : redondeoCompra(id, falta);
+    items.push(it);
+  }
+  items.sort(function (x, y) {
+    var s = SECCION_ORDEN.indexOf(x.a.sec) - SECCION_ORDEN.indexOf(y.a.sec);
+    return s || x.a.n.localeCompare(y.a.n, "es");
+  });
+  return items;
+}
+
+/* ---------- Tanda de cocina ---------- */
+function infoCompra(lunes) {
+  /* La compra y la tanda de la semana W se hacen al final de la semana anterior,
+     con el turno que tengas esa semana. */
+  var prevL = sumaDias(lunes, -7), prev = S.semanas[prevL];
+  var t = prev ? turnoPrincipal(prev) : (S.cal[prevL] || null);
+  if (!t || t === "l") t = turnoPrincipal(S.semanas[lunes]) || "m";
+  var cf = S.cfg.compra[t] || COMPRA_DEF.m;
+  return {
+    turno: t,
+    compra: sumaDias(prevL, cf.compraDia), compraHora: cf.compraHora,
+    prep: sumaDias(prevL, cf.prepDia), prepHora: cf.prepHora
+  };
+}
+function turnoPrincipal(sem) {
+  if (!sem) return null;
+  var c = {}; sem.dias.forEach(function (d) { if (d.t !== "l") c[d.t] = (c[d.t] || 0) + 1; });
+  var best = null; for (var t in c) if (!best || c[t] > c[best]) best = t;
+  return best;
+}
+
+function tandaSemana(lunes) {
+  var sem = S.semanas[lunes]; if (!sem) return null;
+  var info = infoCompra(lunes);
+  var lotes = {};
+  for (var i = 0; i < 7; i++) {
+    var cd = comidasDia(lunes, i);
+    ["comida", "cena"].forEach(function (k) {
+      var x = null; cd.lista.forEach(function (y) { if (y.key === k) x = y; });
+      if (!x.ref.batch || x.fuera) return;
+      var L = lotes[x.ref.id] = lotes[x.ref.id] || { p: x.ref, raciones: [], items: {} };
+      var fecha = sumaDias(lunes, i);
+      var diasDesde = Math.round((deIso(fecha) - deIso(info.prep)) / 86400000);
+      L.raciones.push({ d: i, fecha: fecha, comida: k, donde: diasDesde <= 3 ? "nevera" : "congelador" });
+      x.items.forEach(function (it) { if (it[3] === "postre") return; L.items[it[0]] = (L.items[it[0]] || 0) + it[1]; });
+    });
+  }
+  var arr = []; for (var id in lotes) arr.push(lotes[id]);
+  return { info: info, lotes: arr };
+}
+
+/* Qué hay que sacar del congelador esta noche (para mañana) */
+function sacarCongelador(hoy) {
+  var man = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1);
+  var L = lunesDe(man), i = idxDia(man), t = tandaSemana(L);
+  if (!t) return [];
+  var r = [];
+  t.lotes.forEach(function (l) { l.raciones.forEach(function (x) { if (x.d === i && x.donde === "congelador") r.push({ p: l.p, comida: x.comida }); }); });
+  return r;
+}
+
+/* ¿Toca planificar la semana que viene? */
+function proximaPendiente(ahora) {
+  var L = lunesDe(ahora), sig = sumaDias(L, 7);
+  if (S.semanas[sig]) return null;
+  var desde = deIso(sumaDias(L, S.cfg.planDia));
+  var mm = minutos(S.cfg.planHora);
+  desde.setHours(Math.floor(mm / 60), mm % 60, 0, 0);
+  return ahora >= desde ? sig : null;
+}
+
+/* ---------- Formatos ---------- */
+function num(x, dec) { var f = Math.pow(10, dec || 0); return (Math.round(x * f) / f).toLocaleString("es-ES"); }
+function cantidad(id, q) {
+  var a = alimento(id);
+  if (a.u === "ud") {
+    var ent = Math.floor(q + 1e-9), fr = q - ent, s;
+    if (Math.abs(fr - 0.5) < 0.01) s = (ent ? ent + "½" : "½");
+    else s = num(q, 1);
+    var pl = q > 1 ? (a.ul ? a.ul[1] : "uds") : (a.ul ? a.ul[0] : "ud");
+    return s + " " + pl;
+  }
+  if (q >= 1000) return num(q / 1000, 2) + " kg";
+  return num(q, 0) + " g";
+}
