@@ -38,7 +38,11 @@ function cargar() {
   S = base;
   return S;
 }
-function guardar() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function guardar() {
+  S.actualizado = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+  if (typeof NUBE !== "undefined") NUBE.marcar();
+}
 
 /* ---------- Fechas (siempre locales) ---------- */
 function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
