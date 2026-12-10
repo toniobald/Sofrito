@@ -25,6 +25,7 @@ var TIENDA_POR_SECCION = {
 var ALIMENTOS = {
   /* Carnes (peso en crudo) */
   pollo:      { n: "Pechuga de pollo", sec: "carne", u: "g", est: "crudo", m: { k: 110, p: 23, c: 0, f: 1.5 } },
+  contramuslo:{ n: "Contramuslo de pollo deshuesado sin piel", sec: "carne", u: "g", est: "crudo", m: { k: 120, p: 19.5, c: 0, f: 4.5 }, nota: "Más jugoso que la pechuga. Pídelo sin piel." },
   pavo:       { n: "Pechuga de pavo (pieza)", sec: "carne", u: "g", est: "crudo", m: { k: 105, p: 23.5, c: 0, f: 1 } },
   pavo_pic:   { n: "Pavo picado", sec: "carne", u: "g", est: "crudo", m: { k: 120, p: 21, c: 0, f: 4 } },
   ternera:    { n: "Filete de ternera magra", sec: "carne", u: "g", est: "crudo", m: { k: 120, p: 21.5, c: 0, f: 4 } },
@@ -44,6 +45,7 @@ var ALIMENTOS = {
   /* Huevos y lácteos */
   huevo:      { n: "Huevos", sec: "huevos", u: "ud", ul: ["huevo", "huevos"], est: "envase", m: { k: 78, p: 6.9, c: 0.4, f: 5.3 }, pack: { q: 6, n: "caja de 6", pk: ["caja", "cajas"] }, cn: "" },
   claras:     { n: "Claras de huevo (brick)", sec: "huevos", u: "g", est: "envase", m: { k: 52, p: 11, c: 0.7, f: 0.2 } },
+  mozzarella: { n: "Mozzarella rallada light", sec: "huevos", u: "g", est: "envase", m: { k: 165, p: 20, c: 1.5, f: 9 }, pack: { q: 150, n: "bolsa de ~150 g", pk: ["bolsa", "bolsas"] } },
   skyr:       { n: "Skyr natural", sec: "huevos", u: "g", est: "envase", m: { k: 63, p: 11, c: 4, f: 0.2 } },
   batido:     { n: "Queso fresco batido 0 %", sec: "huevos", u: "g", est: "envase", m: { k: 46, p: 8, c: 3.5, f: 0.2 } },
   yogur:      { n: "Yogur natural 0 %", sec: "huevos", u: "g", est: "envase", m: { k: 40, p: 4.5, c: 5.5, f: 0.1 } },
@@ -61,6 +63,10 @@ var ALIMENTOS = {
                 pack: { q: 8, n: "paquete de 8", pk: ["paquete", "paquetes"] }, sc: { step: 1, min: 1, max: 4 }, nota: "Tortilla mediana de ~40 g." },
   pita:       { n: "Pan de pita integral", sec: "pan", u: "ud", ul: ["pita", "pitas"], cn: "", est: "envase", m: { k: 180, p: 6.5, c: 34, f: 1.5 },
                 pack: { q: 6, n: "paquete de 6", pk: ["paquete", "paquetes"] }, sc: { step: 0.5, min: 1, max: 3 }, nota: "Pita de ~70 g." },
+  pan_burger: { n: "Pan de hamburguesa integral", sec: "pan", u: "ud", ul: ["pan", "panes"], cn: "de hamburguesa", est: "envase", m: { k: 160, p: 6, c: 28, f: 2.5 },
+                pack: { q: 4, n: "paquete de 4", pk: ["paquete", "paquetes"] }, sc: { step: 1, min: 1, max: 2 }, nota: "Pan de ~60 g." },
+  cornflakes: { n: "Copos de maíz sin azúcar (cornflakes)", sec: "desp", u: "g", est: "envase", m: { k: 378, p: 7, c: 84, f: 0.9 },
+                pack: { q: 500, n: "caja de ~500 g", pk: ["caja", "cajas"] }, desp: true, nota: "Los de «sin azúcar añadido». Triturados son el pan rallado más crujiente." },
   avena:      { n: "Copos de avena", sec: "desp", u: "g", est: "crudo", m: { k: 375, p: 13, c: 60, f: 7 }, pack: { q: 500, n: "paquete de 500 g", pk: ["paquete", "paquetes"] }, sc: { step: 10, min: 30, max: 100 }, desp: true },
   crema_arroz:{ n: "Crema de arroz", sec: "desp", u: "g", est: "crudo", m: { k: 370, p: 7, c: 80, f: 1 }, sc: { step: 10, min: 30, max: 100 }, desp: true },
 

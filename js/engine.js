@@ -8,7 +8,7 @@ function estadoInicial() {
     v: 1,
     cfg: {
       kcal: 2700, prot: 190, grasa: 75,
-      ajusteHC: true, postre: true, tandaDoble: true, maxMin: 30, sonido: true, vibra: true,
+      ajusteHC: true, postre: true, tandaDoble: true, maxMin: 30, caprichos: true, sonido: true, vibra: true,
       cuotas: clone(CUOTAS_DEF),
       tiendas: clone(TIENDA_POR_SECCION),
       turnos: { m: clone(TURNOS.m.h), t: clone(TURNOS.t.h), n: clone(TURNOS.n.h), l: clone(TURNOS.l.h) },
@@ -147,7 +147,7 @@ function generarSemana(lunes, dias, extraSeed) {
   for (var cat in cuenta) {
     var n = cuenta[cat];
     var tope = cfg.maxMin || 30;
-    var cand = PLATOS.filter(function (p) { return p.cat === cat && !veto[p.id] && p.min <= tope; });
+    var cand = PLATOS.filter(function (p) { return p.cat === cat && !veto[p.id] && p.min <= tope && (cfg.caprichos !== false || !p.fake); });
     if (!cand.length) cand = PLATOS.filter(function (p) { return p.cat === cat && !veto[p.id]; });
     if (!cand.length) cand = PLATOS.filter(function (p) { return p.cat === "pollo" && !veto[p.id]; });
     if (!cand.length) cand = PLATOS.slice();
