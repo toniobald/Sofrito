@@ -376,3 +376,13 @@ details.aj[open] > .in { animation: subir .4s var(--spring); }
 .nube-c span { display: block; font-size: 13px; color: var(--mute); margin-bottom: 5px; }
 .nube-c input { width: 100%; height: 46px; border-radius: 14px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); padding: 0 14px; font: 15px var(--mono); }
 .nube-c input:focus { outline: 2px solid var(--fuego); outline-offset: -1px; }
+
+/* ---------- Recetas: estilo, especias, antes y truco ---------- */
+.chip.co { background: var(--ink); color: var(--paper); }
+.chip.esp { height: 28px; font-size: 13px; background: var(--fuego-s); color: var(--ink); }
+.caja { border-radius: 16px; padding: 12px 14px; margin-top: 14px; font-size: 14.5px; line-height: 1.45; }
+.caja b { display: block; font: 700 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 5px; }
+.caja.prev { background: var(--paper2); }
+.caja.prev b { color: var(--c-cena); }
+.caja.truco { background: color-mix(in srgb, var(--c-desayuno) 18%, transparent); margin: 0 0 16px; }
+.caja.truco b { color: #B07A00; }
