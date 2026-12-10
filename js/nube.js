@@ -7,6 +7,8 @@
 var NUBE = (function () {
   var KC = "sofrito-conexion", KS = "sofrito-sha", KP = "sofrito-pendiente", ARCH = "cocina.json";
   var est = { fase: "sin", msg: "", hora: null }, ocupado = false, tm = null, aviso = function () {};
+  /* gen cuenta los guardados: si llega uno mientras se sube otro, al acabar se vuelve a subir */
+  var gen = 0, otraVez = false, conflictos = 0;
 
   function conexion() { try { return JSON.parse(localStorage.getItem(KC)); } catch (e) { return null; } }
   function url(c) { return "https://api.github.com/repos/" + c.repo + "/contents/" + ARCH; }
@@ -40,7 +42,8 @@ var NUBE = (function () {
     });
   }
   function aplicar(d) {
-    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+    /* Antes de sustituir lo de este móvil, se guarda una copia por si acaso */
+    try { localStorage.setItem("sofrito-respaldo", localStorage.getItem(KEY) || ""); localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
     cargar();
     aviso(true);
   }
@@ -51,24 +54,31 @@ var NUBE = (function () {
     var c = conexion();
     if (!c || ocupado) return Promise.resolve();
     if (!navigator.onLine) { fase("offline"); return Promise.resolve(); }
-    ocupado = true; fase("subiendo");
+    ocupado = true; otraVez = false; fase("subiendo");
+    var g = gen;
+    function subido(sha) { ls(KS, sha); if (gen === g) ls(KP, null); }
     return leer(c).then(function (r) {
       var pend = ls(KP) === "1", ultimo = ls(KS);
-      if (!r) return escribir(c, null).then(function (sha) { ls(KS, sha); ls(KP, null); });
+      if (!r) return escribir(c, null).then(subido);
       var remotoNuevo = r.sha !== ultimo;
       if (pend && (!remotoNuevo || (S.actualizado || 0) >= (r.datos.actualizado || 0)))
-        return escribir(c, r.sha).then(function (sha) { ls(KS, sha); ls(KP, null); });
+        return escribir(c, r.sha).then(subido);
       if (remotoNuevo) { aplicar(r.datos); ls(KS, r.sha); ls(KP, null); }
-    }).then(function () { ocupado = false; fase("ok"); }, function (e) {
+    }).then(function () {
+      ocupado = false; conflictos = 0; fase("ok");
+      if (otraVez || gen !== g) return sync();
+    }, function (e) {
       ocupado = false;
-      if (e.message === "conflicto") { setTimeout(sync, 800); return; }
-      fase("error", e.message || "Error de conexión.");
+      if (e.message === "conflicto" && ++conflictos <= 3) return new Promise(function (ok) { setTimeout(function () { ok(sync()); }, 800); });
+      conflictos = 0;
+      fase("error", e.message === "conflicto" ? "GitHub no deja guardar (conflicto). Prueba «Sincronizar ahora»." : e.message || "Error de conexión.");
     });
   }
 
   /* Cada guardado deja la copia pendiente y sube a los 1,5 s */
   function marcar() {
     if (!conexion()) return;
+    gen++; if (ocupado) otraVez = true;
     ls(KP, "1"); clearTimeout(tm); tm = setTimeout(sync, 1500);
   }
 
@@ -91,12 +101,13 @@ var NUBE = (function () {
       return escribir(c, null).then(function (sha) { ls(KS, sha); ls(KP, null); return "subido"; });
     }).then(function (x) { fase("ok"); return x; }, function (e) { ls(KC, null); fase("sin"); throw e; });
   }
-  function desconectar() { ls(KC, null); ls(KS, null); ls(KP, null); clearTimeout(tm); fase("sin"); }
+  function desconectar() { ls(KC, null); ls(KS, null); ls(KP, null); ls("sofrito-conexion-v1", null); clearTimeout(tm); fase("sin"); }
 
   function iniciar(cb) {
     aviso = cb || aviso;
-    if (conexion()) { est.fase = "ok"; sync(); }
     addEventListener("online", function () { sync(); });
+    if (conexion()) { est.fase = "ok"; return sync(); }
+    return Promise.resolve();
   }
   /* La Sofrito antigua guardaba su conexión en otra clave de este mismo móvil: se reutiliza si existe */
   function antigua() {

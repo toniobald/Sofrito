@@ -1,6 +1,6 @@
 /* Service worker: guarda la app (código, fuentes e iconos) para que funcione sin conexión. Nunca guarda tus datos.
    Sube VERSION cuando cambie cualquier archivo. */
-var VERSION = "fuego-16";
+var VERSION = "fuego-17";
 var CACHE = "sofrito-" + VERSION;
 var SHELL = ["./", "index.html", "css/app.css", "js/data.js", "js/recetas.js", "js/engine.js", "js/feedback.js", "js/nube.js", "js/app.js", "manifest.webmanifest",
   "icon-180.png", "icon-192.png", "icon-512.png", "fonts/instrument-serif-latin.woff2", "fonts/instrument-serif-italic-latin.woff2", "fonts/dm-sans-latin.woff2", "fonts/geist-mono-latin.woff2"];
@@ -27,3 +27,19 @@ self.addEventListener("fetch", function (e) {
   }));
 });
 self.addEventListener("message", function (e) { if (e.data === "version") e.source.postMessage({ version: VERSION }); });
+
+/* Avisos push (los manda avisos.yml desde tu repo privado) */
+self.addEventListener("push", function (e) {
+  var d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || "Sofrito", {
+    body: d.body || "", icon: "icon-192.png", badge: "icon-192.png", tag: d.key || undefined, data: { tab: d.tab || "hoy" }
+  }));
+});
+self.addEventListener("notificationclick", function (e) {
+  e.notification.close();
+  var tab = (e.notification.data && e.notification.data.tab) || "hoy", url = new URL("./?tab=" + tab, self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (cs) {
+    for (var i = 0; i < cs.length; i++) if ("focus" in cs[i]) { cs[i].postMessage({ tab: tab }); return cs[i].focus(); }
+    return self.clients.openWindow(url);
+  }));
+});

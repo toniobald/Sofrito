@@ -9,15 +9,16 @@ function estadoInicial() {
     cfg: {
       kcal: 2700, prot: 190, grasa: 75,
       ajusteHC: true, postre: true, tandaDoble: true, maxMin: 30, caprichos: true, sonido: true, vibra: true,
-      cuotas: clone(CUOTAS_DEF),
+      cuotas: clone(CUOTAS_DEF), cuotasV: 2,
       tiendas: clone(TIENDA_POR_SECCION),
       turnos: { m: clone(TURNOS.m.h), t: clone(TURNOS.t.h), n: clone(TURNOS.n.h), l: clone(TURNOS.l.h) },
       compra: clone(COMPRA_DEF),
       planDia: 4, planHora: "18:00",
       libres: [5, 6], gymDias: [0, 1, 3, 4],
-      alimentos: {}
+      alimentos: {},
+      avisos: { comidas: true, manana: true, compra: true, planificar: true }
     },
-    semanas: {}, cal: {}, compra: {}, tanda: {}, tapers: [], fav: [], veto: []
+    semanas: {}, cal: {}, compra: {}, tanda: {}, tapers: [], fav: [], veto: [], push: { subs: {} }
   };
 }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -33,6 +34,13 @@ function cargar() {
       var cfg0 = estadoInicial().cfg;
       for (var c in cfg0) if (base.cfg[c] === undefined) base.cfg[c] = cfg0[c];
       for (var q in CUOTAS_DEF) if (base.cfg.cuotas[q] === undefined) base.cfg.cuotas[q] = 0;
+      /* v2 de cuotas: menos cerdo, un huevo. Solo si nunca las has tocado. */
+      if (!base.cfg.cuotasV) {
+        var viejas = { ternera: 2, cerdo: 2, pollo: 3, pavo: 1, salmon: 2, blanco: 1, lata: 1, gambas: 1, legumbre: 1, huevo: 0, tofu: 0 }, igual = true;
+        for (var v in viejas) if ((base.cfg.cuotas[v] || 0) !== viejas[v]) igual = false;
+        if (igual) base.cfg.cuotas = clone(CUOTAS_DEF);
+        base.cfg.cuotasV = 2;
+      }
     }
   } catch (e) {}
   S = base;
@@ -101,15 +109,22 @@ function elegirPeso(lista, pesoFn, r) {
   return lista[lista.length - 1];
 }
 
-function plato(id) { for (var i = 0; i < PLATOS.length; i++) if (PLATOS[i].id === id) return PLATOS[i]; return null; }
+function plato(id) { for (var i = 0; i < PLATOS.length; i++) if (PLATOS[i].id === id) return PLATOS[i]; return PLATOS[0]; }
 function desayuno(id) { for (var i = 0; i < DESAYUNOS.length; i++) if (DESAYUNOS[i].id === id) return DESAYUNOS[i]; return DESAYUNOS[0]; }
 function post(id) { for (var i = 0; i < POSTS.length; i++) if (POSTS[i].id === id) return POSTS[i]; return POSTS[0]; }
 
 /* ---------- Turnos y horario ---------- */
 function horario(t) { return S.cfg.turnos[t] || TURNOS[t].h; }
+/* Tipo de horario de un día: el libre que sigue a una noche usa el horario «pn» */
+function tipoHorario(lunes, i) {
+  var sem = S.semanas[lunes], dia = sem.dias[i];
+  if (dia.t !== "l") return dia.t;
+  var ant = i > 0 ? sem.dias[i - 1] : (S.semanas[sumaDias(lunes, -7)] || { dias: [] }).dias[6];
+  return ant && ant.t === "n" ? "pn" : "l";
+}
 function comeEnTrabajo(t, comida) { return TURNOS[t] && TURNOS[t].trabajo === comida; }
-function ordenComidas(t, gym) {
-  var h = horario(t);
+function ordenComidas(t, gym, h) {
+  h = h || horario(t);
   var lista = ["desayuno", "post", "comida", "cena"];
   /* Las horas de madrugada (antes de las 6) van al final del día */
   function k(x) { var m = minutos(h[x]); return m < 360 ? m + 1440 : m; }
@@ -157,7 +172,7 @@ function generarSemana(lunes, dias, extraSeed) {
       if (!libres.length) { puestos = {}; libres = cand.slice(); }
       var lotes = libres.filter(function (p) { return p.batch; });
       var p;
-      if (cfg.tandaDoble && n >= 2 && lotes.length) {
+      if (cfg.tandaDoble && n >= 2 && lotes.length && r() < 0.6) {
         p = elegirPeso(lotes, peso, r);
         raciones.push({ id: p.id, lote: true }, { id: p.id, lote: true });
         n -= 2;
@@ -235,7 +250,7 @@ function diasPorDefecto(turnoSemana) {
 /* ---------- Comidas de un día, con raciones ajustadas ---------- */
 function comidasDia(lunes, i) {
   var sem = S.semanas[lunes]; if (!sem) return null;
-  var dia = sem.dias[i], h = horario(dia.t);
+  var dia = sem.dias[i], ht = tipoHorario(lunes, i), h = horario(ht);
   var des = desayuno(dia.des), po = post(dia.post), pc = plato(dia.comida), pn = plato(dia.cena);
   var m = {
     desayuno: { key: "desayuno", ref: des, tipo: "des", items: des.ing.map(clone) },
@@ -250,14 +265,18 @@ function comidasDia(lunes, i) {
 
   /* Comidas que no has cocinado tú, ya estimadas: la diferencia con lo previsto
      se compensa con el hidrato de las comidas que aún no has hecho */
-  var ext = dia.ext || {}, delta = 0;
-  for (var kk in m) if (dia.fuera[kk] && ext[kk] && ext[kk].mac) delta += ext[kk].mac.k - sumaMacros(m[kk].items).k;
+  var ext = dia.ext || {}, delta = 0, real = dia.real || {};
+  for (var kk in m) {
+    /* Lo ya marcado se queda con las cantidades que tenía al marcarlo */
+    if (dia.hecho[kk] && real[kk]) { delta += sumaMacros(real[kk]).k - sumaMacros(m[kk].items).k; m[kk].items = real[kk].map(clone); }
+    else if (dia.fuera[kk] && ext[kk] && ext[kk].mac) delta += ext[kk].mac.k - sumaMacros(m[kk].items).k;
+  }
   if (delta && S.cfg.ajusteHC && S.cfg.kcal) compensar(m, dia, delta);
 
-  var orden = ordenComidas(dia.t, dia.gym);
+  var orden = ordenComidas(dia.t, dia.gym, h);
   var lista = orden.map(function (k) {
     var x = m[k];
-    x.hora = h[k];
+    x.hora = h[k]; x.gymHora = h.gym;
     x.trabajo = comeEnTrabajo(dia.t, k);
     x.fuera = !!dia.fuera[k];
     x.hecho = !!dia.hecho[k];
@@ -270,13 +289,18 @@ function comidasDia(lunes, i) {
     if (x.fuera && !(x.ext && x.ext.mac)) { pendiente = true; return; }
     tot.k += x.mac.k; tot.p += x.mac.p; tot.c += x.mac.c; tot.f += x.mac.f;
   });
-  return { dia: dia, lista: lista, tot: tot, pendiente: pendiente, gymHora: h.gym };
+  var com = { k: 0, p: 0, c: 0, f: 0 };
+  lista.forEach(function (x) { if (x.hecho && (!x.fuera || (x.ext && x.ext.mac))) { com.k += x.mac.k; com.p += x.mac.p; com.c += x.mac.c; com.f += x.mac.f; } });
+  return { dia: dia, lista: lista, tot: tot, com: com, pendiente: pendiente, gymHora: h.gym, ht: ht };
 }
 
 function ajustarHidratos(m, dia) {
   var cfg = S.cfg;
   if (!cfg.ajusteHC || !cfg.kcal) return;
-  var pesos = { desayuno: 0.15, post: 0.25, comida: 0.3, cena: 0.3 };
+  /* Turno de noche: la comida de las 20:00 es la fuerte y la cena de las 03:00 la ligera */
+  var pesos = dia.t === "n" ? { desayuno: 0.15, post: 0.25, comida: 0.42, cena: 0.18 } : { desayuno: 0.15, post: 0.25, comida: 0.3, cena: 0.3 };
+  /* Sin gimnasio, la merienda no necesita tanto hidrato: pasa a comida y cena */
+  if (!dia.gym) { var sobra = pesos.post - 0.1; pesos.post = 0.1; pesos.comida += sobra / 2; pesos.cena += sobra / 2; }
   function total() { var t = 0; for (var k in m) t += sumaMacros(m[k].items).k; return t; }
   function itemHC(k) {
     var its = m[k].items;
@@ -298,10 +322,15 @@ function ajustarHidratos(m, dia) {
   }
   if (cfg.grasa) {
     var ac = aceite("comida"), an = aceite("cena");
+    /* Los caprichos ya llevan su grasa: como mucho 10 g de aceite añadido */
+    var noche = dia.t === "n";
+    /* Noche: la cena de las 03:00 es la ligera, el aceite va a la comida de las 20:00 */
+    var topeC = m.comida.ref.fake ? 10 : noche ? 25 : 20, topeN = m.cena.ref.fake || noche ? 10 : 20;
     for (var g = 0; g < 8 && grasa() < cfg.grasa - 4; g++) {
-      var sig = sumaMacros(m.comida.items).f <= sumaMacros(m.cena.items).f ? ac : an;
-      if (sig[1] >= 20) sig = sig === ac ? an : ac;
-      if (sig[1] >= 20) break;
+      var sig = noche ? (ac[1] < topeC ? ac : an) : sumaMacros(m.comida.items).f <= sumaMacros(m.cena.items).f ? ac : an;
+      function tope(x) { return x === ac ? topeC : topeN; }
+      if (sig[1] >= tope(sig)) sig = sig === ac ? an : ac;
+      if (sig[1] >= tope(sig)) break;
       sig[1] += 5;
     }
     ["comida", "cena"].forEach(function (k) { m[k].items = m[k].items.filter(function (it) { return it[1] > 0; }); });
@@ -328,9 +357,36 @@ function ajustarHidratos(m, dia) {
     if (!mejorIt) break;
     mejorIt[0][1] = +mejorIt[1].toFixed(2);
   }
+  /* Noche: pasa hidrato de la cena (03:00) a la comida (20:00) hasta que la cena quede
+     claramente más ligera, sin mover el total del día */
+  if (dia.t === "n") {
+    var hn = itemHC("cena"), hc = itemHC("comida");
+    for (var z = 0, bal = 0; hn && hc && z < 20; z++) {
+      if (sumaMacros(m.cena.items).k <= 0.65 * sumaMacros(m.comida.items).k) break;
+      var sn = alimento(hn[0]).sc, sc2 = alimento(hc[0]).sc;
+      if (hn[1] - sn.step < sn.min) break;
+      /* bal = kcal quitadas a la cena aún sin devolver a la comida */
+      var kin = sc2.step * kcalUnidad(hc[0]), kq = sn.step * kcalUnidad(hn[0]), pasos = Math.max(0, Math.round((bal + kq) / kin));
+      if (hc[1] + pasos * sc2.step > sc2.max) break;
+      hn[1] = +(hn[1] - sn.step).toFixed(2); hc[1] = +(hc[1] + pasos * sc2.step).toFixed(2); bal += kq - pasos * kin;
+    }
+  }
 }
 
 function compensar(m, dia, delta) {
+  /* Si te has pasado, primero fuera el aceite añadido por el ajuste de grasa */
+  if (delta > 0) {
+    ["cena", "comida"].forEach(function (k) {
+      if (delta <= 0 || dia.hecho[k] || dia.fuera[k]) return;
+      m[k].items.forEach(function (it) {
+        if (it[0] !== "aceite" || it[2] !== "x" || delta <= 0) return;
+        var quita = Math.max(0, Math.min(it[1] - 5, Math.ceil(delta / kcalUnidad("aceite") / 5) * 5));
+        it[1] -= quita; delta -= quita * kcalUnidad("aceite");
+      });
+      m[k].items = m[k].items.filter(function (it) { return it[1] > 0; });
+    });
+    if (delta <= 0) return;
+  }
   var pesos = { desayuno: 0.15, post: 0.25, comida: 0.3, cena: 0.3 }, sumW = 0, cand = [];
   for (var k in pesos) {
     if (dia.hecho[k] || dia.fuera[k]) continue;
@@ -474,9 +530,8 @@ function diaCompleto(fecha) {
   var d = deIso(fecha), sem = S.semanas[lunesDe(d)];
   if (!sem) return false;
   var dia = sem.dias[idxDia(d)];
-  /* Lo de fuera cuenta al marcarlo (antes contaba solo con apuntarlo; los días ya pasados se respetan) */
-  var pasado = fecha < iso(diaActivo());
-  return ["desayuno", "post", "comida", "cena"].every(function (k) { return dia.hecho[k] || (pasado && dia.fuera[k]); });
+  /* Para la racha basta con 3 de 4: olvidar marcar una no la rompe */
+  return hechasDia(fecha) >= 3;
 }
 function hechasDia(fecha) {
   var d = deIso(fecha), sem = S.semanas[lunesDe(d)];

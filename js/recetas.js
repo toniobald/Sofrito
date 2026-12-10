@@ -36,7 +36,7 @@ var ESPECIAS = {
 var PLATOS = [
   /* ======================= TERNERA ======================= */
   { id: "ternera_tiras", n: "Ternera salteada con pimientos y arroz", cat: "ternera", co: "Casera", min: 15, batch: true, taper: true,
-    ing: [["ternera", 200, "p"], ["arroz", 1, "c"], ["pimiento", 120, "v"], ["cebolla", 50, "v"], ["aceite", 10, "x"]],
+    ing: [["ternera", 175, "p"], ["arroz", 1, "c"], ["pimiento", 120, "v"], ["cebolla", 50, "v"], ["aceite", 10, "x"]],
     esp: ["ajo", "pimenton", "comino", "soja"],
     prev: "Aliño: 1 diente de ajo rallado, ½ cdta de pimentón, una pizca de comino y 1 cda de soja. Mézclalo con la carne en tiras mientras cortas la verdura.",
     pasos: ["Ternera en tiras finas contra la veta (así queda tierna) y al aliño.",
@@ -46,7 +46,7 @@ var PLATOS = [
     truco: "Para la tanda, saca la carne un pelín antes: al recalentar termina de hacerse." },
 
   { id: "bolonesa", n: "Pasta boloñesa de ternera", cat: "ternera", co: "Italiana", min: 30, batch: true, taper: true,
-    ing: [["ternera_pic", 200, "p"], ["pasta", 90, "c"], ["tomate_tr", 150, "x"], ["cebolla", 50, "v"], ["zanahoria", 50, "v"], ["aceite", 5, "x"]],
+    ing: [["ternera_pic", 175, "p"], ["pasta", 90, "c"], ["tomate_tr", 150, "x"], ["cebolla", 50, "v"], ["zanahoria", 50, "v"], ["aceite", 5, "x"]],
     esp: ["ajo", "oregano", "pimienta", "laurel"],
     pasos: ["Cebolla y ajo muy picados, zanahoria rallada. Sofríe 6 min con el aceite y una pizca de sal, a fuego medio.",
       "Sube el fuego, añade la carne y no la toques 2 min para que se dore. Luego desmenúzala y cocina hasta que no quede rosa, 4 min.",
@@ -55,7 +55,7 @@ var PLATOS = [
     truco: "La salsa congela de lujo. Haz la tanda solo de salsa y cuece la pasta en el momento: 10 min." },
 
   { id: "hamburguesas", n: "Hamburguesas con patatas al pimentón", cat: "ternera", co: "Americana", min: 25, batch: false, taper: false,
-    ing: [["ternera_pic", 200, "p"], ["patata", 300, "c"], ["ensalada", 100, "v"], ["tomate", 80, "v"], ["aceite", 5, "x"]],
+    ing: [["ternera_pic", 175, "p"], ["patata", 300, "c"], ["ensalada", 100, "v"], ["tomate", 80, "v"], ["aceite", 5, "x"]],
     esp: ["pimenton", "ajo_polvo", "mostaza"],
     pasos: ["Patata en dados con el aceite, sal y pimentón.",
       { t: "Patatas:", af: "200 °C · 18-20 min, agitando a mitad", ho: "220 °C · 30 min" },
@@ -63,7 +63,7 @@ var PLATOS = [
       { t: "Hamburguesas:", af: "190 °C · 10 min (los últimos 10 de las patatas, en otra rejilla o después)", ho: "plancha 3-4 min por lado" }] },
 
   { id: "filete_batata", n: "Filete con chimichurri, batata y judías", cat: "ternera", co: "Argentina", min: 20, batch: false, taper: true,
-    ing: [["ternera", 200, "p"], ["batata", 300, "c"], ["judias", 150, "v"], ["aceite", 10, "x"]],
+    ing: [["ternera", 175, "p"], ["batata", 300, "c"], ["judias", 150, "v"], ["aceite", 10, "x"]],
     esp: ["perejil", "ajo_polvo", "oregano", "vinagre"],
     pasos: ["Batata en rodajas de 1 cm con sal.",
       { t: "Batata:", af: "190 °C · 14-16 min", ho: "200 °C · 22 min" },
@@ -71,7 +71,7 @@ var PLATOS = [
       "Filete seco con papel, plancha muy caliente 1½-2 min por lado. Chimichurri por encima."] },
 
   { id: "arroz_picada", n: "Arroz con picada especiada (estilo kofta)", cat: "ternera", co: "Oriente Medio", min: 20, batch: true, taper: true,
-    ing: [["ternera_pic", 200, "p"], ["arroz", 1, "c"], ["calabacin", 100, "v"], ["pimiento", 60, "v"], ["tomate_tr", 80, "x"], ["aceite", 5, "x"]],
+    ing: [["ternera_pic", 175, "p"], ["arroz", 1, "c"], ["calabacin", 100, "v"], ["pimiento", 60, "v"], ["tomate_tr", 80, "x"], ["aceite", 5, "x"]],
     esp: ["comino", "pimenton", "ajo", "perejil"],
     pasos: ["Calabacín y pimiento en dados pequeños: 5 min a fuego fuerte con el aceite.",
       "Carne, 1 ajo picado, 1 cdta de comino, ½ de pimentón y sal. Dórala 5 min deshaciéndola.",
@@ -80,7 +80,7 @@ var PLATOS = [
     truco: "El comino es lo que le da el sabor de Oriente Medio: no lo escatimes." },
 
   { id: "lomo_saltado", n: "Lomo saltado (ternera, tomate y patatas)", cat: "ternera", co: "Peruana", min: 25, batch: false, taper: true,
-    ing: [["ternera", 200, "p"], ["patata", 300, "c"], ["tomate", 120, "v"], ["cebolla", 80, "v"], ["aceite", 10, "x"]],
+    ing: [["ternera", 175, "p"], ["patata", 300, "c"], ["tomate", 120, "v"], ["cebolla", 80, "v"], ["aceite", 10, "x"]],
     esp: ["soja", "vinagre", "comino"],
     pasos: ["Patatas en bastones con unas gotas de aceite y sal.",
       { t: "Patatas:", af: "200 °C · 18-20 min, agitando", ho: "220 °C · 30 min" },
@@ -88,7 +88,7 @@ var PLATOS = [
       "1 cda de soja y 1 de vinagre, 30 segundos. Mezcla con las patatas."] },
 
   { id: "chili", n: "Chili con carne con arroz", cat: "ternera", co: "Tex-mex", min: 30, batch: true, taper: true,
-    ing: [["ternera_pic", 170, "p"], ["alubias", 100, "p"], ["arroz", 1, "c"], ["tomate_tr", 150, "x"], ["cebolla", 50, "v"], ["pimiento", 60, "v"], ["aceite", 5, "x"]],
+    ing: [["ternera_pic", 160, "p"], ["alubias", 100, "p"], ["arroz", 1, "c"], ["tomate_tr", 150, "x"], ["cebolla", 50, "v"], ["pimiento", 60, "v"], ["aceite", 5, "x"]],
     esp: ["comino", "chile", "pimenton", "oregano", "ajo"],
     pasos: ["Cebolla, pimiento y 1 ajo picados: 5 min con el aceite.",
       "Carne a fuego fuerte 5 min. Añade 1 cdta de comino, 1 de pimentón, ½ de orégano y chile al gusto: 1 min para que las especias suelten aroma.",
@@ -97,7 +97,7 @@ var PLATOS = [
     truco: "Mejor al día siguiente: perfecto para la tanda y congela muy bien." },
 
   { id: "fajitas_ternera", n: "Fajitas de ternera", cat: "ternera", co: "Mexicana", min: 20, batch: false, taper: false,
-    ing: [["ternera", 200, "p"], ["tortilla", 3, "c"], ["pimiento", 150, "v"], ["cebolla", 60, "v"], ["skyr", 50, "x"], ["aceite", 10, "x"]],
+    ing: [["ternera", 175, "p"], ["tortilla", 3, "c"], ["pimiento", 150, "v"], ["cebolla", 60, "v"], ["skyr", 50, "x"], ["aceite", 10, "x"]],
     esp: ["comino", "pimenton", "chile", "ajo_polvo", "limon_r"],
     prev: "Mezcla de fajitas: 1 cdta de pimentón, ½ de comino, ½ de ajo en polvo, chile al gusto y sal. Úsala con la carne y la verdura.",
     pasos: ["Ternera en tiras con la mitad de la mezcla y el zumo de medio limón.",
@@ -107,7 +107,7 @@ var PLATOS = [
       "Rellena y pon el skyr con una pizca de sal y limón como salsa."] },
 
   { id: "bulgogi", n: "Ternera bulgogi con arroz", cat: "ternera", co: "Coreana", min: 15, batch: true, taper: true,
-    ing: [["ternera", 200, "p"], ["arroz", 1, "c"], ["cebolla", 60, "v"], ["zanahoria", 60, "v"], ["miel", 10, "x"], ["aceite", 5, "x"]],
+    ing: [["ternera", 175, "p"], ["arroz", 1, "c"], ["cebolla", 60, "v"], ["zanahoria", 60, "v"], ["miel", 10, "x"], ["aceite", 5, "x"]],
     esp: ["soja", "ajo_polvo", "jengibre"],
     pasos: ["Ternera en tiras finas (o filetes finos ya cortados) con 2 cdas de soja, la miel, ajo en polvo y ½ cdta de jengibre.",
       "Sartén al máximo con el aceite: cebolla y zanahoria en tiras 3 min.",
@@ -115,7 +115,7 @@ var PLATOS = [
       "Con el arroz."] },
 
   { id: "kofta", n: "Picada a la libanesa con cuscús y yogur", cat: "ternera", co: "Libanesa", min: 15, batch: true, taper: true,
-    ing: [["ternera_pic", 200, "p"], ["cuscus", 70, "c"], ["pepino", 100, "v"], ["tomate", 80, "v"], ["skyr", 70, "x"], ["aceite", 5, "x"]],
+    ing: [["ternera_pic", 175, "p"], ["cuscus", 70, "c"], ["pepino", 100, "v"], ["tomate", 80, "v"], ["skyr", 70, "x"], ["aceite", 5, "x"]],
     esp: ["comino", "ajo_polvo", "limon_r"],
     pasos: ["Cuscús: mismo volumen de agua hirviendo, sal y el aceite. Tapa 5 min.",
       "Mientras, carne en la sartén con sal, 1 cdta de comino y ajo en polvo: 6 min.",
@@ -123,7 +123,7 @@ var PLATOS = [
       "Todo en el plato con pepino y tomate en dados."] },
 
   { id: "ternera_brocoli", n: "Ternera con brócoli al jengibre", cat: "ternera", co: "China", min: 20, batch: true, taper: true,
-    ing: [["ternera", 200, "p"], ["arroz", 1, "c"], ["brocoli", 200, "v"], ["miel", 5, "x"], ["aceite", 10, "x"]],
+    ing: [["ternera", 175, "p"], ["arroz", 1, "c"], ["brocoli", 200, "v"], ["miel", 5, "x"], ["aceite", 10, "x"]],
     esp: ["soja", "ajo", "pimienta", "jengibre", "maicena"],
     prev: "Salsa: 2 cdas de soja, la miel, 1 ajo rallado, ½ cdta de jengibre, 1 cdta de maicena y 4 cdas de agua. Remueve.",
     pasos: ["Brócoli en ramitos pequeños: 3 min al micro con un poco de agua, tapado. Que quede firme.",
@@ -133,7 +133,7 @@ var PLATOS = [
 
   /* ======================= CERDO ======================= */
   { id: "solomillo", n: "Solomillo a la mostaza y miel con patatas y brócoli", cat: "cerdo", co: "Casera", min: 30, batch: true, taper: true,
-    ing: [["solomillo", 200, "p"], ["patata", 300, "c"], ["brocoli", 150, "v"], ["miel", 10, "x"], ["aceite", 10, "x"]],
+    ing: [["solomillo", 175, "p"], ["patata", 300, "c"], ["brocoli", 150, "v"], ["miel", 10, "x"], ["aceite", 10, "x"]],
     esp: ["mostaza", "romero"],
     pasos: ["Patata en dados con el aceite, sal y romero.",
       { t: "Patatas:", af: "200 °C · 10 min", ho: "220 °C · 15 min" },
@@ -142,14 +142,14 @@ var PLATOS = [
     truco: "Déjalo reposar 3 min antes de cortarlo: no pierde el jugo." },
 
   { id: "lomo_cuscus", n: "Lomo adobado a lo moruno con cuscús", cat: "cerdo", co: "Andaluza", min: 15, batch: false, taper: true,
-    ing: [["lomo", 200, "p"], ["cuscus", 80, "c"], ["pimiento", 120, "v"], ["aceite", 10, "x"]],
+    ing: [["lomo", 175, "p"], ["cuscus", 80, "c"], ["pimiento", 120, "v"], ["aceite", 10, "x"]],
     esp: ["pimenton", "comino", "ajo_polvo"],
     pasos: ["Lomo en dados y pimiento en tiras con la mitad del aceite, sal, 1 cdta de pimentón, ½ de comino y ajo en polvo.",
       { t: "Todo junto:", af: "200 °C · 10-12 min, agitando", ho: "220 °C · 15 min · o sartén 8 min" },
       "Mientras: cuscús con el mismo volumen de agua hirviendo, sal y el resto del aceite, tapado 5 min."] },
 
   { id: "lomo_champi", n: "Lomo al ajillo con champiñones y arroz", cat: "cerdo", co: "Española", min: 20, batch: true, taper: true,
-    ing: [["lomo", 200, "p"], ["arroz", 1, "c"], ["champi", 150, "v"], ["cebolla", 50, "v"], ["aceite", 10, "x"]],
+    ing: [["lomo", 175, "p"], ["arroz", 1, "c"], ["champi", 150, "v"], ["cebolla", 50, "v"], ["aceite", 10, "x"]],
     esp: ["ajo", "perejil", "chile", "pimienta", "tomillo"],
     pasos: ["Lomo en dados con sal, pimienta y tomillo. Dóralo a fuego fuerte con la mitad del aceite, 4 min, y sácalo.",
       "Resto del aceite con 3 ajos laminados y una pizca de chile, 1 min sin que se quemen.",
@@ -157,7 +157,7 @@ var PLATOS = [
       "Vuelve el lomo, un chorrito de agua (o vino blanco) y 1 min. Perejil y arroz."] },
 
   { id: "lomo_teriyaki", n: "Lomo teriyaki con arroz y judías", cat: "cerdo", co: "Japonesa", min: 20, batch: true, taper: true,
-    ing: [["lomo", 200, "p"], ["arroz", 1, "c"], ["judias", 150, "v"], ["miel", 10, "x"], ["aceite", 5, "x"]],
+    ing: [["lomo", 175, "p"], ["arroz", 1, "c"], ["judias", 150, "v"], ["miel", 10, "x"], ["aceite", 5, "x"]],
     esp: ["soja", "ajo", "jengibre", "maicena"],
     prev: "Teriyaki: 2 cdas de soja, la miel, 1 ajo rallado, ½ cdta de jengibre, 1 cdta de maicena y 3 cdas de agua.",
     pasos: ["Judías: 4 min al micro con un poco de agua y tapadas.",
@@ -165,8 +165,8 @@ var PLATOS = [
       "Salsa teriyaki: 1-2 min removiendo hasta que glasee la carne.",
       "Judías al lado y arroz."] },
 
-  { id: "cerdo_mojo", n: "Cerdo al mojo cubano con arroz y alubias", cat: "cerdo", co: "Caribeña", min: 20, batch: true, taper: true,
-    ing: [["solomillo", 180, "p"], ["alubias", 80, "p"], ["arroz", 1, "c"], ["cebolla", 60, "v"], ["aceite", 10, "x"]],
+  { id: "cerdo_mojo", guarn: true, n: "Cerdo al mojo cubano con arroz y alubias", cat: "cerdo", co: "Caribeña", min: 20, batch: true, taper: true,
+    ing: [["ensalada", 80, "v"], ["solomillo", 160, "p"], ["alubias", 80, "p"], ["arroz", 1, "c"], ["cebolla", 60, "v"], ["aceite", 10, "x"]],
     esp: ["comino", "oregano", "ajo_polvo", "limon_r"],
     pasos: ["Solomillo en medallones con sal, comino, orégano, ajo en polvo y zumo de 1 limón.",
       { t: "Solomillo:", af: "200 °C · 10-12 min, vuelta a mitad", ho: "220 °C · 15 min · o plancha 3 min por lado" },
@@ -174,7 +174,7 @@ var PLATOS = [
       "Con el arroz y el solomillo encima."] },
 
   { id: "lomo_coco", n: "Lomo al curry de coco con arroz", cat: "cerdo", co: "Tailandesa", min: 20, batch: true, taper: true,
-    ing: [["lomo", 200, "p"], ["arroz", 1, "c"], ["coco", 80, "x"], ["pimiento", 100, "v"], ["calabacin", 80, "v"], ["aceite", 5, "x"]],
+    ing: [["lomo", 175, "p"], ["arroz", 1, "c"], ["coco", 80, "x"], ["pimiento", 100, "v"], ["calabacin", 80, "v"], ["aceite", 5, "x"]],
     esp: ["curry", "ajo", "soja", "limon_r", "jengibre"],
     pasos: ["Lomo en tiras con sal. Sartén caliente con el aceite: 3 min y fuera.",
       "Pimiento y calabacín en tiras 4 min. 1 ajo rallado, 1½ cdta de curry y ½ de jengibre: 30 segundos.",
@@ -183,15 +183,15 @@ var PLATOS = [
     truco: "Tostar el curry 30 segundos en el aceite antes del líquido multiplica el sabor." },
 
   { id: "lomo_pisto", n: "Bandeja de lomo, patata y verduras al orégano", cat: "cerdo", co: "Manchega", min: 25, batch: true, taper: true,
-    ing: [["lomo", 200, "p"], ["patata", 250, "c"], ["calabacin", 100, "v"], ["pimiento", 80, "v"], ["cebolla", 50, "v"], ["aceite", 10, "x"]],
+    ing: [["lomo", 175, "p"], ["patata", 250, "c"], ["calabacin", 100, "v"], ["pimiento", 80, "v"], ["cebolla", 50, "v"], ["aceite", 10, "x"]],
     esp: ["oregano", "pimenton", "ajo_polvo"],
     pasos: ["Patata, calabacín, pimiento y cebolla en dados con el aceite, sal, orégano y pimentón.",
       { t: "Verdura y patata:", af: "200 °C · 12 min", ho: "220 °C · 18 min" },
       "Lomo en dados con sal y ajo en polvo, encima.",
       { t: "Con el lomo:", af: "200 °C · 8-10 min más, agitando", ho: "220 °C · 10-12 min más" }] },
 
-  { id: "solomillo_cajun", n: "Solomillo cajún con patatas y maíz", cat: "cerdo", co: "Cajún", min: 25, batch: false, taper: true,
-    ing: [["solomillo", 200, "p"], ["patata", 300, "c"], ["maiz", 70, "v"], ["aceite", 10, "x"]],
+  { id: "solomillo_cajun", guarn: true, n: "Solomillo cajún con patatas y maíz", cat: "cerdo", co: "Cajún", min: 25, batch: false, taper: true,
+    ing: [["ensalada", 80, "v"], ["solomillo", 175, "p"], ["patata", 300, "c"], ["maiz", 70, "v"], ["aceite", 10, "x"]],
     esp: ["pimenton", "ajo_polvo", "oregano", "chile"],
     pasos: ["Patata en dados con la mitad del aceite, sal y pimentón.",
       { t: "Patatas:", af: "200 °C · 10 min", ho: "220 °C · 15 min" },
@@ -199,7 +199,7 @@ var PLATOS = [
       { t: "Todo junto:", af: "200 °C · 10 min más, con el maíz los últimos 3", ho: "220 °C · 12-15 min más" }] },
 
   { id: "lomo_garbanzos", n: "Lomo al pimentón con garbanzos y espinacas", cat: "cerdo", co: "Española", min: 15, batch: false, taper: true,
-    ing: [["lomo", 180, "p"], ["garbanzos", 150, "x"], ["espinacas", 120, "v"], ["pan", 40, "c"], ["aceite", 10, "x"]],
+    ing: [["lomo", 160, "p"], ["garbanzos", 150, "x"], ["espinacas", 120, "v"], ["pan", 40, "c"], ["aceite", 10, "x"]],
     esp: ["pimenton", "comino", "ajo", "vinagre"],
     pasos: ["Lomo en dados con sal. Dóralo 4 min con la mitad del aceite y sácalo.",
       "Resto del aceite con 2 ajos laminados. Fuera del fuego, 1 cdta de pimentón y ½ de comino (si lo echas con el fuego alto se amarga).",
@@ -208,7 +208,7 @@ var PLATOS = [
 
   /* ======================= POLLO ======================= */
   { id: "pollo_curry", n: "Pollo al curry suave con arroz", cat: "pollo", co: "India", min: 25, batch: true, taper: true,
-    ing: [["pollo", 200, "p"], ["arroz", 1, "c"], ["calabacin", 100, "v"], ["cebolla", 60, "v"], ["yogur", 60, "x"], ["aceite", 10, "x"]],
+    ing: [["pollo", 175, "p"], ["arroz", 1, "c"], ["calabacin", 100, "v"], ["cebolla", 60, "v"], ["yogur", 60, "x"], ["aceite", 10, "x"]],
     esp: ["curry", "ajo", "jengibre", "curcuma"],
     pasos: ["Pollo en dados con sal, 1 cdta de curry y ½ de cúrcuma.",
       "Sartén con el aceite: cebolla picada 4 min, 1 ajo y ½ cdta de jengibre, 30 segundos.",
@@ -216,7 +216,7 @@ var PLATOS = [
       "Fuera del fuego, el yogur. Remueve (si hierve, el yogur se corta). Con el arroz."] },
 
   { id: "pollo_patatas", n: "Pollo asado al pimentón con patatas", cat: "pollo", co: "Extremeña", min: 25, batch: false, taper: true,
-    ing: [["pollo", 200, "p"], ["patata", 300, "c"], ["ensalada", 100, "v"], ["tomate", 80, "v"], ["aceite", 10, "x"]],
+    ing: [["pollo", 175, "p"], ["patata", 300, "c"], ["ensalada", 100, "v"], ["tomate", 80, "v"], ["aceite", 10, "x"]],
     esp: ["pimenton", "ajo_polvo", "oregano"],
     pasos: ["Patata en dados con la mitad del aceite, sal y pimentón.",
       { t: "Patatas:", af: "200 °C · 10 min", ho: "220 °C · 15 min" },
@@ -225,7 +225,7 @@ var PLATOS = [
       "Ensalada y tomate con el resto del aceite."] },
 
   { id: "pollo_pasta", n: "Pasta arrabbiata con pollo", cat: "pollo", co: "Italiana", min: 20, batch: true, taper: true,
-    ing: [["pollo", 200, "p"], ["pasta", 90, "c"], ["tomate_tr", 150, "x"], ["cebolla", 40, "v"], ["espinacas", 60, "v"], ["aceite", 5, "x"]],
+    ing: [["pollo", 175, "p"], ["pasta", 90, "c"], ["tomate_tr", 150, "x"], ["cebolla", 40, "v"], ["espinacas", 60, "v"], ["aceite", 5, "x"]],
     esp: ["ajo", "chile", "oregano"],
     pasos: ["Pon a cocer la pasta en agua con sal.",
       "Pollo en dados con sal, dorado 5 min con el aceite. Fuera.",
@@ -233,7 +233,7 @@ var PLATOS = [
       "Vuelve el pollo y las espinacas, 1 min. Mezcla con la pasta y un chorro de su agua."] },
 
   { id: "pollo_limon", n: "Pollo griego al limón y orégano con cuscús", cat: "pollo", co: "Griega", min: 20, batch: false, taper: true,
-    ing: [["pollo", 200, "p"], ["cuscus", 80, "c"], ["calabacin", 150, "v"], ["limon", 0.5, "x"], ["aceite", 10, "x"]],
+    ing: [["pollo", 175, "p"], ["cuscus", 80, "c"], ["calabacin", 150, "v"], ["limon", 0.5, "x"], ["aceite", 10, "x"]],
     esp: ["oregano", "ajo", "pimienta", "perejil", "limon_r"],
     prev: "Marinada griega: zumo y ralladura de medio limón, 1 ajo rallado, 1 cdta de orégano, pimienta, sal y la mitad del aceite. Pollo en dados, 10 min.",
     pasos: [{ t: "Pollo con su marinada:", af: "200 °C · 10-12 min, agitando", ho: "220 °C · 15-18 min" },
@@ -242,7 +242,7 @@ var PLATOS = [
       "Perejil y unas gotas más de limón al servir."] },
 
   { id: "pollo_bandeja", n: "Bandeja marroquí de pollo, batata y brócoli", cat: "pollo", co: "Marroquí", min: 25, batch: true, taper: true,
-    ing: [["pollo", 200, "p"], ["batata", 300, "c"], ["brocoli", 150, "v"], ["aceite", 10, "x"]],
+    ing: [["pollo", 175, "p"], ["batata", 300, "c"], ["brocoli", 150, "v"], ["aceite", 10, "x"]],
     esp: ["comino", "pimenton"],
     pasos: ["Batata en dados con la mitad del aceite y sal.",
       { t: "Batata:", af: "190 °C · 10 min", ho: "200 °C · 15 min" },
@@ -250,7 +250,7 @@ var PLATOS = [
       { t: "Todo junto:", af: "190 °C · 10-12 min más, agitando", ho: "200 °C · 15 min más" }] },
 
   { id: "pollo_shawarma", n: "Pollo especiado con pita y salsa de yogur", cat: "pollo", co: "Libanesa", min: 20, batch: true, taper: true,
-    ing: [["pollo", 200, "p"], ["pita", 1, "c"], ["tomate", 80, "v"], ["pepino", 80, "v"], ["skyr", 70, "x"], ["aceite", 10, "x"]],
+    ing: [["pollo", 175, "p"], ["pita", 1, "c"], ["tomate", 80, "v"], ["pepino", 80, "v"], ["skyr", 70, "x"], ["aceite", 10, "x"]],
     esp: ["comino", "pimenton", "limon_r", "ajo_polvo", "curcuma"],
     pasos: ["Pollo en tiras con el aceite, sal, 1 cdta de comino, 1 de pimentón, ½ de cúrcuma y ajo en polvo.",
       { t: "Pollo:", af: "200 °C · 10-12 min, agitando", ho: "220 °C · 15 min · o sartén 7 min" },
@@ -258,14 +258,14 @@ var PLATOS = [
       "Pita calentada 1 min y rellena con pollo, tomate, pepino y la salsa."] },
 
   { id: "pollo_tandoori", n: "Pollo al curry y yogur con arroz y pepino", cat: "pollo", co: "India", min: 20, batch: true, taper: true,
-    ing: [["pollo", 200, "p"], ["arroz", 1, "c"], ["pepino", 100, "v"], ["yogur", 100, "x"], ["aceite", 5, "x"]],
+    ing: [["pollo", 175, "p"], ["arroz", 1, "c"], ["pepino", 100, "v"], ["yogur", 100, "x"], ["aceite", 5, "x"]],
     esp: ["curry", "pimenton", "ajo_polvo", "limon_r"],
     pasos: ["Pollo en dados con 60 g del yogur, el aceite, sal, 1 cdta de curry, 1 de pimentón y ajo en polvo. Si tienes tiempo, déjalo así en la nevera desde la noche antes.",
       { t: "Pollo:", af: "200 °C · 12-14 min, agitando", ho: "230 °C · 15-18 min" },
       "Pepino en dados con el resto del yogur, limón y sal. Arroz al micro."] },
 
   { id: "pollo_fajitas", n: "Fajitas de pollo", cat: "pollo", co: "Mexicana", min: 20, batch: false, taper: false,
-    ing: [["pollo", 200, "p"], ["tortilla", 3, "c"], ["pimiento", 150, "v"], ["cebolla", 60, "v"], ["skyr", 50, "x"], ["aceite", 10, "x"]],
+    ing: [["pollo", 175, "p"], ["tortilla", 3, "c"], ["pimiento", 150, "v"], ["cebolla", 60, "v"], ["skyr", 50, "x"], ["aceite", 10, "x"]],
     esp: ["comino", "pimenton", "chile", "ajo_polvo", "limon_r"],
     prev: "Mezcla de fajitas: 1 cdta de pimentón, ½ de comino, ½ de ajo en polvo, chile al gusto y sal.",
     pasos: ["Pollo en tiras, pimiento y cebolla en tiras. Todo con el aceite, la mezcla y el zumo de medio limón.",
@@ -274,7 +274,7 @@ var PLATOS = [
       "Rellena y skyr con sal y limón por encima."] },
 
   { id: "pollo_teriyaki", n: "Pollo teriyaki con arroz y brócoli", cat: "pollo", co: "Japonesa", min: 20, batch: true, taper: true,
-    ing: [["pollo", 200, "p"], ["arroz", 1, "c"], ["brocoli", 150, "v"], ["miel", 10, "x"], ["aceite", 5, "x"]],
+    ing: [["pollo", 175, "p"], ["arroz", 1, "c"], ["brocoli", 150, "v"], ["miel", 10, "x"], ["aceite", 5, "x"]],
     esp: ["soja", "ajo", "jengibre", "maicena"],
     prev: "Teriyaki: 2 cdas de soja, la miel, 1 ajo rallado, ½ cdta de jengibre, 1 cdta de maicena y 3 cdas de agua.",
     pasos: ["Brócoli 3-4 min al micro con agua y tapado.",
@@ -282,8 +282,8 @@ var PLATOS = [
       "Salsa: 1-2 min removiendo hasta que espese y glasee.",
       "Brócoli y arroz."] },
 
-  { id: "pollo_cajun", n: "Pollo cajún con batata y maíz", cat: "pollo", co: "Cajún", min: 25, batch: true, taper: true,
-    ing: [["pollo", 200, "p"], ["batata", 300, "c"], ["maiz", 60, "v"], ["aceite", 10, "x"]],
+  { id: "pollo_cajun", guarn: true, n: "Pollo cajún con batata y maíz", cat: "pollo", co: "Cajún", min: 25, batch: true, taper: true,
+    ing: [["ensalada", 80, "v"], ["pollo", 175, "p"], ["batata", 300, "c"], ["maiz", 60, "v"], ["aceite", 10, "x"]],
     esp: ["pimenton", "ajo_polvo", "oregano", "chile"],
     pasos: ["Batata en dados con la mitad del aceite, sal y pimentón.",
       { t: "Batata:", af: "190 °C · 10 min", ho: "200 °C · 15 min" },
@@ -291,7 +291,7 @@ var PLATOS = [
       { t: "Todo junto:", af: "190 °C · 10-12 min más, con el maíz los últimos 3", ho: "200 °C · 15 min más" }] },
 
   { id: "pollo_kungpao", n: "Pollo picante con soja y arroz (kung pao fácil)", cat: "pollo", co: "China", min: 15, batch: true, taper: true,
-    ing: [["pollo", 200, "p"], ["arroz", 1, "c"], ["pimiento", 100, "v"], ["calabacin", 80, "v"], ["miel", 5, "x"], ["aceite", 10, "x"]],
+    ing: [["pollo", 175, "p"], ["arroz", 1, "c"], ["pimiento", 100, "v"], ["calabacin", 80, "v"], ["miel", 5, "x"], ["aceite", 10, "x"]],
     esp: ["soja", "vinagre", "chile"],
     pasos: ["Pollo en dados con sal. Sartén muy caliente con el aceite, 5 min.",
       "Pimiento y calabacín en dados y chile, 3 min.",
@@ -299,7 +299,7 @@ var PLATOS = [
       "Con el arroz."] },
 
   { id: "pollo_mostaza", n: "Pollo a la mostaza con patatas y judías", cat: "pollo", co: "Francesa", min: 25, batch: true, taper: true,
-    ing: [["pollo", 200, "p"], ["patata", 300, "c"], ["judias", 150, "v"], ["batido", 60, "x"], ["aceite", 10, "x"]],
+    ing: [["pollo", 175, "p"], ["patata", 300, "c"], ["judias", 150, "v"], ["batido", 60, "x"], ["aceite", 10, "x"]],
     esp: ["mostaza", "ajo", "pimienta", "tomillo"],
     pasos: ["Patata en dados con la mitad del aceite, sal y tomillo.",
       { t: "Patatas:", af: "200 °C · 18-20 min", ho: "220 °C · 30 min" },
@@ -307,8 +307,8 @@ var PLATOS = [
       "En la misma sartén, a fuego bajo: 1 ajo picado, 1 cda de mostaza y 4 cdas de agua. Fuera del fuego, el queso batido.",
       "Judías 4 min al micro tapadas. Pollo con la salsa por encima."] },
 
-  { id: "pollo_jerk", n: "Pollo jerk con arroz y alubias", cat: "pollo", co: "Jamaicana", min: 20, batch: true, taper: true,
-    ing: [["pollo", 200, "p"], ["alubias", 70, "x"], ["arroz", 1, "c"], ["pimiento", 80, "v"], ["aceite", 10, "x"]],
+  { id: "pollo_jerk", guarn: true, n: "Pollo jerk con arroz y alubias", cat: "pollo", co: "Jamaicana", min: 20, batch: true, taper: true,
+    ing: [["ensalada", 80, "v"], ["pollo", 175, "p"], ["alubias", 70, "x"], ["arroz", 1, "c"], ["pimiento", 80, "v"], ["aceite", 10, "x"]],
     esp: ["pimenton", "oregano", "chile"],
     pasos: ["Pollo y pimiento en tiras con el aceite, sal, 1 cdta de pimentón, orégano y chile.",
       { t: "Todo junto:", af: "200 °C · 12-14 min, agitando", ho: "220 °C · 18 min" },
@@ -316,7 +316,7 @@ var PLATOS = [
       "Con el arroz."] },
 
   { id: "pollo_chilindron", n: "Pollo al chilindrón exprés con arroz", cat: "pollo", co: "Aragonesa", min: 25, batch: true, taper: true,
-    ing: [["pollo", 200, "p"], ["arroz", 1, "c"], ["pimiento", 120, "v"], ["tomate_tr", 120, "x"], ["cebolla", 50, "v"], ["aceite", 10, "x"]],
+    ing: [["pollo", 175, "p"], ["arroz", 1, "c"], ["pimiento", 120, "v"], ["tomate_tr", 120, "x"], ["cebolla", 50, "v"], ["aceite", 10, "x"]],
     esp: ["pimenton", "ajo", "laurel", "tomillo"],
     pasos: ["Pollo en dados con sal, dorado 4 min con el aceite. Fuera.",
       "Cebolla, 2 ajos y pimiento en tiras 7 min.",
@@ -325,15 +325,15 @@ var PLATOS = [
 
   /* ======================= PAVO ======================= */
   { id: "pavo_wok", n: "Pavo al wok con jengibre y soja", cat: "pavo", co: "China", min: 15, batch: false, taper: true,
-    ing: [["pavo", 200, "p"], ["arroz", 1, "c"], ["pimiento", 80, "v"], ["calabacin", 80, "v"], ["cebolla", 40, "v"], ["aceite", 10, "x"]],
+    ing: [["pavo", 175, "p"], ["arroz", 1, "c"], ["pimiento", 80, "v"], ["calabacin", 80, "v"], ["cebolla", 40, "v"], ["aceite", 10, "x"]],
     esp: ["soja", "ajo", "chile", "pimienta", "jengibre"],
     pasos: ["Pavo en tiras con sal y pimienta. Sartén muy caliente con la mitad del aceite, 4 min y fuera.",
       "Resto del aceite: 1 ajo, ½ cdta de jengibre y una pizca de chile, 20 segundos. Verduras en tiras 4 min.",
       "Vuelve el pavo, 2 cdas de soja, 1 min a fuego fuerte.",
       "Con el arroz."] },
 
-  { id: "albondigas", n: "Pavo picado en salsa de tomate con arroz", cat: "pavo", co: "Casera", min: 20, batch: true, taper: true,
-    ing: [["pavo_pic", 200, "p"], ["arroz", 1, "c"], ["tomate_tr", 150, "x"], ["cebolla", 40, "v"], ["aceite", 5, "x"]],
+  { id: "albondigas", guarn: true, n: "Pavo picado en salsa de tomate con arroz", cat: "pavo", co: "Casera", min: 20, batch: true, taper: true,
+    ing: [["ensalada", 80, "v"], ["pavo_pic", 175, "p"], ["arroz", 1, "c"], ["tomate_tr", 150, "x"], ["cebolla", 40, "v"], ["aceite", 5, "x"]],
     esp: ["ajo_polvo", "oregano", "pimenton"],
     pasos: ["Cebolla picada 3 min con el aceite.",
       "Pavo picado con sal, ajo en polvo y pimentón: 5 min deshaciéndolo con la cuchara.",
@@ -341,7 +341,7 @@ var PLATOS = [
       "Con el arroz. Sabe a albóndigas sin tener que hacerlas."] },
 
   { id: "pavo_pasta", n: "Pasta cremosa al limón con pavo y espinacas", cat: "pavo", co: "Italiana", min: 20, batch: false, taper: true,
-    ing: [["pavo", 200, "p"], ["pasta", 90, "c"], ["espinacas", 100, "v"], ["batido", 60, "x"], ["aceite", 5, "x"]],
+    ing: [["pavo", 175, "p"], ["pasta", 90, "c"], ["espinacas", 100, "v"], ["batido", 60, "x"], ["aceite", 5, "x"]],
     esp: ["ajo", "limon_r", "pimienta"],
     pasos: ["Cuece la pasta en agua con sal.",
       "Pavo en dados dorado 5 min con el aceite y 1 ajo picado.",
@@ -349,22 +349,22 @@ var PLATOS = [
       "Mezcla con la pasta. Mucha pimienta negra."] },
 
   { id: "pavo_tacos", n: "Tacos de pavo especiado", cat: "pavo", co: "Mexicana", min: 15, batch: false, taper: false,
-    ing: [["pavo_pic", 200, "p"], ["tortilla", 3, "c"], ["tomate", 80, "v"], ["ensalada", 50, "v"], ["skyr", 50, "x"], ["aceite", 5, "x"]],
+    ing: [["pavo_pic", 175, "p"], ["tortilla", 3, "c"], ["tomate", 80, "v"], ["ensalada", 50, "v"], ["skyr", 50, "x"], ["aceite", 5, "x"]],
     esp: ["comino", "pimenton", "chile"],
     pasos: ["Pavo picado en la sartén con el aceite, sal, comino, pimentón y chile, 6 min.",
       "Tortillas 20 segundos en la sartén o el micro.",
       "Rellena con pavo, lechuga, tomate en dados y skyr."] },
 
   { id: "pavo_curry", n: "Curry de pavo con espinacas y arroz", cat: "pavo", co: "India", min: 25, batch: true, taper: true,
-    ing: [["pavo", 200, "p"], ["arroz", 1, "c"], ["espinacas", 120, "v"], ["tomate_tr", 100, "x"], ["cebolla", 50, "v"], ["yogur", 60, "x"], ["aceite", 10, "x"]],
+    ing: [["pavo", 175, "p"], ["arroz", 1, "c"], ["espinacas", 120, "v"], ["tomate_tr", 100, "x"], ["cebolla", 50, "v"], ["yogur", 60, "x"], ["aceite", 10, "x"]],
     esp: ["curry", "comino", "ajo", "curcuma"],
     pasos: ["Cebolla picada 5 min con el aceite. 1 ajo, 1 cdta de curry, ½ de cúrcuma y ½ de comino: 30 segundos.",
       "Pavo en dados, 5 min.",
       "Tomate y un poco de agua, 8 min. Espinacas hasta que bajen.",
       "Fuera del fuego, el yogur. Con el arroz."] },
 
-  { id: "pavo_souvlaki", n: "Pavo griego con patatas y salsa de yogur", cat: "pavo", co: "Griega", min: 25, batch: false, taper: true,
-    ing: [["pavo", 200, "p"], ["patata", 300, "c"], ["pepino", 80, "v"], ["skyr", 80, "x"], ["aceite", 10, "x"]],
+  { id: "pavo_souvlaki", guarn: true, n: "Pavo griego con patatas y salsa de yogur", cat: "pavo", co: "Griega", min: 25, batch: false, taper: true,
+    ing: [["ensalada", 80, "v"], ["pavo", 175, "p"], ["patata", 300, "c"], ["pepino", 80, "v"], ["skyr", 80, "x"], ["aceite", 10, "x"]],
     esp: ["oregano", "ajo_polvo", "limon_r"],
     pasos: ["Patata en dados con la mitad del aceite, sal y orégano.",
       { t: "Patatas:", af: "200 °C · 10 min", ho: "220 °C · 15 min" },
@@ -373,7 +373,7 @@ var PLATOS = [
       "Salsa: skyr con pepino en dados, limón y sal."] },
 
   { id: "pavo_burger", n: "Pavo picado con batata y ensalada", cat: "pavo", co: "Americana", min: 20, batch: true, taper: true,
-    ing: [["pavo_pic", 200, "p"], ["batata", 300, "c"], ["ensalada", 60, "v"], ["tomate", 60, "v"], ["aceite", 5, "x"]],
+    ing: [["pavo_pic", 175, "p"], ["batata", 300, "c"], ["ensalada", 60, "v"], ["tomate", 60, "v"], ["aceite", 5, "x"]],
     esp: ["pimenton", "ajo_polvo", "mostaza"],
     pasos: ["Batata en dados con el aceite, sal y pimentón.",
       { t: "Batata:", af: "190 °C · 16-18 min, agitando", ho: "200 °C · 25 min" },
@@ -382,7 +382,7 @@ var PLATOS = [
 
   /* ======================= SALMÓN ======================= */
   { id: "salmon_patata", n: "Salmón al limón con patatas y calabacín", cat: "salmon", co: "Nórdica", min: 25, batch: false, taper: false,
-    ing: [["salmon", 200, "p"], ["patata", 300, "c"], ["calabacin", 150, "v"], ["aceite", 5, "x"]],
+    ing: [["salmon", 175, "p"], ["patata", 300, "c"], ["calabacin", 150, "v"], ["aceite", 5, "x"]],
     esp: ["limon_r", "ajo_polvo", "romero"],
     pasos: ["Patata en dados con el aceite, sal y romero.",
       { t: "Patatas:", af: "200 °C · 18-20 min", ho: "220 °C · 30-35 min" },
@@ -392,7 +392,7 @@ var PLATOS = [
     truco: "El salmón está cuando se separa en láminas al presionarlo y el centro sigue jugoso." },
 
   { id: "salmon_bowl", n: "Bowl de salmón teriyaki", cat: "salmon", co: "Japonesa", min: 15, batch: false, taper: false,
-    ing: [["salmon", 200, "p"], ["arroz", 1, "c"], ["brocoli", 120, "v"], ["pepino", 60, "v"], ["miel", 5, "x"]],
+    ing: [["salmon", 175, "p"], ["arroz", 1, "c"], ["brocoli", 120, "v"], ["pepino", 60, "v"], ["miel", 5, "x"]],
     esp: ["soja", "vinagre", "jengibre"],
     pasos: ["Salmón en dados con 1 cda de soja, la miel y una pizca de jengibre, 5 min.",
       { t: "Salmón:", af: "200 °C · 7-8 min", ho: "220 °C · 10 min · o sartén 4-5 min" },
@@ -400,7 +400,7 @@ var PLATOS = [
       "Monta sobre el arroz."] },
 
   { id: "salmon_cajun", n: "Salmón cajún con batata y judías", cat: "salmon", co: "Cajún", min: 25, batch: false, taper: false,
-    ing: [["salmon", 200, "p"], ["batata", 300, "c"], ["judias", 150, "v"]],
+    ing: [["salmon", 175, "p"], ["batata", 300, "c"], ["judias", 150, "v"]],
     esp: ["pimenton", "ajo_polvo", "chile", "limon_r", "ceb_polvo", "tomillo"],
     pasos: ["Batata en dados con sal y una pizca de pimentón.",
       { t: "Batata:", af: "190 °C · 16-18 min", ho: "200 °C · 25 min" },
@@ -409,7 +409,7 @@ var PLATOS = [
       "Judías 4 min al micro tapadas. Limón por encima."] },
 
   { id: "salmon_mostaza", n: "Salmón a la mostaza y miel con patatas", cat: "salmon", co: "Sueca", min: 25, batch: false, taper: false,
-    ing: [["salmon", 200, "p"], ["patata", 300, "c"], ["espinacas", 100, "v"], ["miel", 5, "x"]],
+    ing: [["salmon", 175, "p"], ["patata", 300, "c"], ["espinacas", 100, "v"], ["miel", 5, "x"]],
     esp: ["mostaza", "ajo", "limon_r", "pimienta"],
     pasos: ["Patata en rodajas finas con sal.",
       { t: "Patatas:", af: "190 °C · 15 min", ho: "210 °C · 25 min" },
@@ -418,7 +418,7 @@ var PLATOS = [
       "Espinacas salteadas 1 min con 1 ajo laminado y limón."] },
 
   { id: "salmon_pasta", n: "Pasta con salmón, espinacas y limón", cat: "salmon", co: "Italiana", min: 20, batch: false, taper: true,
-    ing: [["salmon", 170, "p"], ["pasta", 90, "c"], ["espinacas", 100, "v"], ["batido", 60, "x"]],
+    ing: [["salmon", 160, "p"], ["pasta", 90, "c"], ["espinacas", 100, "v"], ["batido", 60, "x"]],
     esp: ["ajo", "limon_r", "pimienta"],
     pasos: ["Cuece la pasta en agua con sal.",
       "Salmón en dados en la sartén, sin aceite (ya tiene grasa), 4 min. Fuera.",
@@ -426,7 +426,7 @@ var PLATOS = [
       "Fuera del fuego: queso batido, ralladura de limón, pimienta, el salmón y la pasta con un chorro de su agua."] },
 
   { id: "salmon_tandoori", n: "Salmón al curry y yogur con cuscús y pepino", cat: "salmon", co: "India", min: 20, batch: false, taper: false,
-    ing: [["salmon", 200, "p"], ["cuscus", 70, "c"], ["pepino", 100, "v"], ["yogur", 60, "x"]],
+    ing: [["salmon", 175, "p"], ["cuscus", 70, "c"], ["pepino", 100, "v"], ["yogur", 60, "x"]],
     esp: ["curry", "pimenton", "limon_r"],
     pasos: ["Salmón untado con la mitad del yogur, 1 cdta de curry, ½ de pimentón y sal.",
       { t: "Salmón:", af: "200 °C · 8-9 min", ho: "220 °C · 12 min" },
@@ -435,7 +435,7 @@ var PLATOS = [
 
   /* ======================= PESCADO BLANCO ======================= */
   { id: "merluza_panadera", n: "Merluza con patata panadera y ajitos", cat: "blanco", co: "Vasca", min: 30, batch: false, taper: false,
-    ing: [["merluza", 200, "p"], ["patata", 300, "c"], ["cebolla", 60, "v"], ["pimiento", 60, "v"], ["aceite", 10, "x"]],
+    ing: [["merluza", 175, "p"], ["patata", 300, "c"], ["cebolla", 60, "v"], ["pimiento", 60, "v"], ["aceite", 10, "x"]],
     esp: ["ajo", "chile", "perejil"],
     pasos: ["Patata en rodajas finas, cebolla y pimiento en tiras, con la mitad del aceite y sal.",
       { t: "Panadera:", af: "180 °C · 15 min, removiendo", ho: "200 °C · 20 min" },
@@ -443,7 +443,7 @@ var PLATOS = [
       { t: "Con la merluza:", af: "190 °C · 12 min", ho: "200 °C · 15 min" }] },
 
   { id: "bacalao_tomate", n: "Bacalao con tomate y pimientos", cat: "blanco", co: "Riojana", min: 25, batch: false, taper: true,
-    ing: [["bacalao", 200, "p"], ["arroz", 1, "c"], ["tomate_tr", 150, "x"], ["cebolla", 50, "v"], ["pimiento", 60, "v"], ["aceite", 5, "x"]],
+    ing: [["bacalao", 175, "p"], ["arroz", 1, "c"], ["tomate_tr", 150, "x"], ["cebolla", 50, "v"], ["pimiento", 60, "v"], ["aceite", 5, "x"]],
     esp: ["pimenton", "ajo", "perejil", "laurel"],
     pasos: ["Cebolla, 2 ajos y pimiento picados 6 min con el aceite.",
       "Fuera del fuego, 1 cdta de pimentón. Tomate y laurel, 8 min.",
@@ -451,7 +451,7 @@ var PLATOS = [
       "Perejil y arroz."] },
 
   { id: "merluza_batata", n: "Merluza al limón con batata y judías", cat: "blanco", co: "Mediterránea", min: 25, batch: false, taper: false,
-    ing: [["merluza", 200, "p"], ["batata", 300, "c"], ["judias", 150, "v"], ["limon", 0.5, "x"], ["aceite", 5, "x"]],
+    ing: [["merluza", 175, "p"], ["batata", 300, "c"], ["judias", 150, "v"], ["limon", 0.5, "x"], ["aceite", 5, "x"]],
     esp: ["ajo", "perejil", "pimienta", "limon_r"],
     pasos: ["Batata en láminas finas con el aceite y sal.",
       { t: "Batata:", af: "180 °C · 12-15 min", ho: "200 °C · 20-25 min" },
@@ -460,7 +460,7 @@ var PLATOS = [
       "Judías 4 min al micro tapadas."] },
 
   { id: "merluza_coco", n: "Merluza al curry de coco con arroz", cat: "blanco", co: "Tailandesa", min: 20, batch: false, taper: true,
-    ing: [["merluza", 220, "p"], ["arroz", 1, "c"], ["coco", 80, "x"], ["pimiento", 80, "v"], ["espinacas", 60, "v"], ["aceite", 5, "x"]],
+    ing: [["merluza", 190, "p"], ["arroz", 1, "c"], ["coco", 80, "x"], ["pimiento", 80, "v"], ["espinacas", 60, "v"], ["aceite", 5, "x"]],
     esp: ["curry", "ajo", "limon_r", "jengibre"],
     pasos: ["Pimiento en tiras 4 min con el aceite. 1 ajo, 1 cdta de curry y ½ de jengibre, 30 segundos.",
       "Leche de coco y un poco de agua, 3 min.",
@@ -468,7 +468,7 @@ var PLATOS = [
       "Espinacas al final y unas gotas de limón. Con el arroz."] },
 
   { id: "tacos_pescado", n: "Tacos de merluza crujiente", cat: "blanco", co: "Mexicana", min: 20, batch: false, taper: false,
-    ing: [["merluza", 200, "p"], ["tortilla", 3, "c"], ["ensalada", 60, "v"], ["tomate", 60, "v"], ["skyr", 50, "x"], ["aceite", 5, "x"]],
+    ing: [["merluza", 175, "p"], ["tortilla", 3, "c"], ["ensalada", 60, "v"], ["tomate", 60, "v"], ["skyr", 50, "x"], ["aceite", 5, "x"]],
     esp: ["comino", "pimenton", "chile", "ajo_polvo", "limon_r"],
     pasos: ["Merluza descongelada y muy seca en tiras. Con sal, pimentón, comino, ajo en polvo, chile y el aceite.",
       { t: "Merluza:", af: "200 °C · 8-10 min", ho: "220 °C · 12 min" },
@@ -476,15 +476,15 @@ var PLATOS = [
       "Tortillas calientes con lechuga, tomate, el pescado y la salsa."] },
 
   { id: "bacalao_chermoula", n: "Bacalao marroquí con cuscús", cat: "blanco", co: "Marroquí", min: 20, batch: false, taper: true,
-    ing: [["bacalao", 200, "p"], ["cuscus", 80, "c"], ["pimiento", 80, "v"], ["tomate", 80, "v"], ["aceite", 10, "x"]],
+    ing: [["bacalao", 175, "p"], ["cuscus", 80, "c"], ["pimiento", 80, "v"], ["tomate", 80, "v"], ["aceite", 10, "x"]],
     esp: ["comino", "pimenton", "perejil", "limon_r"],
     pasos: ["Bacalao y pimiento en tiras con la mitad del aceite, sal, 1 cdta de comino, 1 de pimentón y limón.",
       { t: "Bacalao y pimiento:", af: "190 °C · 10-12 min", ho: "200 °C · 15-18 min" },
       "Mientras: cuscús con el mismo volumen de agua hirviendo, sal y el resto del aceite, tapado 5 min.",
       "Tomate en dados y perejil por encima."] },
 
-  { id: "merluza_verde", n: "Merluza al ajillo con patatas y guisantes", cat: "blanco", co: "Vasca", min: 20, batch: false, taper: true,
-    ing: [["merluza", 200, "p"], ["patata", 300, "c"], ["guisantes", 60, "v"], ["aceite", 10, "x"]],
+  { id: "merluza_verde", guarn: true, n: "Merluza al ajillo con patatas y guisantes", cat: "blanco", co: "Vasca", min: 20, batch: false, taper: true,
+    ing: [["ensalada", 80, "v"], ["merluza", 175, "p"], ["patata", 300, "c"], ["guisantes", 60, "v"], ["aceite", 10, "x"]],
     esp: ["ajo", "perejil", "chile"],
     pasos: ["Patata en rodajas y guisantes: 8-10 min al micro, tapados con un poco de agua y sal.",
       "Sartén con el aceite, 3 ajos laminados y chile, 1 min.",
@@ -492,7 +492,7 @@ var PLATOS = [
       "Todo junto con perejil."] },
 
   { id: "bacalao_provenzal", n: "Bacalao al orégano con patata y tomate", cat: "blanco", co: "Provenzal", min: 25, batch: false, taper: false,
-    ing: [["bacalao", 200, "p"], ["patata", 300, "c"], ["tomate", 150, "v"], ["aceite", 10, "x"]],
+    ing: [["bacalao", 175, "p"], ["patata", 300, "c"], ["tomate", 150, "v"], ["aceite", 10, "x"]],
     esp: ["oregano", "ajo", "limon_r", "pimienta"],
     pasos: ["Patata en rodajas finas con la mitad del aceite, sal y orégano.",
       { t: "Patatas:", af: "190 °C · 15 min", ho: "210 °C · 25 min" },
@@ -508,8 +508,8 @@ var PLATOS = [
       "Mismo volumen de agua hirviendo y el aceite, tapa 5 min y suelta con un tenedor.",
       "Atún escurrido, tomate y pepino en dados, perejil y zumo de limón. Se come templado o frío."] },
 
-  { id: "pasta_atun", n: "Pasta puttanesca con atún", cat: "lata", co: "Italiana", min: 15, batch: false, taper: true,
-    ing: [["atun", 130, "p"], ["pasta", 90, "c"], ["tomate_tr", 150, "x"], ["cebolla", 40, "v"], ["aceite", 5, "x"]],
+  { id: "pasta_atun", guarn: true, n: "Pasta puttanesca con atún", cat: "lata", co: "Italiana", min: 15, batch: false, taper: true,
+    ing: [["ensalada", 80, "v"], ["atun", 130, "p"], ["pasta", 90, "c"], ["tomate_tr", 150, "x"], ["cebolla", 40, "v"], ["aceite", 5, "x"]],
     esp: ["ajo", "chile", "oregano", "perejil"],
     pasos: ["Cuece la pasta en agua con sal.",
       "Aceite con 2 ajos laminados y chile 30 segundos, cebolla picada 3 min.",
@@ -566,7 +566,7 @@ var PLATOS = [
 
   /* ======================= GAMBAS ======================= */
   { id: "pasta_gambas", n: "Pasta con gambas al ajillo", cat: "gambas", co: "Española", min: 15, batch: false, taper: true,
-    ing: [["gambas", 200, "p"], ["pasta", 90, "c"], ["calabacin", 100, "v"], ["aceite", 10, "x"]],
+    ing: [["gambas", 175, "p"], ["pasta", 90, "c"], ["calabacin", 100, "v"], ["aceite", 10, "x"]],
     esp: ["ajo", "chile", "perejil", "limon_r"],
     pasos: ["Cuece la pasta en agua con sal.",
       "Aceite con 3 ajos laminados y chile a fuego medio, 1 min, que se doren sin quemarse.",
@@ -582,7 +582,7 @@ var PLATOS = [
       "Arroz (mejor de la nevera, más suelto), el revuelto y 1-2 cdas de soja. 2 min a fuego fuerte."] },
 
   { id: "gambas_curry", n: "Gambas al curry rojo con arroz", cat: "gambas", co: "Tailandesa", min: 15, batch: false, taper: true,
-    ing: [["gambas", 200, "p"], ["arroz", 1, "c"], ["coco", 70, "x"], ["pimiento", 80, "v"], ["calabacin", 80, "v"], ["aceite", 5, "x"]],
+    ing: [["gambas", 175, "p"], ["arroz", 1, "c"], ["coco", 70, "x"], ["pimiento", 80, "v"], ["calabacin", 80, "v"], ["aceite", 5, "x"]],
     esp: ["curry", "pimenton", "chile", "ajo", "limon_r"],
     pasos: ["Pimiento y calabacín en tiras 4 min con el aceite.",
       "1 ajo, 1 cdta de curry, ½ de pimentón y chile, 30 segundos.",
@@ -590,7 +590,7 @@ var PLATOS = [
       "Limón y arroz."] },
 
   { id: "gambas_cuscus", n: "Gambas al pimentón con cuscús al limón", cat: "gambas", co: "Mediterránea", min: 15, batch: false, taper: true,
-    ing: [["gambas", 200, "p"], ["cuscus", 80, "c"], ["calabacin", 100, "v"], ["tomate", 80, "v"], ["aceite", 10, "x"]],
+    ing: [["gambas", 175, "p"], ["cuscus", 80, "c"], ["calabacin", 100, "v"], ["tomate", 80, "v"], ["aceite", 10, "x"]],
     esp: ["pimenton", "ajo", "perejil", "limon_r"],
     pasos: ["Cuscús con el mismo volumen de agua hirviendo, sal, ralladura de limón y la mitad del aceite. Tapado 5 min.",
       "Calabacín en dados 4 min con el resto del aceite.",
@@ -598,7 +598,7 @@ var PLATOS = [
       "Todo junto con tomate en dados, perejil y zumo de limón."] },
 
   { id: "gambas_mexicana", n: "Gambas a la mexicana con arroz y alubias", cat: "gambas", co: "Mexicana", min: 15, batch: false, taper: true,
-    ing: [["gambas", 180, "p"], ["alubias", 70, "x"], ["arroz", 1, "c"], ["tomate", 80, "v"], ["cebolla", 40, "v"], ["pimiento", 60, "v"], ["aceite", 10, "x"]],
+    ing: [["gambas", 160, "p"], ["alubias", 70, "x"], ["arroz", 1, "c"], ["tomate", 80, "v"], ["cebolla", 40, "v"], ["pimiento", 60, "v"], ["aceite", 10, "x"]],
     esp: ["comino", "chile", "ajo", "oregano", "limon_r"],
     pasos: ["Cebolla y pimiento picados 5 min con el aceite. 1 ajo, ½ cdta de comino, orégano y chile, 30 segundos.",
       "Tomate en dados y alubias lavadas, 3 min.",
@@ -679,8 +679,8 @@ var PLATOS = [
       "Teriyaki: 2 cdas de soja, la miel, ajo, jengibre y 2 cdas de agua, 1 min en la sartén con el aceite. Tofu dentro 1 min.",
       "Judías 4 min al micro y arroz."] },
   /* ======================= CAPRICHOS FIT (comida basura en versión fácil) ======================= */
-  { id: "pollo_kfc", n: "Pollo crujiente tipo KFC con patatas", cat: "pollo", co: "Tipo KFC", fake: true, min: 25, batch: false, taper: false,
-    ing: [["contramuslo", 220, "p"], ["patata", 250, "c"], ["cornflakes", 30, "x"], ["yogur", 60, "x"], ["aceite", 5, "x"]],
+  { id: "pollo_kfc", guarn: true, n: "Pollo crujiente tipo KFC con patatas", cat: "pollo", co: "Tipo KFC", fake: true, min: 25, batch: false, taper: false,
+    ing: [["ensalada", 80, "v"], ["contramuslo", 190, "p"], ["patata", 250, "c"], ["cornflakes", 30, "x"], ["yogur", 60, "x"], ["aceite", 5, "x"]],
     esp: ["pimenton", "ajo_polvo", "pimienta", "chile", "spray", "ceb_polvo"],
     prev: "Rebozado sin freír: el pollo se moja en yogur con especias (hace de huevo y lo deja jugoso) y se pasa por cornflakes triturados. Tritúralos en una bolsa cerrada aplastando con el puño o un vaso: 30 segundos.",
     pasos: ["Patatas en gajos con sal y pimentón, una rociada de aceite.",
@@ -689,8 +689,8 @@ var PLATOS = [
       { t: "Pollo con las patatas (rociado de aceite):", af: "200 °C · 12-14 min, vuelta a mitad", ho: "220 °C · 18-20 min en rejilla" }],
     truco: "Si tienes 30 min o la noche antes, deja el pollo en el yogur: queda tiernísimo. Rocía siempre un poco de aceite por encima o el rebozado queda pálido." },
 
-  { id: "nuggets", n: "Nuggets de pollo con salsa de miel y mostaza", cat: "pollo", co: "Tipo McDonald's", fake: true, min: 20, batch: false, taper: false,
-    ing: [["pollo", 200, "p"], ["batata", 250, "c"], ["cornflakes", 30, "x"], ["yogur", 80, "x"], ["miel", 5, "x"], ["aceite", 5, "x"]],
+  { id: "nuggets", guarn: true, n: "Nuggets de pollo con salsa de miel y mostaza", cat: "pollo", co: "Tipo McDonald's", fake: true, min: 20, batch: false, taper: false,
+    ing: [["ensalada", 80, "v"], ["pollo", 175, "p"], ["batata", 250, "c"], ["cornflakes", 30, "x"], ["yogur", 80, "x"], ["miel", 5, "x"], ["aceite", 5, "x"]],
     esp: ["ajo_polvo", "pimenton", "mostaza", "spray"],
     pasos: ["Batata en bastones con sal y una rociada de aceite.",
       { t: "Batata:", af: "200 °C · 8 min", ho: "220 °C · 12 min" },
@@ -698,8 +698,8 @@ var PLATOS = [
       { t: "Nuggets con la batata (rociados de aceite):", af: "200 °C · 8-10 min, agitando", ho: "220 °C · 12-15 min" },
       "Salsa: resto del yogur, 1 cdta de mostaza y la miel."] },
 
-  { id: "contramuslo_bbq", n: "Contramuslos barbacoa con patatas y maíz", cat: "pollo", co: "Tipo BBQ", fake: true, min: 25, batch: true, taper: true,
-    ing: [["contramuslo", 220, "p"], ["patata", 250, "c"], ["maiz", 70, "v"], ["aceite", 5, "x"]],
+  { id: "contramuslo_bbq", guarn: true, n: "Contramuslos barbacoa con patatas y maíz", cat: "pollo", co: "Tipo BBQ", fake: true, min: 25, batch: true, taper: true,
+    ing: [["ensalada", 80, "v"], ["contramuslo", 190, "p"], ["patata", 250, "c"], ["maiz", 70, "v"], ["aceite", 5, "x"]],
     esp: ["bbq", "pimenton", "ajo_polvo"],
     pasos: ["Patatas en dados con el aceite, sal y pimentón.",
       { t: "Patatas:", af: "200 °C · 8 min", ho: "220 °C · 12 min" },
@@ -708,7 +708,7 @@ var PLATOS = [
       "Los últimos 3 min: 1 cda de salsa barbacoa por encima y el maíz con las patatas."] },
 
   { id: "smash_burger", n: "Smash burger con patatas", cat: "ternera", co: "Tipo hamburguesería", fake: true, min: 20, batch: false, taper: false,
-    ing: [["ternera_pic", 180, "p"], ["pan_burger", 1, "x"], ["patata", 200, "c"], ["mozzarella", 20, "x"], ["ensalada", 30, "v"], ["tomate", 50, "v"], ["cebolla", 20, "v"]],
+    ing: [["ternera_pic", 160, "p"], ["pan_burger", 1, "x"], ["patata", 200, "c"], ["mozzarella", 20, "x"], ["ensalada", 30, "v"], ["tomate", 50, "v"], ["cebolla", 20, "v"]],
     esp: ["ketchup", "mostaza", "pimienta", "spray"],
     pasos: ["Patatas en bastones con sal y una rociada de aceite.",
       { t: "Patatas:", af: "200 °C · 18-20 min, agitando", ho: "220 °C · 30 min" },
@@ -717,7 +717,7 @@ var PLATOS = [
     truco: "Lo de aplastarla en la sartén muy caliente es lo que le da la costra de hamburguesería. Cero forma, cero moldes." },
 
   { id: "kebab_plato", n: "Plato kebab de pollo con patatas y salsa de yogur", cat: "pollo", co: "Tipo kebab", fake: true, min: 25, batch: true, taper: true,
-    ing: [["pollo", 200, "p"], ["patata", 250, "c"], ["ensalada", 60, "v"], ["tomate", 60, "v"], ["cebolla", 30, "v"], ["yogur", 80, "x"], ["aceite", 10, "x"]],
+    ing: [["pollo", 175, "p"], ["patata", 250, "c"], ["ensalada", 60, "v"], ["tomate", 60, "v"], ["cebolla", 30, "v"], ["yogur", 80, "x"], ["aceite", 10, "x"]],
     esp: ["comino", "pimenton", "ajo_polvo", "chile", "curcuma"],
     pasos: ["Patatas en bastones con la mitad del aceite y sal.",
       { t: "Patatas:", af: "200 °C · 10 min", ho: "220 °C · 15 min" },
@@ -725,23 +725,23 @@ var PLATOS = [
       { t: "Todo junto:", af: "200 °C · 10-12 min más, agitando", ho: "220 °C · 15 min más" },
       "Salsa blanca: yogur, ajo en polvo, sal y unas gotas de limón. Ensalada, tomate y cebolla al lado."] },
 
-  { id: "pizza_pollo", n: "Pizza de tortilla con pollo barbacoa", cat: "pollo", co: "Tipo pizzería", fake: true, min: 20, batch: false, taper: false,
-    ing: [["pollo", 160, "p"], ["tortilla", 2, "c"], ["mozzarella", 40, "x"], ["tomate_tr", 60, "x"], ["cebolla", 30, "v"], ["pimiento", 40, "v"]],
+  { id: "pizza_pollo", guarn: true, n: "Pizza de tortilla con pollo barbacoa", cat: "pollo", co: "Tipo pizzería", fake: true, min: 20, batch: false, taper: false,
+    ing: [["ensalada", 80, "v"], ["pollo", 160, "p"], ["tortilla", 2, "c"], ["mozzarella", 40, "x"], ["tomate_tr", 60, "x"], ["cebolla", 30, "v"], ["pimiento", 40, "v"]],
     esp: ["bbq", "oregano", "ajo_polvo"],
     pasos: ["Pollo en dados pequeños con sal y ajo en polvo, sartén 5 min.",
       "Tomate con 1 cda de barbacoa y orégano: extiéndelo sobre las 2 tortillas.",
       "Pollo, cebolla y pimiento en tiras finas, mozzarella.",
       { t: "Pizzas, de una en una:", af: "190 °C · 5-6 min", ho: "220 °C · 8-10 min en la rejilla" }] },
 
-  { id: "pizza_atun", n: "Pizza de tortilla con atún y pimiento", cat: "lata", co: "Tipo pizzería", fake: true, min: 12, batch: false, taper: false,
-    ing: [["atun", 120, "p"], ["tortilla", 2, "c"], ["mozzarella", 40, "x"], ["tomate_tr", 60, "x"], ["pimiento", 50, "v"], ["cebolla", 30, "v"]],
+  { id: "pizza_atun", guarn: true, n: "Pizza de tortilla con atún y pimiento", cat: "lata", co: "Tipo pizzería", fake: true, min: 12, batch: false, taper: false,
+    ing: [["ensalada", 80, "v"], ["atun", 120, "p"], ["tortilla", 2, "c"], ["mozzarella", 40, "x"], ["tomate_tr", 60, "x"], ["pimiento", 50, "v"], ["cebolla", 30, "v"]],
     esp: ["oregano", "chile"],
     pasos: ["Tomate con orégano y sal sobre las 2 tortillas.",
       "Atún escurrido, pimiento y cebolla en tiras finas, mozzarella y una pizca de chile.",
       { t: "Pizzas, de una en una:", af: "190 °C · 5-6 min", ho: "220 °C · 8-10 min en la rejilla" }] },
 
-  { id: "burrito", n: "Burrito de ternera, arroz y alubias", cat: "ternera", co: "Tipo Taco Bell", fake: true, min: 20, batch: true, taper: true,
-    ing: [["ternera_pic", 160, "p"], ["alubias", 60, "x"], ["tortilla", 2, "c"], ["arroz", 0.5, "x"], ["mozzarella", 20, "x"], ["tomate", 60, "v"], ["skyr", 40, "x"]],
+  { id: "burrito", guarn: true, n: "Burrito de ternera, arroz y alubias", cat: "ternera", co: "Tipo Taco Bell", fake: true, min: 20, batch: true, taper: true,
+    ing: [["ensalada", 80, "v"], ["ternera_pic", 160, "p"], ["alubias", 60, "x"], ["tortilla", 2, "c"], ["arroz", 0.5, "x"], ["mozzarella", 20, "x"], ["tomate", 60, "v"], ["skyr", 40, "x"]],
     esp: ["comino", "pimenton", "chile", "ajo_polvo"],
     pasos: ["Carne en la sartén con sal, 1 cdta de comino, 1 de pimentón, ajo en polvo y chile, 5 min. Alubias lavadas, 2 min.",
       "Arroz al micro.",
@@ -750,15 +750,15 @@ var PLATOS = [
     truco: "Envueltos en papel de aluminio aguantan 3 días en la nevera: perfectos para el táper." },
 
   { id: "quesadilla", n: "Quesadilla de pavo y pimientos", cat: "pavo", co: "Tipo mexicano", fake: true, min: 15, batch: false, taper: true,
-    ing: [["pavo", 180, "p"], ["tortilla", 2, "c"], ["mozzarella", 30, "x"], ["pimiento", 80, "v"], ["cebolla", 30, "v"], ["skyr", 40, "x"]],
+    ing: [["pavo", 160, "p"], ["tortilla", 2, "c"], ["mozzarella", 30, "x"], ["pimiento", 80, "v"], ["cebolla", 30, "v"], ["skyr", 40, "x"]],
     esp: ["comino", "pimenton", "chile"],
     pasos: ["Pavo en tiras finas, pimiento y cebolla con sal, comino, pimentón y chile: sartén 6 min.",
       "Sobre una tortilla: mozzarella, el relleno y la otra tortilla encima.",
       { t: "Quesadilla:", af: "190 °C · 5 min (con un palillo para que no vuele)", ho: "sartén 2 min por lado" },
       "En triángulos, con skyr para mojar."] },
 
-  { id: "patatas_loaded", n: "Patatas cargadas con pavo, queso y yogur", cat: "pavo", co: "Tipo Foster's", fake: true, min: 25, batch: false, taper: true,
-    ing: [["pavo_pic", 180, "p"], ["patata", 300, "c"], ["mozzarella", 30, "x"], ["skyr", 50, "x"], ["cebolla", 20, "v"], ["aceite", 5, "x"]],
+  { id: "patatas_loaded", guarn: true, n: "Patatas cargadas con pavo, queso y yogur", cat: "pavo", co: "Tipo Foster's", fake: true, min: 25, batch: false, taper: true,
+    ing: [["ensalada", 80, "v"], ["pavo_pic", 160, "p"], ["patata", 300, "c"], ["mozzarella", 30, "x"], ["skyr", 50, "x"], ["cebolla", 20, "v"], ["aceite", 5, "x"]],
     esp: ["pimenton", "ajo_polvo", "comino", "chile"],
     pasos: ["Patatas en gajos con el aceite, sal y pimentón.",
       { t: "Patatas:", af: "200 °C · 18-20 min, agitando", ho: "220 °C · 30 min" },
@@ -767,15 +767,15 @@ var PLATOS = [
       "Skyr con sal y cebolla muy picada por encima."] },
 
   { id: "sandwich_crujiente", n: "Sándwich de pavo crujiente (tipo McChicken)", cat: "pavo", co: "Tipo McDonald's", fake: true, min: 20, batch: false, taper: false,
-    ing: [["pavo", 180, "p"], ["pan_burger", 1, "c"], ["cornflakes", 25, "x"], ["yogur", 60, "x"], ["ensalada", 30, "v"], ["tomate", 50, "v"], ["aceite", 3, "x"]],
+    ing: [["pavo", 160, "p"], ["pan_burger", 1, "c"], ["cornflakes", 25, "x"], ["yogur", 60, "x"], ["ensalada", 100, "v"], ["tomate", 50, "v"], ["aceite", 3, "x"]],
     esp: ["pimenton", "ajo_polvo", "mostaza", "spray"],
     pasos: ["Filete de pavo grueso (o dos finos) con 30 g del yogur, sal, pimentón y ajo en polvo. Pásalo por los cornflakes triturados.",
       { t: "Pavo rociado de aceite:", af: "200 °C · 10-12 min, vuelta a mitad", ho: "220 °C · 15-18 min" },
       "Salsa: resto del yogur con 1 cdta de mostaza y sal.",
       "Pan tostado, salsa, lechuga, tomate y el pavo."] },
 
-  { id: "fish_chips", n: "Fish and chips en air fryer", cat: "blanco", co: "Tipo inglés", fake: true, min: 25, batch: false, taper: false,
-    ing: [["merluza", 220, "p"], ["patata", 300, "c"], ["cornflakes", 25, "x"], ["yogur", 60, "x"], ["aceite", 5, "x"]],
+  { id: "fish_chips", guarn: true, n: "Fish and chips en air fryer", cat: "blanco", co: "Tipo inglés", fake: true, min: 25, batch: false, taper: false,
+    ing: [["ensalada", 80, "v"], ["merluza", 190, "p"], ["patata", 300, "c"], ["cornflakes", 25, "x"], ["yogur", 60, "x"], ["aceite", 5, "x"]],
     esp: ["pimenton", "limon_r", "spray", "perejil"],
     pasos: ["Patatas en bastones gruesos con sal y una rociada de aceite.",
       { t: "Patatas:", af: "200 °C · 10 min", ho: "220 °C · 15 min" },
@@ -783,8 +783,8 @@ var PLATOS = [
       { t: "Pescado con las patatas (rociado de aceite):", af: "200 °C · 10-12 min", ho: "220 °C · 15 min" },
       "Salsa tártara fácil: resto del yogur con limón, perejil y sal."] },
 
-  { id: "gambas_crujientes", n: "Gambas crujientes con arroz y salsa agridulce", cat: "gambas", co: "Tipo chino", fake: true, min: 15, batch: false, taper: false,
-    ing: [["gambas", 200, "p"], ["arroz", 1, "c"], ["cornflakes", 25, "x"], ["claras", 60, "x"], ["miel", 10, "x"], ["aceite", 3, "x"]],
+  { id: "gambas_crujientes", guarn: true, n: "Gambas crujientes con arroz y salsa agridulce", cat: "gambas", co: "Tipo chino", fake: true, min: 15, batch: false, taper: false,
+    ing: [["ensalada", 80, "v"], ["gambas", 175, "p"], ["arroz", 1, "c"], ["cornflakes", 25, "x"], ["claras", 60, "x"], ["miel", 10, "x"], ["aceite", 3, "x"]],
     esp: ["ajo_polvo", "soja", "vinagre", "ketchup", "spray"],
     pasos: ["Gambas secas con sal y ajo en polvo, pasadas por la clara y luego por los cornflakes triturados.",
       { t: "Gambas rociadas de aceite:", af: "200 °C · 6-8 min, agitando a mitad", ho: "220 °C · 10 min" },
@@ -792,7 +792,7 @@ var PLATOS = [
       "Con el arroz y la salsa para mojar."] },
 
   { id: "lomo_crujiente", n: "Escalope de lomo crujiente con patatas", cat: "cerdo", co: "Tipo escalope", fake: true, min: 25, batch: false, taper: false,
-    ing: [["lomo", 200, "p"], ["patata", 250, "c"], ["cornflakes", 25, "x"], ["claras", 60, "x"], ["ensalada", 60, "v"], ["aceite", 5, "x"]],
+    ing: [["lomo", 175, "p"], ["patata", 250, "c"], ["cornflakes", 25, "x"], ["claras", 60, "x"], ["ensalada", 100, "v"], ["aceite", 5, "x"]],
     esp: ["ajo_polvo", "pimenton", "limon_r", "spray"],
     pasos: ["Patatas en bastones con sal y una rociada de aceite.",
       { t: "Patatas:", af: "200 °C · 10 min", ho: "220 °C · 15 min" },
@@ -801,7 +801,7 @@ var PLATOS = [
       "Limón por encima y la ensalada."] },
 
   { id: "salmon_crujiente", n: "Bocados de salmón crujiente con arroz y pepino", cat: "salmon", co: "Tipo poke", fake: true, min: 15, batch: false, taper: false,
-    ing: [["salmon", 200, "p"], ["arroz", 1, "c"], ["cornflakes", 20, "x"], ["pepino", 100, "v"], ["skyr", 40, "x"]],
+    ing: [["salmon", 175, "p"], ["arroz", 1, "c"], ["cornflakes", 20, "x"], ["pepino", 100, "v"], ["skyr", 40, "x"]],
     esp: ["soja", "chile", "vinagre"],
     pasos: ["Salmón en dados con 1 cda de soja. Pásalos por los cornflakes triturados.",
       { t: "Salmón:", af: "200 °C · 7-8 min", ho: "220 °C · 10 min" },
