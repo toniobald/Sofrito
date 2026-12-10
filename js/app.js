@@ -17,6 +17,7 @@ var I = {
   reloj: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
   libro: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21h15"/></svg>',
   llama: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.6 3.2-1.4 5-3 6.8C7.4 10.6 6 12.4 6 15a6 6 0 0 0 12 0c0-2.3-1-4.2-2.2-5.6-.2 1.4-.9 2.4-2 2.9.4-3.5-1-7.6-1.8-10.3z"/></svg>',
+  foto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   flecha: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>'
 };
 
@@ -87,7 +88,9 @@ function vHoy() {
     '<div class="hero-txt"><div class="grande">' + frase + '</div><div class="peq">' + num(t.k) + " kcal en el plan de hoy</div>" +
     '<span class="racha' + (rch ? " viva" : "") + '">' + I.llama + (rch ? rch + (rch === 1 ? " día" : " días") + " seguidos" : "Empieza tu racha") + "</span></div></div>";
   h += '<div class="hero-mac">' + hm("kcal", t.k, S.cfg.kcal) + hm("Prot", t.p, S.cfg.prot) + hm("HC", t.c, hc) + hm("Grasa", t.f, S.cfg.grasa) + "</div>";
-  if (cd.pendiente) h += '<p class="peq" style="margin:12px 0 0;opacity:.85">Hay una comida fuera: sus macros quedan pendientes.</p>';
+  if (cd.pendiente) h += '<p class="peq" style="margin:12px 0 0;opacity:.85">Hay una comida sin estimar: sus macros quedan pendientes.</p>';
+  else if (cd.lista.some(function (x) { return x.ext && x.ext.mac; }) && t.p < S.cfg.prot - 15)
+    h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Con lo de fuera te faltan <b>~' + num(S.cfg.prot - t.p) + " g de proteína</b>: un skyr (150 g, 16 g) o un batido de whey (~25 g).</p>";
   h += "</section>";
 
   h += avisosHoy(d);
@@ -140,14 +143,24 @@ function tarjetaComida(L, i, x, dia, abierta, clave) {
   h += '<div class="meal-k">' + et[0] + (et[1] ? '<span class="t2">· ' + et[1] + "</span>" : "") +
     (x.trabajo ? '<span class="tag">' + I.taper + "trabajo</span>" : "") +
     (esPlato && p.batch ? '<span class="tag">' + I.tanda + "tanda</span>" : "") + "</div>";
-  h += '<button class="meal-t"' + attrs({ a: "abrir", c: clave }) + "><span>" + esc(p.n) + "</span></button>";
-  h += '<button class="meal-r"' + attrs({ a: "abrir", c: clave }) + ">" + (x.fuera ? "<span>macros pendientes</span>" : "<span><b>" + num(x.mac.k) + "</b> kcal</span><span>P <b>" + num(x.mac.p) + "</b></span><span>HC <b>" + num(x.mac.c) + "</b></span>") + '<span class="mas">' + I.flecha + "</span></button>";
+  h += '<button class="meal-t"' + attrs({ a: "abrir", c: clave }) + "><span>" + esc(x.fuera ? (x.ext && x.ext.plato) || "No la cocino yo" : p.n) + "</span></button>";
+  var ex = x.ext, est = !x.fuera ? "" : !ex ? "sin" : ex.estado === "pendiente" ? "pend" : ex.estado === "error" ? "err" : "ok";
+  h += '<button class="meal-r"' + attrs({ a: "abrir", c: clave }) + ">" +
+    (est === "sin" ? "<span>sin estimar · toca para calcular</span>" : est === "pend" ? '<span class="calc">Calculando… 1-2 min</span>' : est === "err" ? '<span style="color:var(--fuego)">No se pudo calcular</span>' :
+      (est === "ok" ? "<span>≈</span>" : "") + "<span><b>" + num(x.mac.k) + "</b> kcal</span><span>P <b>" + num(x.mac.p) + "</b></span><span>HC <b>" + num(x.mac.c) + "</b></span>") + '<span class="mas">' + I.flecha + "</span></button>";
   h += '<div class="meal-det"><div>';
-  if (x.fuera) h += '<p class="fuera-msg" style="margin-top:10px">Comes fuera. ' + (p.batch ? "Si el táper ya estaba hecho, queda guardado." : "No cuenta en la compra.") + "</p>";
-  else h += '<div class="ings">' + x.items.map(function (it) { return '<span class="ing' + (it[2] === "c" ? " c" : "") + '">' + textoIng(it) + "</span>"; }).join("") + "</div>";
-  h += '<div class="acciones"><button class="btn sec"' + attrs({ a: "receta", l: L, i: i, k: x.key }) + ">" + I.libro + "Receta</button>" +
-    '<button class="btn sec"' + attrs({ a: "cambiar", l: L, i: i, k: x.key }) + ">" + I.cambiar + "Cambiar</button>" +
-    (esPlato ? '<button class="btn sec' + (x.fuera ? " on" : "") + '"' + attrs({ a: "fuera", l: L, i: i, k: x.key }) + ">" + I.fuera + "Como fuera</button>" : "") + "</div>";
+  if (x.fuera) {
+    h += '<p class="fuera-msg" style="margin-top:10px">' + (ex && ex.desc ? esc(ex.desc) : "Fuera, en casa de alguien o ya preparada. " + (esPlato && p.batch ? "Si el táper ya estaba hecho, queda guardado." : "No cuenta en la compra.")) + "</p>";
+    h += '<p class="peq mut" style="margin:6px 0 0">En lugar de: ' + esc(p.n) + "</p>";
+    if (est === "err" && ex.msg) h += '<p class="peq" style="color:var(--fuego);margin:6px 0 0">' + esc(ex.msg) + "</p>";
+    h += '<div class="acciones"><button class="btn sec"' + attrs({ a: "fuera", l: L, i: i, k: x.key }) + ">" + I.fuera + (est === "ok" ? "Corregir" : "Calcular") + "</button>" +
+      '<button class="btn sec"' + attrs({ a: "fuera-quitar", l: L, i: i, k: x.key }) + ">Al final, en casa</button></div>";
+  } else {
+    h += '<div class="ings">' + x.items.map(function (it) { return '<span class="ing' + (it[2] === "c" ? " c" : "") + '">' + textoIng(it) + "</span>"; }).join("") + "</div>";
+    h += '<div class="acciones"><button class="btn sec"' + attrs({ a: "receta", l: L, i: i, k: x.key }) + ">" + I.libro + "Receta</button>" +
+      '<button class="btn sec"' + attrs({ a: "cambiar", l: L, i: i, k: x.key }) + ">" + I.cambiar + "Cambiar</button>" +
+      '<button class="btn sec"' + attrs({ a: "fuera", l: L, i: i, k: x.key }) + ">" + I.fuera + "No la cocino yo</button></div>";
+  }
   h += "</div></div></div>";
   h += '<button class="check' + (x.hecho ? " on" : "") + '"' + attrs({ a: "hecho", l: L, i: i, k: x.key }) + ' aria-label="Hecho">' + I.check + "</button>";
   return h + "</article>";
@@ -598,6 +611,101 @@ function hojaTengo(l, id) {
   setTimeout(function () { var x = $("#tengo-q"); if (x) x.focus(); }, 350);
 }
 
+/* ---------- Comidas que no cocinas tú ---------- */
+var RAPIDO = [
+  { n: "ligera", k: 550, p: 30, c: 55, f: 20 },
+  { n: "normal", k: 850, p: 40, c: 85, f: 35 },
+  { n: "contundente", k: 1250, p: 50, c: 120, f: 60 }
+];
+function esPlatoKey(k) { return k === "comida" || k === "cena"; }
+/* Marca o desmarca la comida como de fuera. Si era un plato de tanda ya cocinado, el táper se guarda para otro día */
+function marcarFuera(l, i, k, si) {
+  var d = S.semanas[l].dias[i];
+  if (!!d.fuera[k] === si) return;
+  d.fuera[k] = si;
+  if (!si && d.ext) delete d.ext[k];
+  if (esPlatoKey(k)) {
+    var p = plato(d[k]);
+    if (p.batch && (S.tanda[l] || {})[p.id]) {
+      if (si) { S.tapers.push({ rec: p.id, fecha: iso(diaActivo()) }); toast("Táper guardado para otro día"); }
+      else for (var n = S.tapers.length - 1; n >= 0; n--) if (S.tapers[n].rec === p.id) { S.tapers.splice(n, 1); break; }
+    }
+  }
+}
+function guardarFuera(l, i, k, datos) {
+  var d = S.semanas[l].dias[i];
+  marcarFuera(l, i, k, true);
+  d.ext = d.ext || {}; d.ext[k] = datos;
+  guardar();
+}
+function hojaFuera(l, i, k) {
+  var d = S.semanas[l].dias[i], ex = (d.ext || {})[k], conectado = !!NUBE.repo();
+  var h = "<h2>No la he <em>cocinado</em> yo</h2><p class='sub'>Fuera, en casa de alguien o ya preparada. Cuenta lo que sepas y Claude calcula los macros.</p>";
+  h += '<textarea id="fu-txt" class="area" rows="3" placeholder="Ej.: paella de mi padre, 400 g de arroz para 4, medio vaso de aceite, pollo y conejo, un plato hondo">' + esc(ex && ex.txt || "") + "</textarea>";
+  h += '<p class="pistas">Lo que más cambia el número: <b>aceite</b> · <b>arroz, pasta o pan</b> · <b>carne o pescado</b> · <b>cuánto te pusiste</b></p>';
+  h += '<div class="fila"><label class="btn sec peq">' + I.foto + '<input type="file" id="fu-foto" accept="image/*" hidden><span id="fu-foto-t">' + (UI.fuFoto ? "Foto lista · cambiar" : "Añadir foto") + "</span></label>" +
+    (UI.fuFotoUrl && UI.fuFoto ? '<img class="fu-mini" src="' + UI.fuFotoUrl + '" alt="">' : "") + "</div>";
+  h += conectado ? '<button class="btn fuego ancho mt"' + attrs({ a: "fuera-ia", l: l, i: i, k: k }) + ">Calcular con Claude</button>"
+    : '<p class="peq" style="color:var(--fuego);margin:14px 0 0">Para calcular con Claude, conecta antes tu repositorio en Ajustes › Copia en GitHub.</p>';
+  h += '<div class="subgrupo">O a ojo, sin esperar</div><div class="fila3">' + RAPIDO.map(function (r, n) {
+    return '<button class="btn sec"' + attrs({ a: "fuera-rapido", l: l, i: i, k: k, n: n }) + ">" + r.n.charAt(0).toUpperCase() + r.n.slice(1) + "</button>";
+  }).join("") + "</div>";
+  if (ex && ex.mac) {
+    h += '<div class="subgrupo">Corregir a mano</div>';
+    [["k", "Calorías", "kcal"], ["p", "Proteína", "g"], ["c", "Hidratos", "g"], ["f", "Grasa", "g"]].forEach(function (x) {
+      h += '<div class="campo"><label>' + x[1] + '</label><div class="fila"><input class="inp" id="fm-' + x[0] + '" type="number" inputmode="decimal" value="' + ex.mac[x[0]] + '"><span class="peq mut">' + x[2] + "</span></div></div>";
+    });
+    if (ex.items && ex.items.length) h += '<p class="peq mut" style="margin:6px 0 0">Claude ha supuesto: ' + esc(ex.items.map(function (it) { return it.n + " " + it.g + " g"; }).join(" · ")) + "</p>";
+    h += '<button class="btn ancho mt"' + attrs({ a: "fuera-manual", l: l, i: i, k: k }) + ">Guardar cambios</button>";
+  }
+  if (d.fuera[k]) h += '<button class="btn sec ancho mt"' + attrs({ a: "fuera-quitar", l: l, i: i, k: k }) + ">Al final la he comido en casa</button>";
+  abrirHoja(h);
+}
+/* Foto: se reduce a 1280 px en JPEG antes de subirla */
+function prepararFoto(file) {
+  return new Promise(function (ok, ko) {
+    var img = new Image(), u = URL.createObjectURL(file);
+    img.onload = function () {
+      var m = 1280, s = Math.min(1, m / Math.max(img.width, img.height)), c = document.createElement("canvas");
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      var url = c.toDataURL("image/jpeg", 0.8); URL.revokeObjectURL(u);
+      ok({ b64: url.split(",")[1], url: url });
+    };
+    img.onerror = function () { ko(new Error("No he podido leer la foto")); };
+    img.src = u;
+  });
+}
+/* Mientras haya comidas calculándose, mira cada 20 s si el resultado ya está en el repo */
+function vigilarFuera() {
+  clearTimeout(vigilarFuera.t);
+  if (!NUBE.repo() || document.hidden) return;
+  var pend = [];
+  Object.keys(S.semanas).forEach(function (l) {
+    S.semanas[l].dias.forEach(function (d, i) { for (var k in (d.ext || {})) if (d.ext[k].estado === "pendiente") pend.push({ l: l, i: i, k: k, x: d.ext[k] }); });
+  });
+  if (!pend.length) return;
+  Promise.all(pend.map(function (p) {
+    return NUBE.leerArchivo("fuera/" + p.x.id + ".res.json").then(function (r) {
+      if (!r) {
+        if (Date.now() - p.x.t > 20 * 60000) { p.x.estado = "error"; p.x.msg = "No ha llegado respuesta en 20 min. Revisa en GitHub la tarea «Comidas de fuera» (puede haber caducado el token de Claude)."; return 1; }
+        return 0;
+      }
+      var j; try { j = JSON.parse(r.texto); } catch (e) { j = { ok: false, error: "Respuesta ilegible" }; }
+      if (j.ok) {
+        p.x.estado = "ok"; p.x.mac = { k: Math.round(j.k), p: Math.round(j.p), c: Math.round(j.c), f: Math.round(j.f) };
+        p.x.plato = j.plato || ""; p.x.desc = (j.resumen || "") + (j.confianza ? " Confianza " + j.confianza + "." : ""); p.x.items = j.items || []; p.x.conf = j.confianza;
+        toast((j.plato || "Comida") + ": ≈ " + p.x.mac.k + " kcal"); FX.s("logro");
+      } else { p.x.estado = "error"; p.x.msg = j.error || "Error al calcular"; }
+      NUBE.borrarArchivo("fuera/" + p.x.id + ".res.json", r.sha);
+      return 1;
+    }).catch(function () { return 0; });
+  })).then(function (cambios) {
+    if (cambios.some(Boolean)) { guardar(); render(); }
+    if (pend.length > cambios.filter(Boolean).length) vigilarFuera.t = setTimeout(vigilarFuera, 20000);
+  });
+}
+
 /* ---------- Acciones ---------- */
 function toast(t) { var x = $("#toast"); x.textContent = t; x.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { x.classList.remove("on"); }, 2400); }
 
@@ -637,14 +745,35 @@ var ACC = {
       else FX.s("check");
     } else FX.s("uncheck");
   },
-  fuera: function (e) {
-    var d = S.semanas[e.l].dias[+e.i], p = plato(d[e.k]);
-    d.fuera[e.k] = !d.fuera[e.k];
-    if (p.batch && (S.tanda[e.l] || {})[p.id]) {
-      if (d.fuera[e.k]) { S.tapers.push({ rec: p.id, fecha: iso(diaActivo()) }); toast("Táper guardado para otro día"); }
-      else for (var n = S.tapers.length - 1; n >= 0; n--) if (S.tapers[n].rec === p.id) { S.tapers.splice(n, 1); break; }
-    }
-    guardar(); FX.s("tap");
+  fuera: function (e) { UI.fuFoto = null; hojaFuera(e.l, +e.i, e.k); return false; },
+  "fuera-quitar": function (e) { marcarFuera(e.l, +e.i, e.k, false); guardar(); cerrarHoja(true); FX.s("tap"); toast("Vuelve tu plato de casa"); },
+  "fuera-rapido": function (e) {
+    var f = e.k === "desayuno" || e.k === "post" ? 0.6 : 1, base = RAPIDO[+e.n];
+    var mac = { k: Math.round(base.k * f), p: Math.round(base.p * f), c: Math.round(base.c * f), f: Math.round(base.f * f) };
+    guardarFuera(e.l, +e.i, e.k, { tipo: "rapido", estado: "ok", mac: mac, plato: "Comida " + base.n + " (a ojo)", desc: "Estimación a ojo, sin detalle." });
+    cerrarHoja(true); FX.s("check"); toast("Apuntado: ≈ " + mac.k + " kcal");
+  },
+  "fuera-manual": function (e) {
+    var g = function (k) { return Math.max(0, Math.round(parseFloat(($("#fm-" + k).value || "0").replace(",", ".")) || 0)); };
+    var d = S.semanas[e.l].dias[+e.i], prev = (d.ext || {})[e.k] || {};
+    guardarFuera(e.l, +e.i, e.k, { tipo: prev.tipo || "manual", estado: "ok", mac: { k: g("k"), p: g("p"), c: g("c"), f: g("f") }, plato: prev.plato, desc: prev.desc || "Macros puestos a mano.", items: prev.items });
+    cerrarHoja(true); FX.s("check"); toast("Guardado");
+  },
+  "fuera-ia": function (e, el) {
+    var txt = ($("#fu-txt").value || "").trim();
+    if (!txt && !UI.fuFoto) { toast("Escribe qué has comido o añade una foto"); return false; }
+    var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), l = e.l, i = +e.i, k = e.k;
+    var d = S.semanas[l].dias[i], prev = esPlatoKey(k) ? plato(d[k]).n : "";
+    el.disabled = true; el.textContent = "Enviando…";
+    var foto = UI.fuFoto, ruta = "fuera/" + id;
+    var pedido = { id: id, fecha: sumaDias(l, i), comida: k, texto: txt, foto: foto ? ruta + ".jpg" : null, previsto: prev };
+    (foto ? NUBE.subirArchivo(ruta + ".jpg", foto, "sofrito: foto de comida") : Promise.resolve())
+      .then(function () { return NUBE.subirArchivo(ruta + ".json", NUBE.textoB64(JSON.stringify(pedido, null, 1)), "sofrito: comida para calcular"); })
+      .then(function () {
+        guardarFuera(l, i, k, { tipo: "ia", estado: "pendiente", id: id, txt: txt, t: Date.now() });
+        UI.fuFoto = null; cerrarHoja(true); FX.s("check"); toast("Enviado. En 1-2 min tienes los macros"); render(); vigilarFuera();
+      }, function (err) { el.disabled = false; el.textContent = "Calcular con Claude"; toast(err.message); });
+    return false;
   },
   receta: function (e) {
     var cd = comidasDia(e.l, +e.i), x = null;
@@ -852,6 +981,17 @@ function iniciar() {
   });
   document.addEventListener("change", function (ev) {
     var el = ev.target;
+    if (el.id === "fu-foto") {
+      var fl = el.files[0]; if (!fl) return;
+      $("#fu-foto-t").textContent = "Preparando…";
+      prepararFoto(fl).then(function (f) {
+        UI.fuFoto = f.b64; UI.fuFotoUrl = f.url;
+        $("#fu-foto-t").textContent = "Foto lista · cambiar";
+        var old = document.querySelector(".fu-mini"); if (old) old.remove();
+        el.closest(".fila").insertAdjacentHTML("beforeend", '<img class="fu-mini" src="' + f.url + '" alt="">');
+      }, function (e) { $("#fu-foto-t").textContent = "Añadir foto"; toast(e.message); });
+      return;
+    }
     if (el.id === "fimp") {
       var file = el.files[0]; if (!file) return;
       file.text().then(function (t) {
@@ -896,7 +1036,8 @@ function iniciar() {
   autoPlanificar();
   render(true);
   intro();
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) { autoPlanificar(); render(); NUBE.sync(); } });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { autoPlanificar(); render(); NUBE.sync(); vigilarFuera(); } });
+  vigilarFuera();
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     /* updateViaCache "none": el propio sw.js tampoco sale de la caché. Al abrir o volver a la app se busca versión nueva,
        y cuando la nueva toma el control se recarga una vez sola */
