@@ -248,6 +248,12 @@ function comidasDia(lunes, i) {
 
   ajustarHidratos(m, dia);
 
+  /* Comidas que no has cocinado tú, ya estimadas: la diferencia con lo previsto
+     se compensa con el hidrato de las comidas que aún no has hecho */
+  var ext = dia.ext || {}, delta = 0;
+  for (var kk in m) if (dia.fuera[kk] && ext[kk] && ext[kk].mac) delta += ext[kk].mac.k - sumaMacros(m[kk].items).k;
+  if (delta && S.cfg.ajusteHC && S.cfg.kcal) compensar(m, dia, delta);
+
   var orden = ordenComidas(dia.t, dia.gym);
   var lista = orden.map(function (k) {
     var x = m[k];
@@ -255,12 +261,13 @@ function comidasDia(lunes, i) {
     x.trabajo = comeEnTrabajo(dia.t, k);
     x.fuera = !!dia.fuera[k];
     x.hecho = !!dia.hecho[k];
-    x.mac = sumaMacros(x.items);
+    x.ext = x.fuera ? ext[k] || null : null;
+    x.mac = x.ext && x.ext.mac ? x.ext.mac : sumaMacros(x.items);
     return x;
   });
   var tot = { k: 0, p: 0, c: 0, f: 0 }, pendiente = false;
   lista.forEach(function (x) {
-    if (x.fuera) { pendiente = true; return; }
+    if (x.fuera && !(x.ext && x.ext.mac)) { pendiente = true; return; }
     tot.k += x.mac.k; tot.p += x.mac.p; tot.c += x.mac.c; tot.f += x.mac.f;
   });
   return { dia: dia, lista: lista, tot: tot, pendiente: pendiente, gymHora: h.gym };
@@ -323,10 +330,26 @@ function ajustarHidratos(m, dia) {
   }
 }
 
+function compensar(m, dia, delta) {
+  var pesos = { desayuno: 0.15, post: 0.25, comida: 0.3, cena: 0.3 }, sumW = 0, cand = [];
+  for (var k in pesos) {
+    if (dia.hecho[k] || dia.fuera[k]) continue;
+    var its = m[k].items, it = null;
+    for (var i = 0; i < its.length; i++) if (its[i][2] === "c" && alimento(its[i][0]).sc) { it = its[i]; break; }
+    if (it) { cand.push([it, pesos[k]]); sumW += pesos[k]; }
+  }
+  cand.forEach(function (c) {
+    var it = c[0], sc = alimento(it[0]).sc;
+    var q = it[1] - (delta * c[1] / sumW) / kcalUnidad(it[0]);
+    q = Math.round(q / sc.step) * sc.step;
+    it[1] = Math.max(sc.min, Math.min(sc.max, +q.toFixed(2)));
+  });
+}
+
 /* ---------- Lista de la compra ---------- */
 function necesidadesSemana(lunes) {
-  var tot = {};
-  for (var i = 0; i < 7; i++) {
+  var tot = {}, sem = S.semanas[lunes];
+  for (var i = desdeDia(sem); i < 7; i++) {
     var cd = comidasDia(lunes, i); if (!cd) return null;
     cd.lista.forEach(function (x) {
       if (x.fuera) return;
@@ -373,13 +396,17 @@ function infoCompra(lunes) {
   var prevL = sumaDias(lunes, -7), prev = S.semanas[prevL];
   var t = prev ? turnoPrincipal(prev) : (S.cal[prevL] || null);
   if (!t || t === "l") t = turnoPrincipal(S.semanas[lunes]) || "m";
-  var cf = S.cfg.compra[t] || COMPRA_DEF.m;
+  var cf = S.cfg.compra[t] || COMPRA_DEF.m, sem = S.semanas[lunes];
+  /* Semana empezada a medias: la compra y la tanda son ese mismo día, para lo que queda */
+  if (desdeDia(sem) > 0) { var hoy = sumaDias(lunes, sem.desde); return { turno: t, compra: hoy, compraHora: "en cuanto puedas", prep: hoy, prepHora: "en cuanto puedas" }; }
   return {
     turno: t,
     compra: sumaDias(prevL, cf.compraDia), compraHora: cf.compraHora,
     prep: sumaDias(prevL, cf.prepDia), prepHora: cf.prepHora
   };
 }
+/* Primer día que cuenta: si la semana se planificó ya empezada, los días anteriores no se compran ni se cocinan */
+function desdeDia(sem) { return sem && sem.desde ? sem.desde : 0; }
 function turnoPrincipal(sem) {
   if (!sem) return null;
   var c = {}; sem.dias.forEach(function (d) { if (d.t !== "l") c[d.t] = (c[d.t] || 0) + 1; });
@@ -391,7 +418,7 @@ function tandaSemana(lunes) {
   var sem = S.semanas[lunes]; if (!sem) return null;
   var info = infoCompra(lunes);
   var lotes = {};
-  for (var i = 0; i < 7; i++) {
+  for (var i = desdeDia(sem); i < 7; i++) {
     var cd = comidasDia(lunes, i);
     ["comida", "cena"].forEach(function (k) {
       var x = null; cd.lista.forEach(function (y) { if (y.key === k) x = y; });
@@ -447,13 +474,16 @@ function diaCompleto(fecha) {
   var d = deIso(fecha), sem = S.semanas[lunesDe(d)];
   if (!sem) return false;
   var dia = sem.dias[idxDia(d)];
-  return ["desayuno", "post", "comida", "cena"].every(function (k) { return dia.hecho[k] || dia.fuera[k]; });
+  /* Lo de fuera cuenta al marcarlo (antes contaba solo con apuntarlo; los días ya pasados se respetan) */
+  var pasado = fecha < iso(diaActivo());
+  return ["desayuno", "post", "comida", "cena"].every(function (k) { return dia.hecho[k] || (pasado && dia.fuera[k]); });
 }
 function hechasDia(fecha) {
   var d = deIso(fecha), sem = S.semanas[lunesDe(d)];
   if (!sem) return 0;
   var dia = sem.dias[idxDia(d)], n = 0;
-  ["desayuno", "post", "comida", "cena"].forEach(function (k) { if (dia.hecho[k] || dia.fuera[k]) n++; });
+  var pasado = fecha < iso(diaActivo());
+  ["desayuno", "post", "comida", "cena"].forEach(function (k) { if (dia.hecho[k] || (pasado && dia.fuera[k])) n++; });
   return n;
 }
 /* Días completos seguidos, contando hoy si ya está completo (si no, desde ayer) */

@@ -104,5 +104,26 @@ var NUBE = (function () {
   }
   function repo() { var c = conexion(); return c ? c.repo : null; }
 
-  return { iniciar: iniciar, sync: sync, marcar: marcar, conectar: conectar, desconectar: desconectar, estado: function () { return est; }, antigua: antigua, repo: repo, pendiente: function () { return ls(KP) === "1"; } };
+  /* Archivos sueltos del repo privado (comidas de fuera): pedido, foto y resultado */
+  function urlA(c, ruta) { return "https://api.github.com/repos/" + c.repo + "/contents/" + ruta; }
+  function subirArchivo(ruta, b64, msg) {
+    var c = conexion(); if (!c) return Promise.reject(new Error("Conecta antes el repositorio en Ajustes › Copia en GitHub."));
+    return fetch(urlA(c, ruta), { method: "PUT", headers: Object.assign({ "Content-Type": "application/json" }, cab(c)), body: JSON.stringify({ message: msg || "sofrito: " + ruta, content: b64 }) })
+      .then(function (r) { if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? "El token no puede escribir en el repositorio." : "GitHub respondió " + r.status + "."); });
+  }
+  function leerArchivo(ruta) {
+    var c = conexion(); if (!c) return Promise.resolve(null);
+    return fetch(urlA(c, ruta), { headers: cab(c), cache: "no-store" }).then(function (r) {
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error("GitHub respondió " + r.status + ".");
+      return r.json().then(function (j) { return { texto: b64d(j.content), sha: j.sha }; });
+    });
+  }
+  function borrarArchivo(ruta, sha) {
+    var c = conexion(); if (!c) return Promise.resolve();
+    return fetch(urlA(c, ruta), { method: "DELETE", headers: Object.assign({ "Content-Type": "application/json" }, cab(c)), body: JSON.stringify({ message: "sofrito: recogido " + ruta, sha: sha }) }).catch(function () {});
+  }
+  function textoB64(s) { return b64e(s); }
+
+  return { iniciar: iniciar, sync: sync, marcar: marcar, conectar: conectar, desconectar: desconectar, estado: function () { return est; }, antigua: antigua, repo: repo, subirArchivo: subirArchivo, leerArchivo: leerArchivo, borrarArchivo: borrarArchivo, textoB64: textoB64, pendiente: function () { return ls(KP) === "1"; } };
 })();

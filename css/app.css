@@ -255,13 +255,14 @@ h3 { font: 700 16px/1.25 "DM Sans", sans-serif; margin: 0; }
 .item.ok .nm span { background-size: 100% 1.5px; }
 .item.ok .nm, .item.ok .qty { color: var(--mute); }
 .item.cero { opacity: .5; }
-.tengo { font-size: 12px; color: var(--fuego); font-weight: 700; margin-top: 4px; display: inline-block; }
+.tengo { font-size: 12px; color: var(--mute); font-weight: 600; padding: 4px 0; margin-top: 4px; display: inline-block; }
 details.desp summary { list-style: none; cursor: pointer; }
 details.desp summary::-webkit-details-marker { display: none; }
 
 /* ---------- Cocina ---------- */
 .lote { display: grid; grid-template-columns: 44px 1fr; gap: 12px; }
 .lote .idx { font: italic 400 40px/.9 var(--serif); color: var(--fuego); }
+.lote .check { flex: none; }
 .lote h3 { font: 400 25px/1.08 var(--serif); }
 .raciones { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .tabla-ing { font-size: 14px; margin: 8px 0 12px; }
@@ -387,3 +388,21 @@ details.aj[open] > .in { animation: subir .4s var(--spring); }
 .caja.truco { background: color-mix(in srgb, var(--c-desayuno) 18%, transparent); margin: 0 0 16px; }
 .caja.truco b { color: #B07A00; }
 .chip.capricho { background: var(--grad); color: #fff; }
+
+/* Ajustes: todo lo que se toca, a 44 px (lo recomendado para el dedo) */
+details.aj .chip[data-a], details.aj .btn.peq, details.aj .stepper button, details.aj .inp, details.aj .sel { height: 44px; min-width: 44px; }
+details.aj .chip[data-a] { justify-content: center; }
+details.aj .stepper button { width: 44px; }
+.dias7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: 10px 0; }
+.dias7 .chip { padding: 0; min-width: 0 !important; }
+
+/* Comidas que no cocinas tú */
+.area { width: 100%; border-radius: 14px; border: 1.5px solid var(--line); background: var(--paper); padding: 12px 14px; font: inherit; font-size: 16px; color: var(--ink); resize: vertical; min-height: 96px; }
+.area:focus { outline: none; border-color: var(--fuego); }
+.pistas { font-size: 12.5px; color: var(--mute); margin: 8px 2px 12px; line-height: 1.45; }
+.pistas b { color: var(--ink2); }
+.fila3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.fila3 .btn { padding: 0 6px; }
+.fu-mini { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
+.meal-r .calc { color: var(--fuego); animation: latido 1.6s ease-in-out infinite; }
+@keyframes latido { 50% { opacity: .45; } }
