@@ -386,3 +386,4 @@ details.aj[open] > .in { animation: subir .4s var(--spring); }
 .caja.prev b { color: var(--c-cena); }
 .caja.truco { background: color-mix(in srgb, var(--c-desayuno) 18%, transparent); margin: 0 0 16px; }
 .caja.truco b { color: #B07A00; }
+.chip.capricho { background: var(--grad); color: #fff; }
