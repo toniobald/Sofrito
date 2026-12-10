@@ -325,8 +325,8 @@ function ajustarHidratos(m, dia) {
 
 /* ---------- Lista de la compra ---------- */
 function necesidadesSemana(lunes) {
-  var tot = {};
-  for (var i = 0; i < 7; i++) {
+  var tot = {}, sem = S.semanas[lunes];
+  for (var i = desdeDia(sem); i < 7; i++) {
     var cd = comidasDia(lunes, i); if (!cd) return null;
     cd.lista.forEach(function (x) {
       if (x.fuera) return;
@@ -373,13 +373,17 @@ function infoCompra(lunes) {
   var prevL = sumaDias(lunes, -7), prev = S.semanas[prevL];
   var t = prev ? turnoPrincipal(prev) : (S.cal[prevL] || null);
   if (!t || t === "l") t = turnoPrincipal(S.semanas[lunes]) || "m";
-  var cf = S.cfg.compra[t] || COMPRA_DEF.m;
+  var cf = S.cfg.compra[t] || COMPRA_DEF.m, sem = S.semanas[lunes];
+  /* Semana empezada a medias: la compra y la tanda son ese mismo día, para lo que queda */
+  if (desdeDia(sem) > 0) { var hoy = sumaDias(lunes, sem.desde); return { turno: t, compra: hoy, compraHora: "en cuanto puedas", prep: hoy, prepHora: "en cuanto puedas" }; }
   return {
     turno: t,
     compra: sumaDias(prevL, cf.compraDia), compraHora: cf.compraHora,
     prep: sumaDias(prevL, cf.prepDia), prepHora: cf.prepHora
   };
 }
+/* Primer día que cuenta: si la semana se planificó ya empezada, los días anteriores no se compran ni se cocinan */
+function desdeDia(sem) { return sem && sem.desde ? sem.desde : 0; }
 function turnoPrincipal(sem) {
   if (!sem) return null;
   var c = {}; sem.dias.forEach(function (d) { if (d.t !== "l") c[d.t] = (c[d.t] || 0) + 1; });
@@ -391,7 +395,7 @@ function tandaSemana(lunes) {
   var sem = S.semanas[lunes]; if (!sem) return null;
   var info = infoCompra(lunes);
   var lotes = {};
-  for (var i = 0; i < 7; i++) {
+  for (var i = desdeDia(sem); i < 7; i++) {
     var cd = comidasDia(lunes, i);
     ["comida", "cena"].forEach(function (k) {
       var x = null; cd.lista.forEach(function (y) { if (y.key === k) x = y; });

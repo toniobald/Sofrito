@@ -74,7 +74,7 @@ function vHoy() {
     return h;
   }
   var cd = comidasDia(L, i), dia = cd.dia, T = TURNOS[dia.t];
-  h += cabecera(kick + " · " + (dia.t === "l" ? "libre" : "turno de " + T.n.toLowerCase()), DIAS[i] + " <em>" + d.getDate() + "</em>",
+  h += cabecera(kick + " · " + (dia.t === "l" ? "libre" : T.n.toLowerCase()), DIAS[i] + " <em>" + d.getDate() + "</em>",
     '<div class="fila" style="margin-top:14px"><button class="chip ' + (dia.gym ? "verde" : "") + '"' + attrs({ a: "gym", l: L, i: i }) + ">" + I.gym + (dia.gym ? "Gym " + esc(cd.gymHora) : "Sin gym hoy") + "</button>" +
     '<span class="chip turno t' + dia.t + '"><span class="dot" style="background:var(--tc)"></span>' + T.n + "</span>" +
     (T.trabajo ? '<span class="chip">' + I.taper + "Táper: " + (T.trabajo === "comida" ? "comida" : "cena") + "</span>" : "") + "</div>");
@@ -306,6 +306,7 @@ function especiasSemana(w) {
   var sem = S.semanas[w], m = {};
   if (!sem) return [];
   sem.dias.forEach(function (d, i) {
+    if (i < desdeDia(sem)) return;
     comidasDia(w, i).lista.forEach(function (x) {
       if (x.fuera || !x.ref.esp) return;
       x.ref.esp.forEach(function (e) { (m[e] = m[e] || []).indexOf(x.ref.n) < 0 && m[e].push(x.ref.n); });
@@ -366,7 +367,7 @@ function vCocina() {
   });
 
   var momento = {};
-  S.semanas[w].dias.forEach(function (d, i) { [["comida", d.comida], ["cena", d.cena]].forEach(function (x) { var p = plato(x[1]); if (!p.batch && !d.fuera[x[0]]) (momento[p.id] = momento[p.id] || { p: p, dias: [] }).dias.push(DIAS[i].slice(0, 3)); }); });
+  S.semanas[w].dias.forEach(function (d, i) { if (i < desdeDia(S.semanas[w])) return; [["comida", d.comida], ["cena", d.cena]].forEach(function (x) { var p = plato(x[1]); if (!p.batch && !d.fuera[x[0]]) (momento[p.id] = momento[p.id] || { p: p, dias: [] }).dias.push(DIAS[i].slice(0, 3)); }); });
   var mm = Object.keys(momento);
   if (mm.length) {
     h += tituloSec("Rápidos, sin tanda", "Al <em>momento</em>");
@@ -601,6 +602,7 @@ function toast(t) { var x = $("#toast"); x.textContent = t; x.classList.add("on"
 function crearSemana(l, t, dias) {
   S.cal[l] = t;
   S.semanas[l] = generarSemana(l, dias || diasPorDefecto(t), 0);
+  var hoy = diaActivo(); if (l === lunesDe(hoy) && idxDia(hoy) > 0) S.semanas[l].desde = idxDia(hoy);
   guardar();
 }
 function recolocarTrabajo(sem) {
@@ -661,9 +663,17 @@ var ACC = {
   },
   "taper-quitar": function (e) { S.tapers.splice(+e.n, 1); guardar(); FX.s("tap"); },
   rehacer: function (e) {
-    if (!confirm("¿Rehacer el menú de esta semana? Se pierden los cambios hechos a mano.")) return false;
-    var sem = S.semanas[e.l];
-    S.semanas[e.l] = generarSemana(e.l, sem.dias.map(function (d) { return { t: d.t, gym: d.gym }; }), (sem.seed || 0) + 1);
+    var sem = S.semanas[e.l], hoy = diaActivo(), desde = e.l === lunesDe(hoy) ? idxDia(hoy) : e.l < lunesDe(hoy) ? 7 : 0;
+    if (desde >= 7) { toast("Esa semana ya pasó"); return false; }
+    if (!confirm(desde ? "¿Rehacer el menú desde hoy? Los días pasados se quedan como están." : "¿Rehacer el menú de esta semana? Se pierden los cambios hechos a mano.")) return false;
+    var nueva = generarSemana(e.l, sem.dias.map(function (d) { return { t: d.t, gym: d.gym }; }), (sem.seed || 0) + 1);
+    /* Lo ya vivido no se toca: se conservan platos, marcas y racha */
+    for (var j = 0; j < desde; j++) nueva.dias[j] = sem.dias[j];
+    /* Hoy: lo que ya has comido se queda */
+    if (desde) { var vh = sem.dias[desde], nh = nueva.dias[desde], cl = { desayuno: "des", post: "post", comida: "comida", cena: "cena" };
+      nh.hecho = vh.hecho; nh.fuera = vh.fuera; for (var km in cl) if (vh.hecho[km] || vh.fuera[km]) nh[cl[km]] = vh[cl[km]]; }
+    if (sem.desde) nueva.desde = sem.desde;
+    S.semanas[e.l] = nueva;
     guardar(); FX.s("cambio"); toast("Menú nuevo"); return "entra";
   },
   "ir-dia": function (e) {
@@ -694,7 +704,7 @@ var ACC = {
       if (!faltan) celebrar("¡Compra hecha!"); else FX.s("check");
     } else FX.s("uncheck");
   },
-  "compra-reset": function (e) { if (S.compra[e.l]) S.compra[e.l].ok = {}; guardar(); FX.s("uncheck"); },
+  "compra-reset": function (e) { if (!confirm("¿Desmarcar toda la lista?")) return false; if (S.compra[e.l]) S.compra[e.l].ok = {}; guardar(); FX.s("uncheck"); },
   tengo: function (e) { hojaTengo(e.l, e.id); return false; },
   "tengo-ok": function (e) {
     var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} };
@@ -849,6 +859,22 @@ function iniciar() {
     render();
   });
   $("#velo").addEventListener("click", function () { cerrarHoja(); });
+  /* La hoja se cierra arrastrándola hacia abajo, como en iOS */
+  (function () {
+    var hj = $("#hoja"), y0 = null, dy = 0;
+    hj.addEventListener("touchstart", function (ev) { y0 = hj.scrollTop <= 0 ? ev.touches[0].clientY : null; dy = 0; }, { passive: true });
+    hj.addEventListener("touchmove", function (ev) {
+      if (y0 === null) return;
+      dy = ev.touches[0].clientY - y0;
+      if (dy > 0) { hj.style.transition = "none"; hj.style.transform = "translate(-50%," + dy + "px)"; } else y0 = null;
+    }, { passive: true });
+    hj.addEventListener("touchend", function () {
+      if (y0 === null && !dy) return;
+      hj.style.transition = ""; hj.style.transform = "";
+      if (dy > 90) cerrarHoja();
+      y0 = null; dy = 0;
+    });
+  })();
   NUBE.iniciar(function (cambiaronDatos) {
     if (cambiaronDatos) { autoPlanificar(); render(); }
     else if (NUBE.repo()) {
