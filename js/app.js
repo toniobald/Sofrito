@@ -287,8 +287,32 @@ function vCompra() {
     h += '<details class="desp"><summary><div class="tienda-t"><h2>La <em>despensa</em></h2><span>solo si te falta · ' + desp.length + "</span></div></summary>";
     h += '<div class="lista">' + desp.map(function (x) { return itemCompra(w, x); }).join("") + "</div></details>";
   }
+  var esps = especiasSemana(w), stc = S.compra[w] || { ok: {} };
+  if (esps.length) {
+    h += '<details class="desp"><summary><div class="tienda-t"><h2>Las <em>especias</em></h2><span>revisa que tienes · ' + esps.length + "</span></div></summary>";
+    h += '<div class="lista">' + esps.map(function (e) {
+      var k = "e:" + e.id, ok = !!stc.ok[k];
+      return '<div class="item' + (ok ? " ok" : "") + '"><button class="check' + (ok ? " on" : "") + '"' + attrs({ a: "compra-ok", l: w, id: k }) + ' aria-label="Marcar">' + I.check + "</button>" +
+        '<div class="txt"' + attrs({ a: "compra-ok", l: w, id: k }) + '><div class="nm"><span>' + esc(e.n) + '</span></div><div class="dt">' + esc(e.platos.slice(0, 2).join(" · ")) + (e.platos.length > 2 ? " y " + (e.platos.length - 2) + " más" : "") + "</div></div>" +
+        '<div class="qty">' + e.platos.length + "<small>" + (e.platos.length === 1 ? "plato" : "platos") + "</small></div></div>";
+    }).join("") + "</div></details>";
+  }
   h += '<p class="nota">Las cantidades ya incluyen las raciones ajustadas a tu objetivo. Carne, pescado, patata y verdura van en crudo; las latas, escurridas. Toca «tengo en casa» para descontar lo que ya hay.</p>';
   return h;
+}
+
+/* Especias que pide el menú de la semana, con los platos que las usan */
+function especiasSemana(w) {
+  var sem = S.semanas[w], m = {};
+  if (!sem) return [];
+  sem.dias.forEach(function (d, i) {
+    comidasDia(w, i).lista.forEach(function (x) {
+      if (x.fuera || !x.ref.esp) return;
+      x.ref.esp.forEach(function (e) { (m[e] = m[e] || []).indexOf(x.ref.n) < 0 && m[e].push(x.ref.n); });
+    });
+  });
+  return Object.keys(m).map(function (e) { return { id: e, n: ESPECIAS[e] ? ESPECIAS[e].n : e, platos: m[e] }; })
+    .sort(function (a, b) { return b.platos.length - a.platos.length || a.n.localeCompare(b.n, "es"); });
 }
 
 function vacio(w) {
@@ -499,16 +523,20 @@ function hojaReceta(ref, items, ctx) {
     (ref.min ? '<span class="chip">' + I.reloj + ref.min + " min</span>" : "") +
     (ref.batch ? '<span class="chip fuego">' + I.tanda + "Tanda · congela</span>" : esPlato ? '<span class="chip">Al momento</span>' : "") +
     (esPlato && ref.taper ? '<span class="chip">' + I.taper + "Táper ok</span>" : "") + "</div>";
+  if (ref.co) h = h.replace('<div class="fila" style="margin-bottom:10px">', '<div class="fila" style="margin-bottom:10px"><span class="chip co">' + esc(ref.co) + "</span>");
   h += "<h2>" + esc(ref.n) + "</h2>";
   var its = items || ref.ing, m = sumaMacros(its);
   h += '<div class="tabla-ing">' + its.map(function (it) {
     return "<div><span>" + esc(alimento(it[0]).n) + (it[3] === "postre" ? ' <span class="mut">(postre)</span>' : "") + "</span><b>" + esc(cantidad(it[0], it[1])) + "</b></div>";
   }).join("") + "</div>";
   h += '<div class="meal-r" style="margin-bottom:6px"><span><b>' + num(m.k) + "</b> kcal</span><span>P <b>" + num(m.p) + "</b></span><span>HC <b>" + num(m.c) + "</b></span><span>G <b>" + num(m.f) + "</b></span></div>";
+  if (ref.esp && ref.esp.length) h += '<div class="esp-r"><div class="sec-t" style="margin:14px 0 8px">Especias y aliño</div><div class="fila">' + ref.esp.map(function (e) { return '<span class="chip esp">' + esc(ESPECIAS[e] ? ESPECIAS[e].n : e) + "</span>"; }).join("") + "</div></div>";
+  if (ref.prev) h += '<div class="caja prev"><b>Antes</b>' + esc(ref.prev) + "</div>";
   h += '<div class="sep"></div><ol class="pasos">' + ref.pasos.map(function (p) {
     if (typeof p === "string") return "<li>" + esc(p) + "</li>";
     return "<li>" + esc(p.t) + '<div class="coccion"><div class="af"><b>Air fryer</b>' + esc(p.af) + '</div><div class="ho"><b>Horno</b>' + esc(p.ho) + "</div></div></li>";
   }).join("") + "</ol>";
+  if (ref.truco) h += '<div class="caja truco"><b>Truco</b>' + esc(ref.truco) + "</div>";
   if (ctx) h += '<button class="btn fuego ancho"' + attrs({ a: "cambiar", l: ctx.l, i: ctx.i, k: ctx.k }) + ">" + I.cambiar + "Cambiar este plato</button>";
   if (esPlato) {
     var fav = S.fav.indexOf(ref.id) >= 0, veto = S.veto.indexOf(ref.id) >= 0;
