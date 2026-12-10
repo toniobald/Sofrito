@@ -474,6 +474,7 @@ function vAjustes() {
   var tot = 0; for (var q in c.cuotas) tot += c.cuotas[q];
   x = "";
   for (var cat in CATEGORIAS) x += '<div class="campo"><label><span class="dot" style="margin-right:8px;background:' + COLORES_CAT[cat] + '"></span>' + CATEGORIAS[cat].n + '</label><div class="stepper"><button' + attrs({ a: "cuota", c: cat, d: -1 }) + ">−</button><b>" + c.cuotas[cat] + "</b><button" + attrs({ a: "cuota", c: cat, d: 1 }) + ">+</button></div></div>";
+  x += '<div class="campo"><label>Tiempo máximo por plato<small>Solo salen platos de hasta ese tiempo</small></label><select class="sel"' + attrs({ cfg: "maxMin", tipo: "int" }) + ">" + [15, 20, 25, 30].map(function (m) { return '<option value="' + m + '"' + ((c.maxMin || 30) === m ? " selected" : "") + ">" + m + " min</option>"; }).join("") + "</select></div>";
   x += campoSw("Platos de tanda, por parejas", "Un plato de tanda sale 2 veces en la semana", "tandaDoble", c.tandaDoble) +
     '<p class="peq mut">14 = comida y merienda-cena de 7 días. Si sobran o faltan, se ajusta solo. Se aplica al generar o rehacer una semana.</p>';
   h += grupo("Platos por semana", x, false, '<span class="cuenta"' + (tot !== 14 ? ' style="color:var(--fuego)"' : "") + ">" + tot + "/14</span>");
