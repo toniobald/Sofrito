@@ -23,18 +23,24 @@ var I = {
 
 var TABS = ["hoy", "semana", "compra", "cocina", "ajustes"];
 var UI = { tab: "hoy", sem: null, plan: null, abiertas: {}, flash: null, nb: {} };
+/* Al abrir desde un aviso: ?tab=compra lleva a esa pestaña */
+(function () { var m = /[?&]tab=(hoy|semana|compra|cocina|ajustes)/.exec(location.search); if (m) { UI.tab = m[1]; try { history.replaceState(null, "", location.pathname); } catch (e) {} } })();
 var $ = function (s) { return document.querySelector(s); };
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function attrs(o) { var s = ""; for (var k in o) s += " data-" + k + '="' + esc(o[k]) + '"'; return s; }
 
 var COLORES_CAT = { ternera: "#E8361F", cerdo: "#D2457A", pollo: "#FFB21E", pavo: "#D9932A", salmon: "#FF7657", blanco: "#3E8FC2", lata: "#2C7A8C", gambas: "#FF8F3F", huevo: "#E8C23A", legumbre: "#6E9634", tofu: "#9AA07A" };
 
-/* De madrugada (antes de las 6) sigue contando el día anterior: la cena del turno de noche es a las 03:00 */
+/* De madrugada (antes de las 6) sigue contando el día anterior SOLO si ayer su última comida era después de medianoche
+   (turno de noche, cena a las 03:00). Un lunes de turno de mañana a las 05:50 ya es lunes. */
 function ahora() { return new Date(); }
 function diaActivo() {
-  var d = ahora();
-  if (d.getHours() < 6) d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  var d = ahora(), hoy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  if (d.getHours() >= 6) return hoy;
+  var ay = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1), sem = S && S.semanas[lunesDe(ay)];
+  if (!sem) return hoy;
+  var dia = sem.dias[idxDia(ay)], h = horario(dia.t);
+  return minutos(h.cena) < 360 || dia.t === "n" ? ay : hoy;
 }
 
 /* ---------- Render ---------- */
@@ -85,19 +91,33 @@ function vHoy() {
   var frase = hechas === 0 ? "Hoy toca <em>arrancar</em>" : hechas === 4 ? "Día <em>completo</em>" : hechas >= 2 ? "Vas por la <em>mitad</em>" : "Buen <em>comienzo</em>";
   var hc = carbsObjetivo(), t = cd.tot;
   h += '<section class="hero"><div class="hero-top"><div class="anillo"><svg viewBox="0 0 86 86"><circle class="fondo" cx="43" cy="43" r="' + R + '"/><circle class="valor" cx="43" cy="43" r="' + R + '" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - hechas / 4)).toFixed(1) + '"/></svg><div class="dentro">' + hechas + "<small>DE 4</small></div></div>" +
-    '<div class="hero-txt"><div class="grande">' + frase + '</div><div class="peq">' + num(t.k) + " kcal en el plan de hoy</div>" +
-    '<span class="racha' + (rch ? " viva" : "") + '">' + I.llama + (rch ? rch + (rch === 1 ? " día" : " días") + " seguidos" : "Empieza tu racha") + "</span></div></div>";
-  h += '<div class="hero-mac">' + hm("kcal", t.k, S.cfg.kcal) + hm("Prot", t.p, S.cfg.prot) + hm("HC", t.c, hc) + hm("Grasa", t.f, S.cfg.grasa) + "</div>";
+    '<div class="hero-txt"><div class="grande">' + frase + '</div><div class="peq">Plan de hoy: ' + num(t.k) + " kcal · P " + num(t.p) + "</div>" +
+    '<span class="racha' + (rch ? " viva" : "") + '">' + I.llama + (rch ? rch + (rch === 1 ? " día seguido" : " días seguidos") : "Empieza tu racha") + "</span></div></div>";
+  /* Las barras cuentan lo ya comido (lo marcado), no lo planificado */
+  var co = cd.com;
+  h += '<div class="hero-mac">' + hm("Prot", co.p, S.cfg.prot, true) + hm("kcal", co.k, S.cfg.kcal) + hm("HC", co.c, hc) + hm("Grasa", co.f, S.cfg.grasa) + "</div>";
   if (cd.pendiente) h += '<p class="peq" style="margin:12px 0 0;opacity:.85">Hay una comida sin estimar: sus macros quedan pendientes.</p>';
   else if (cd.lista.some(function (x) { return x.ext && x.ext.mac; }) && t.p < S.cfg.prot - 15)
     h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Con lo de fuera te faltan <b>~' + num(S.cfg.prot - t.p) + " g de proteína</b>: un skyr (150 g, 16 g) o un batido de whey (~25 g).</p>";
+  if (!cd.pendiente && S.cfg.kcal && t.k > S.cfg.kcal + 150)
+    h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Hoy vas <b>~' + num(t.k - S.cfg.kcal) + " kcal por encima</b> aunque ya he quitado aceite e hidrato de lo que queda. Un día así no estropea la semana: mañana, normal.</p>";
   h += "</section>";
 
   h += avisosHoy(d);
 
   h += tituloSec("Tu día · " + cd.lista.length + " comidas", "El <em>plan</em>");
-  /* Se abre sola la siguiente comida pendiente */
-  var primera = null; cd.lista.forEach(function (x) { if (!primera && !x.hecho && !x.fuera) primera = x.key; });
+  /* Se abre sola la comida que toca por la hora; las que ya pasaron sin marcar se pueden marcar de golpe */
+  var nm = ahora().getHours() * 60 + ahora().getMinutes(); if (nm < 360) nm += 1440;
+  var primera = null, atras = [];
+  cd.lista.forEach(function (x) {
+    var xm = minutos(x.hora); if (xm < 360) xm += 1440;
+    if (x.hecho) return;
+    if (xm + 75 < nm) { if (!x.fuera || (x.ext && x.ext.mac)) atras.push(x.key); return; }
+    if (!primera) primera = x.key;
+  });
+  if (!primera) cd.lista.forEach(function (x) { if (!primera && !x.hecho) primera = x.key; });
+  UI.ahora = primera;
+  if (atras.length) h += '<button class="btn sec peq anteriores"' + attrs({ a: "anteriores", l: L, i: i, ks: atras.join(",") }) + ">" + I.check + (atras.length === 1 ? "Marcar como hecha la anterior" : "Marcar como hechas las " + atras.length + " anteriores") + "</button>";
   h += '<div class="dia-linea">';
   var gymPuesto = !dia.gym, gm = minutos(cd.gymHora); if (gm < 360) gm += 1440;
   cd.lista.forEach(function (x) {
@@ -109,20 +129,20 @@ function vHoy() {
   });
   if (!gymPuesto) h += filaGym(cd.gymHora);
   h += "</div>";
-  if (T.nota) h += '<p class="nota">' + esc(T.nota) + "</p>";
+  var nota = (TURNOS[cd.ht] || T).nota; if (nota) h += '<p class="nota">' + esc(nota) + "</p>";
   h += '<p class="nota">≈ Macros con valores de referencia. Cuando tengas las etiquetas, cámbialos en Ajustes › Alimentos.</p>';
   return h;
 }
 
-function hm(l, v, obj) {
+function hm(l, v, obj, grande) {
   var pct = obj ? Math.min(100, v / obj * 100) : 0;
-  return '<div class="hm"><div class="l">' + l + '</div><div class="v">' + num(v) + "<small>" + (obj ? "de " + num(obj) : "pendiente") + '</small></div><div class="b"><i style="width:' + pct + '%"></i></div></div>';
+  return '<div class="hm' + (grande ? " g" : "") + '"><div class="l">' + l + '</div><div class="v">' + num(v) + "<small>" + (obj ? "/ " + num(obj) : "pendiente") + '</small></div><div class="b"><i style="width:' + pct + '%"></i></div></div>';
 }
 function filaGym(hora) { return '<div class="gym-fila"><span class="hora">' + esc(hora) + '</span><span class="lin">' + I.gym + "Gimnasio</span></div>"; }
 
 function etiquetaComida(x, dia) {
   if (x.key === "desayuno") {
-    var antes = dia.gym && minutos(x.hora) < minutos(horario(dia.t).gym);
+    var antes = dia.gym && minutos(x.hora) < minutos(x.gymHora || horario(dia.t).gym);
     return ["Desayuno", antes ? "pre-entreno" : ""];
   }
   if (x.key === "post") return dia.gym ? ["Post-entreno", ""] : ["Merienda", ""];
@@ -138,9 +158,10 @@ function nombreCorto(n) { return n.replace(/ \(.*\)$/, "").replace("Lomos de ", 
 
 function tarjetaComida(L, i, x, dia, abierta, clave) {
   var et = etiquetaComida(x, dia), p = x.ref, esPlato = x.tipo === "plato";
-  var h = '<article class="meal k-' + x.key + (x.hecho ? " hecho" : "") + (abierta ? " abierta" : "") + (UI.flash === clave ? " recien" : "") + '">';
+  var esAhora = UI.tab === "hoy" && UI.ahora === x.key && !x.hecho;
+  var h = '<article class="meal k-' + x.key + (x.hecho ? " hecho" : "") + (abierta ? " abierta" : "") + (esAhora ? " ahora" : "") + (UI.flash === clave ? " recien" : "") + '">';
   h += '<div class="meal-hora">' + esc(x.hora) + "</div><div>";
-  h += '<div class="meal-k">' + et[0] + (et[1] ? '<span class="t2">· ' + et[1] + "</span>" : "") +
+  h += '<div class="meal-k">' + (esAhora ? '<span class="ya">Ahora</span>' : "") + et[0] + (et[1] ? '<span class="t2">· ' + et[1] + "</span>" : "") +
     (x.trabajo ? '<span class="tag">' + I.taper + "trabajo</span>" : "") +
     (esPlato && p.batch ? '<span class="tag">' + I.tanda + "tanda</span>" : "") + "</div>";
   h += '<button class="meal-t"' + attrs({ a: "abrir", c: clave }) + "><span>" + esc(x.fuera ? (x.ext && x.ext.plato) || "No la cocino yo" : p.n) + "</span></button>";
@@ -184,11 +205,26 @@ function avisosHoy(d) {
       if (t.lotes.length) h += '<div class="aviso" style="--ac:var(--c-desayuno)"><div class="ico">' + I.cocina + '</div><div style="flex:1"><h3>Hoy toca tanda · ' + esc(info.prepHora) + '</h3><p class="sub" style="margin:2px 0 10px">' + t.lotes.map(function (l) { return esc(l.p.n); }).join(" · ") + '</p><button class="btn peq"' + attrs({ a: "ir", tab: "cocina", l: w }) + ">Qué cocinar</button></div></div>";
     }
   });
-  var sacar = sacarCongelador(d);
-  if (sacar.length) {
-    h += '<div class="aviso" style="--ac:var(--t-n)"><div class="ico">' + I.copo + '</div><div><h3>Esta noche, saca del congelador</h3><p class="sub" style="margin:2px 0 0">' + sacar.map(function (s) { return esc(s.p.n) + " · mañana, " + (s.comida === "comida" ? "comida" : "cena"); }).join("<br>") + "</p></div></div>";
+  /* Para mañana: lo que hay que dejar hecho antes de dormir (a partir de las 14:00) */
+  var pm = paraManana(d);
+  if (pm.length && ahora().getHours() >= 14 || pm.length && ahora().getHours() < 6) {
+    h += '<div class="aviso" style="--ac:var(--t-n)"><div class="ico">' + I.copo + '</div><div><h3>Para mañana</h3><p class="sub" style="margin:2px 0 0">' + pm.map(esc).join("<br>") + "</p></div></div>";
   }
   return h;
+}
+
+/* Lo que conviene dejar listo hoy para mañana: sacar del congelador y preparar el táper que no viene de la tanda */
+function paraManana(hoy) {
+  var r = [], man = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1), L = lunesDe(man), i = idxDia(man), sem = S.semanas[L];
+  sacarCongelador(hoy).forEach(function (s) { r.push("Saca del congelador: " + s.p.n + " (" + (s.comida === "comida" ? "comida" : "cena") + ")"); });
+  if (sem) {
+    var dia = sem.dias[i], k = TURNOS[dia.t] && TURNOS[dia.t].trabajo;
+    if (k && !dia.fuera[k]) {
+      var p = plato(dia[k]), lote = (tandaSemana(L) || { lotes: [] }).lotes.some(function (l) { return l.p.id === p.id; });
+      if (!lote) r.push("Prepara el táper de mañana: " + p.n + " (" + p.min + " min)");
+    }
+  }
+  return r;
 }
 
 function botonesTurno(accion, L) {
@@ -310,7 +346,7 @@ function vCompra() {
         '<div class="qty">' + e.platos.length + "<small>" + (e.platos.length === 1 ? "plato" : "platos") + "</small></div></div>";
     }).join("") + "</div></details>";
   }
-  h += '<p class="nota">Las cantidades ya incluyen las raciones ajustadas a tu objetivo. Carne, pescado, patata y verdura van en crudo; las latas, escurridas. Toca «tengo en casa» para descontar lo que ya hay.</p>';
+  h += '<p class="nota">Las cantidades ya incluyen las raciones ajustadas a tu objetivo. Carne, pescado, patata y verdura van en crudo; las latas, escurridas. Toca «lo tengo…» para descontar lo que ya hay en casa.</p>';
   return h;
 }
 
@@ -338,11 +374,10 @@ function itemCompra(w, x) {
   if (x.falta <= 0) qty = "ya lo tienes";
   else if (x.packs) { var pk = x.a.pack.pk || ["envase", "envases"]; qty = x.packs + " " + pk[x.packs > 1 ? 1 : 0]; det = x.a.pack.n + " · usas " + cantidad(x.id, x.falta) + (x.sobra > 0.001 ? " · sobran " + cantidad(x.id, x.sobra) : ""); }
   else qty = cantidad(x.id, x.compra);
-  var sub = x.desp ? "Esta semana usas " + cantidad(x.id, x.usa) : (x.a.est === "crudo" ? "peso en crudo" : x.a.est === "escurrido" ? "peso escurrido" : "");
+  var sub = x.desp ? "Esta semana usas " + cantidad(x.id, x.usa) : "";
   return '<div class="item' + (x.ok ? " ok" : "") + (x.falta <= 0 ? " cero" : "") + (UI.flash === "c|" + x.id ? " recien" : "") + '"><button class="check' + (x.ok ? " on" : "") + '"' + attrs({ a: "compra-ok", l: w, id: x.id }) + ' aria-label="Marcar">' + I.check + "</button>" +
-    '<div class="txt"' + attrs({ a: "compra-ok", l: w, id: x.id }) + '><div class="nm"><span>' + esc(x.a.n) + "</span></div>" + (sub ? '<div class="dt">' + sub + "</div>" : "") +
-    '<button class="tengo"' + attrs({ a: "tengo", l: w, id: x.id }) + ">" + (x.tengo ? "tengo " + cantidad(x.id, x.tengo) + " · cambiar" : "tengo en casa…") + "</button></div>" +
-    '<div class="qty">' + esc(qty) + (det ? "<small>" + esc(det) + "</small>" : "") + "</div></div>";
+    '<div class="txt"' + attrs({ a: "compra-ok", l: w, id: x.id }) + '><div class="nm"><span>' + esc(x.a.n) + "</span></div>" + (sub ? '<div class="dt">' + sub + "</div>" : "") + (det ? '<div class="dt">' + esc(det) + "</div>" : "") + "</div>" +
+    '<div class="qty">' + esc(qty) + '<button class="tengo' + (x.tengo ? " si" : "") + '"' + attrs({ a: "tengo", l: w, id: x.id }) + ">" + (x.tengo ? "tengo " + esc(cantidad(x.id, x.tengo)) : "lo tengo…") + "</button></div></div>";
 }
 
 function textoCompra(w) {
@@ -400,8 +435,71 @@ function vCocina() {
 }
 
 /* ---------- AJUSTES ---------- */
+/* Avisos push: los manda GitHub Actions (avisos.yml en tu repo privado) con las claves de avisos.json */
+function pushVale() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; }
+function idDispositivo() {
+  var id = null; try { id = localStorage.getItem("sofrito-dispositivo"); } catch (e) {}
+  if (!id) { id = Math.random().toString(36).slice(2, 10); try { localStorage.setItem("sofrito-dispositivo", id); } catch (e) {} }
+  return id;
+}
+function htmlAvisos() {
+  var c = S.cfg, x, mio = !!(S.push && S.push.subs && S.push.subs[idDispositivo()]);
+  if (!pushVale()) return '<p class="peq mut" style="margin:0">Los avisos necesitan la app añadida a la pantalla de inicio (Compartir › Añadir a pantalla de inicio) y abrirla desde el icono.</p>';
+  if (!NUBE.repo()) return '<p class="peq mut" style="margin:0">Conecta antes tu repositorio privado (abajo, en Copia en GitHub): los avisos salen de ahí.</p>';
+  var neg = Notification.permission === "denied";
+  x = '<p class="peq mut" style="margin:0 0 6px">Te llegan aunque la app esté cerrada. Se revisa cada hora, así que llegan entre 0 y 60 min antes.</p>';
+  x += campoSw("La comida que viene", "Qué toca y si es del táper", "avisos.comidas", c.avisos.comidas !== false) +
+    campoSw("Para mañana", "A las 21:00: congelador y táper", "avisos.manana", c.avisos.manana !== false) +
+    campoSw("Compra y tanda", "Una hora antes", "avisos.compra", c.avisos.compra !== false) +
+    campoSw("Planificar", "Si la semana que viene no tiene turno", "avisos.planificar", c.avisos.planificar !== false);
+  x += '<div class="acciones" style="margin-top:10px">' + (mio
+    ? '<button class="btn sec"' + attrs({ a: "avi-prueba" }) + ">Probar aviso</button>" + '<button class="btn sec"' + attrs({ a: "avi-off" }) + ">Desactivar aquí</button>"
+    : '<button class="btn"' + attrs({ a: "avi-on" }) + ">Activar avisos en este móvil</button>") + "</div>";
+  x += '<p class="peq mut" id="avi-msg" role="status" style="margin:8px 0 0">' + (mio ? "Activos en este móvil." : neg ? "Permiso denegado: actívalo en Ajustes del iPhone › Notificaciones › Sofrito." : "") + "</p>";
+  return x;
+}
+function aviMsg(t) { var m = document.getElementById("avi-msg"); if (m) m.textContent = t; }
+function b64aU8(b) {
+  var pad = "=".repeat((4 - b.length % 4) % 4), raw = atob((b + pad).replace(/-/g, "+").replace(/_/g, "/")), o = new Uint8Array(raw.length);
+  for (var i = 0; i < raw.length; i++) o[i] = raw.charCodeAt(i);
+  return o;
+}
+function activarAvisos() {
+  aviMsg("Un momento…");
+  var perm; try { perm = Notification.requestPermission(); } catch (e) { perm = Promise.resolve("denied"); } /* dentro del toque, para iOS */
+  var espera = new Promise(function (r) { setTimeout(function () { r("denied"); }, 8000); });
+  var pub;
+  Promise.race([Promise.resolve(perm), espera]).then(function (p) {
+    if (p !== "granted") throw new Error("perm");
+    return NUBE.leerArchivo("avisos.json");
+  }).then(function (f) {
+    var j = null; try { j = f && JSON.parse(f.texto); } catch (e) {}
+    pub = j && j.vapid && j.vapid.public; if (!pub) throw new Error("claves");
+    return navigator.serviceWorker.ready;
+  }).then(function (reg) {
+    return reg.pushManager.getSubscription().then(function (v) { return v ? v.unsubscribe().then(function () { return reg; }) : reg; });
+  }).then(function (reg) {
+    return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64aU8(pub) });
+  }).then(function (sub) {
+    var j = sub.toJSON();
+    S.push = S.push || { subs: {} }; S.push.subs = S.push.subs || {};
+    S.push.subs[idDispositivo()] = { endpoint: j.endpoint, keys: j.keys, alta: iso(new Date()) };
+    guardar(); FX.s("logro"); render(); toast("Avisos activados");
+  }).catch(function (e) {
+    var m = String(e && e.message);
+    aviMsg(m === "perm" ? "Sin permiso. Puedes darlo en Ajustes del iPhone › Notificaciones › Sofrito."
+      : m === "claves" ? "No encuentro avisos.json en tu repositorio. Lanza el workflow Avisos una vez (Actions › Avisos › Run workflow) y vuelve."
+      : "No se pudo activar. Comprueba la conexión.");
+  });
+}
+function desactivarAvisos() {
+  navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
+    .then(function (s) { return s ? s.unsubscribe() : true; }).catch(function () {})
+    .then(function () { if (S.push && S.push.subs) delete S.push.subs[idDispositivo()]; guardar(); render(); toast("Avisos desactivados en este móvil"); });
+}
+
 function campoNum(label, sub, path, val, unidad) {
-  return '<div class="campo"><label>' + label + (sub ? "<small>" + sub + "</small>" : "") + '</label><div class="fila"><input class="inp" inputmode="numeric" type="number" value="' + (val == null ? "" : val) + '"' + attrs({ cfg: path }) + ">" + (unidad ? '<span class="peq mut">' + unidad + "</span>" : "") + "</div></div>";
+  return '<div class="campo"><label>' + label + (sub ? "<small>" + sub + "</small>" : "") + '</label><div class="fila"><input class="inp" inputmode="numeric" type="number" value="' + esc(val == null ? "" : val) + '"' + attrs({ cfg: path }) + ">" + (unidad ? '<span class="peq mut">' + unidad + "</span>" : "") + "</div></div>";
 }
 function campoSw(label, sub, path, val) {
   return '<div class="campo"><label>' + label + (sub ? "<small>" + sub + "</small>" : "") + '</label><label class="sw"><input type="checkbox"' + (val ? " checked" : "") + attrs({ cfg: path, tipo: "bool" }) + "><span></span></label></div>";
@@ -437,7 +535,7 @@ function grupo(titulo, contenido, abierto, extra) { return '<details class="aj"'
 
 function vAjustes() {
   var c = S.cfg, hc = carbsObjetivo(), x;
-  var h = cabecera("todo se guarda en este móvil", "<em>Ajustes</em>");
+  var h = cabecera("objetivo, rutina y datos", "Los <em>ajustes</em>"), G = {};
 
   x = campoNum("Calorías", "Vacío = hidratos pendientes", "kcal", c.kcal || "", "kcal") +
     campoNum("Proteína", "Rango práctico 175-215 g", "prot", c.prot, "g") +
@@ -446,11 +544,12 @@ function vAjustes() {
     campoSw("Ajustar raciones al objetivo", "Aceite para la grasa; arroz, pasta, patata… para las kcal", "ajusteHC", c.ajusteHC) +
     campoSw("Skyr de postre en la cena", "Si lo quitas, baja la proteína ~16 g", "postre", c.postre) +
     '<p class="peq mut" style="margin:8px 0 0">Caseína: opcional, mezclada con el yogur o como toma aparte. No se suma.</p>';
-  h += grupo("Objetivo", x, true);
+  G.obj = grupo("Objetivo", x, true);
 
   x = campoSw("Sonidos", "Al marcar comidas, compra y logros", "sonido", c.sonido) +
     campoSw("Vibración", "Al tocar. En iPhone, toque háptico (iOS 18 o más)", "vibra", c.vibra);
-  h += grupo("Sonido y vibración", x);
+  G.son = grupo("Sonido y vibración", x);
+  G.avi = grupo("Avisos", htmlAvisos());
 
   var L = lunesDe(diaActivo());
   x = '<p class="peq mut" style="margin:0 0 6px">Con el turno puesto, la semana se genera sola el ' + DIAS[c.planDia].toLowerCase() + " a las " + c.planHora + ".</p>";
@@ -459,7 +558,7 @@ function vAjustes() {
     x += '<div class="campo"><label>' + fechaCorta(w) + " – " + fechaCorta(sumaDias(w, 6)) + (k === 0 ? "<small>esta semana</small>" : k === 1 ? "<small>la que viene</small>" : "") + '</label><div class="fila" style="gap:4px">' +
       ["m", "t", "n"].map(function (t) { return '<button class="chip ' + (cur === t ? "on" : "") + '"' + attrs({ a: "cal", l: w, t: t }) + ">" + TURNOS[t].corto + "</button>"; }).join("") + "</div></div>";
   }
-  h += grupo("Calendario de turnos", x);
+  G.cal = grupo("Calendario de turnos", x);
 
   x = "";
   ["m", "t", "n", "l"].forEach(function (t) {
@@ -468,7 +567,7 @@ function vAjustes() {
       x += '<div class="campo"><label>' + y[1] + (TURNOS[t].trabajo === y[0] ? "<small>táper al trabajo</small>" : "") + "</label>" + inHora("turnos." + t + "." + y[0], horario(t)[y[0]]) + "</div>";
     });
   });
-  h += grupo("Horarios por turno", x);
+  G.hor = grupo("Horarios por turno", x);
 
   x = '<p class="peq mut" style="margin:0 0 4px">Según el turno de la semana en la que compras.</p>';
   ["m", "t", "n"].forEach(function (t) {
@@ -478,12 +577,12 @@ function vAjustes() {
       '<div class="campo"><label>Tanda</label><div class="fila">' + selDia("compra." + t + ".prepDia", cf.prepDia) + inHora("compra." + t + ".prepHora", cf.prepHora) + "</div></div>";
   });
   x += '<div class="subgrupo">Planificar la semana siguiente</div><div class="campo"><label>A partir de</label><div class="fila">' + selDia("planDia", c.planDia) + inHora("planHora", c.planHora) + "</div></div>";
-  h += grupo("Compra y tanda", x);
+  G.comp = grupo("Compra y tanda", x);
 
   x = '<div class="subgrupo">Días libres</div><div class="dias7">' + DIAS_C.map(function (d, i) { return '<button class="chip ' + (c.libres.indexOf(i) >= 0 ? "on" : "") + '"' + attrs({ a: "lista-dia", k: "libres", i: i }) + ">" + d + "</button>"; }).join("") + "</div>" +
     '<div class="subgrupo">Días de gym</div><div class="dias7">' + DIAS_C.map(function (d, i) { return '<button class="chip ' + (c.gymDias.indexOf(i) >= 0 ? "verde" : "") + '"' + attrs({ a: "lista-dia", k: "gymDias", i: i }) + ">" + d + "</button>"; }).join("") + "</div>" +
     '<p class="peq mut">Lo que sale por defecto al planificar. Cada semana lo puedes cambiar.</p>';
-  h += grupo("Días habituales", x);
+  G.dias = grupo("Días habituales", x);
 
   var tot = 0; for (var q in c.cuotas) tot += c.cuotas[q];
   x = "";
@@ -492,12 +591,12 @@ function vAjustes() {
   x += campoSw("Caprichos fit", "Pollo tipo KFC, smash burger, pizza de tortilla… versión fácil y con tus macros", "caprichos", c.caprichos !== false);
   x += campoSw("Platos de tanda, por parejas", "Un plato de tanda sale 2 veces en la semana", "tandaDoble", c.tandaDoble) +
     '<p class="peq mut">14 = comida y merienda-cena de 7 días. Si sobran o faltan, se ajusta solo. Se aplica al generar o rehacer una semana.</p>';
-  h += grupo("Platos por semana", x, false, '<span class="cuenta"' + (tot !== 14 ? ' style="color:var(--fuego)"' : "") + ">" + tot + "/14</span>");
+  G.plat = grupo("Platos por semana", x, false, '<span class="cuenta"' + (tot !== 14 ? ' style="color:var(--fuego)"' : "") + ">" + tot + "/14</span>");
 
   x = SECCION_ORDEN.map(function (s) {
     return '<div class="campo"><label>' + SECCIONES[s].n + '</label><select class="sel"' + attrs({ cfg: "tiendas." + s, tipo: "str" }) + ">" + TIENDAS.map(function (t) { return "<option" + (c.tiendas[s] === t ? " selected" : "") + ">" + t + "</option>"; }).join("") + "</select></div>";
   }).join("");
-  h += grupo("Dónde compras", x);
+  G.tien = grupo("Dónde compras", x);
 
   x = '<p class="peq mut" style="margin:0 0 6px">Valores de referencia de tablas genéricas. Cuando compres, edítalos con la etiqueta.</p>';
   Object.keys(ALIMENTOS).sort(function (a, b) { return ALIMENTOS[a].n.localeCompare(ALIMENTOS[b].n, "es"); }).forEach(function (id) {
@@ -505,18 +604,21 @@ function vAjustes() {
     x += '<button class="opcion"' + attrs({ a: "alimento", id: id }) + '><span class="n">' + esc(a.n) + "<small>" + num(a.m.k) + " kcal · P " + num(a.m.p, 1) + " · HC " + num(a.m.c, 1) + " · G " + num(a.m.f, 1) + (a.u === "ud" ? " por " + (a.ul ? a.ul[0] : "ud") : " por 100 g") + "</small></span>" +
       (a.src === "etiqueta" ? '<span class="chip verde" style="height:24px">etiqueta</span>' : '<span class="chip" style="height:24px">ref.</span>') + "</button>";
   });
-  h += grupo("Alimentos y etiquetas", x);
+  G.ali = grupo("Alimentos y etiquetas", x);
 
   x = (!S.fav.length && !S.veto.length) ? '<p class="peq mut" style="margin:0">Desde cualquier receta puedes marcarla como favorita (sale más) o vetarla (no vuelve a salir).</p>' : "";
   S.fav.forEach(function (id) { x += '<div class="campo"><label>' + esc(plato(id).n) + '<small>favorito</small></label><button class="btn sec peq"' + attrs({ a: "fav", id: id }) + ">Quitar</button></div>"; });
   S.veto.forEach(function (id) { x += '<div class="campo"><label>' + esc(plato(id).n) + '<small>vetado</small></label><button class="btn sec peq"' + attrs({ a: "veto", id: id }) + ">Recuperar</button></div>"; });
-  h += grupo("Favoritos y vetados", x);
+  G.fav = grupo("Favoritos y vetados", x);
 
-  h += grupo("Copia en GitHub", '<div id="nube-blq">' + bloqueNube() + "</div>", !NUBE.repo(), puntoNube());
+  G.nube = grupo("Copia en GitHub", '<div id="nube-blq">' + bloqueNube() + "</div>", !NUBE.repo(), puntoNube());
   x = '<p class="peq mut" style="margin:0 0 10px">Un archivo con todo, por si acaso. Guárdalo en Archivos o iCloud.</p><div class="fila"><button class="btn sec peq"' + attrs({ a: "exportar" }) + '>Exportar</button><button class="btn sec peq"' + attrs({ a: "importar" }) + '>Importar</button><button class="btn sec peq" style="color:var(--fuego)"' + attrs({ a: "borrar" }) + '>Borrar todo</button></div><input type="file" id="fimp" accept="application/json" hidden>';
-  h += grupo("Archivo de copia", x);
+  G.arch = grupo("Archivo de copia", x);
+  /* Tres bloques: lo que comes, cuándo, y la app */
+  h += '<div class="bloque-aj">Tu objetivo y el menú</div>' + G.obj + G.plat + G.fav + G.ali;
+  h += '<div class="bloque-aj">Tu rutina</div>' + G.cal + G.hor + G.dias + G.comp + G.tien;
+  h += '<div class="bloque-aj">La app y tus datos</div>' + G.son + (G.avi || "") + G.nube + G.arch;
   h += '<p class="nota" id="version">Versión ' + esc(UI.version || "…") + "</p>";
-  h += '<p class="nota">Proteína 190 g · grasa 75 g · hidratos = el resto. Revisa peso medio, cintura y rendimiento cada 2-3 semanas: si la cintura baja y mantienes cargas, no recortes más.</p>';
   return h;
 }
 
@@ -676,6 +778,12 @@ function prepararFoto(file) {
     img.src = u;
   });
 }
+/* La comida pendiente, buscada en el S de ahora (una sincronización puede haberlo sustituido) */
+function actualFuera(p) {
+  var sm = S.semanas[p.l], dx = sm && sm.dias[p.i] && (sm.dias[p.i].ext || {})[p.k];
+  if (!dx || dx.id !== p.x.id) return false;
+  p.x = dx; return true;
+}
 /* Mientras haya comidas calculándose, mira cada 20 s si el resultado ya está en el repo */
 function vigilarFuera() {
   clearTimeout(vigilarFuera.t);
@@ -688,26 +796,43 @@ function vigilarFuera() {
   Promise.all(pend.map(function (p) {
     return NUBE.leerArchivo("fuera/" + p.x.id + ".res.json").then(function (r) {
       if (!r) {
-        if (Date.now() - p.x.t > 20 * 60000) { p.x.estado = "error"; p.x.msg = "No ha llegado respuesta en 20 min. Revisa en GitHub la tarea «Comidas de fuera» (puede haber caducado el token de Claude)."; return 1; }
+        if (Date.now() - p.x.t > 20 * 60000 && actualFuera(p)) { p.x.estado = "error"; p.x.msg = "No ha llegado respuesta en 20 min. Revisa en GitHub la tarea «Comidas de fuera» (puede haber caducado el token de Claude)."; return 1; }
         return 0;
       }
       var j; try { j = JSON.parse(r.texto); } catch (e) { j = { ok: false, error: "Respuesta ilegible" }; }
+      /* S puede haberse sustituido por una sincronización mientras tanto: se busca la comida en el S actual */
+      if (!actualFuera(p)) return 0;
       if (j.ok) {
         p.x.estado = "ok"; p.x.mac = { k: Math.round(j.k), p: Math.round(j.p), c: Math.round(j.c), f: Math.round(j.f) };
         p.x.plato = j.plato || ""; p.x.desc = (j.resumen || "") + (j.confianza ? " Confianza " + j.confianza + "." : ""); p.x.items = j.items || []; p.x.conf = j.confianza;
         toast((j.plato || "Comida") + ": ≈ " + p.x.mac.k + " kcal"); FX.s("logro");
       } else { p.x.estado = "error"; p.x.msg = j.error || "Error al calcular"; }
-      NUBE.borrarArchivo("fuera/" + p.x.id + ".res.json", r.sha);
+      p.borrar = r.sha;
       return 1;
-    }).catch(function () { return 0; });
+    }).catch(function () {
+      if (Date.now() - p.x.t > 20 * 60000 && actualFuera(p)) { p.x.estado = "error"; p.x.msg = "No he podido consultar GitHub. Revisa la conexión y vuelve a calcular."; return 1; }
+      return 0;
+    });
   })).then(function (cambios) {
-    if (cambios.some(Boolean)) { guardar(); render(); }
+    if (cambios.some(Boolean)) {
+      guardar(); render();
+      /* El resultado solo se borra del repo cuando ya está guardado aquí */
+      pend.forEach(function (p) { if (p.borrar) NUBE.borrarArchivo("fuera/" + p.x.id + ".res.json", p.borrar); });
+    }
     if (pend.length > cambios.filter(Boolean).length) vigilarFuera.t = setTimeout(vigilarFuera, 20000);
   });
 }
 
 /* ---------- Acciones ---------- */
-function toast(t) { var x = $("#toast"); x.textContent = t; x.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(function () { x.classList.remove("on"); }, 2400); }
+/* Aviso flotante arriba. Con accion = { txt, fn } lleva un botón (p. ej. Deshacer) y dura más */
+function toast(t, accion) {
+  var x = $("#toast");
+  x.innerHTML = "<span>" + esc(t) + "</span>" + (accion ? '<button type="button">' + esc(accion.txt) + "</button>" : "");
+  x.classList.toggle("con", !!accion);
+  if (accion) x.querySelector("button").onclick = function (ev) { ev.stopPropagation(); x.classList.remove("on"); accion.fn(); };
+  x.classList.add("on"); clearTimeout(toast.t);
+  toast.t = setTimeout(function () { x.classList.remove("on"); }, accion ? 5000 : 2400);
+}
 
 function crearSemana(l, t, dias) {
   S.cal[l] = t;
@@ -725,6 +850,13 @@ function recolocarTrabajo(sem) {
 function celebrar(texto) { FX.s("logro"); FX.confeti(); toast(texto); }
 
 var ACC = {
+  "avi-on": function () { activarAvisos(); return false; },
+  "avi-off": function () { desactivarAvisos(); return false; },
+  "avi-prueba": function () {
+    navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification("Comida a las 14:00", { body: "Así te llegarán los avisos de Sofrito.", icon: "icon-192.png", badge: "icon-192.png", tag: "prueba", data: { tab: "hoy" } }); })
+      .catch(function () { aviMsg("No se pudo mostrar. Revisa el permiso de notificaciones."); });
+    return false;
+  },
   ir: function (e) { UI.tab = e.tab; UI.sem = e.l === lunesDe(diaActivo()) ? "act" : "sig"; scrollTo(0, 0); FX.s("tab"); return "entra"; },
   "ir-plan": function (e) { UI.tab = "semana"; UI.sem = e.l === lunesDe(diaActivo()) ? "act" : "sig"; UI.plan = null; scrollTo(0, 0); FX.s("tab"); return "entra"; },
   sem: function (e) { UI.sem = e.s; UI.plan = null; FX.s("tap"); return "entra"; },
@@ -737,13 +869,25 @@ var ACC = {
   },
   hecho: function (e) {
     var d = S.semanas[e.l].dias[+e.i], clave = e.l + "|" + e.i + "|" + e.k;
+    d.real = d.real || {};
+    if (!d.hecho[e.k]) { var cdh = comidasDia(e.l, +e.i); cdh.lista.forEach(function (y) { if (y.key === e.k && !y.fuera) d.real[e.k] = y.items.map(clone); }); }
+    else delete d.real[e.k];
     d.hecho[e.k] = !d.hecho[e.k]; guardar();
     UI.abiertas[clave] = false; UI.flash = clave;
     if (d.hecho[e.k]) {
       var f = sumaDias(e.l, +e.i);
-      if (diaCompleto(f)) { var r = racha(f); celebrar("Día completo · " + r + (r === 1 ? " día" : " días") + " de racha"); }
+      if (hechasDia(f) === 4) { var r = racha(f); celebrar("Día completo · " + r + (r === 1 ? " día" : " días") + " de racha"); }
       else FX.s("check");
     } else FX.s("uncheck");
+  },
+  anteriores: function (e) {
+    var d = S.semanas[e.l].dias[+e.i], cd = comidasDia(e.l, +e.i);
+    d.real = d.real || {};
+    e.ks.split(",").forEach(function (k) {
+      cd.lista.forEach(function (y) { if (y.key === k && !y.fuera) d.real[k] = y.items.map(clone); });
+      d.hecho[k] = true;
+    });
+    guardar(); FX.s("check"); toast("Marcadas");
   },
   fuera: function (e) { UI.fuFoto = null; hojaFuera(e.l, +e.i, e.k); return false; },
   "fuera-quitar": function (e) { marcarFuera(e.l, +e.i, e.k, false); guardar(); cerrarHoja(true); FX.s("tap"); toast("Vuelve tu plato de casa"); },
@@ -786,10 +930,12 @@ var ACC = {
   cambiar: function (e, el) {
     var desdeHoja = !!el.closest("#hoja");
     if (S.tapers.length && (e.k === "comida" || e.k === "cena") && !desdeHoja && !e.sinTaper) { hojaCambiar(e.l, +e.i, e.k); return false; }
+    var dd = S.semanas[e.l].dias[+e.i], campo = e.k === "desayuno" ? "des" : e.k, antes = dd[campo];
     var id = cambiarAlAzar(e.l, +e.i, e.k);
     guardar(); FX.s("cambio");
-    if (desdeHoja) { render(); ACC.receta({ l: e.l, i: e.i, k: e.k }); toast("Otro plato"); return false; }
-    toast("Ahora: " + (e.k === "desayuno" ? desayuno(id) : e.k === "post" ? post(id) : plato(id)).n);
+    var deshacer = { txt: "Deshacer", fn: function () { dd[campo] = antes; guardar(); FX.s("cambio"); render(); } };
+    if (desdeHoja) { render(); ACC.receta({ l: e.l, i: e.i, k: e.k }); toast("Otro plato", deshacer); return false; }
+    toast("Ahora: " + (e.k === "desayuno" ? desayuno(id) : e.k === "post" ? post(id) : plato(id)).n, deshacer);
   },
   azar: function (e) { cerrarHoja(true); return ACC.cambiar({ l: e.l, i: e.i, k: e.k, sinTaper: 1 }, document.body); },
   elegir: function (e) {
@@ -900,8 +1046,14 @@ var ACC = {
   },
   importar: function () { $("#fimp").click(); return false; },
   borrar: function () {
-    if (!confirm("¿Borrar todos los datos de Sofrito en este móvil?")) return false;
-    localStorage.removeItem(KEY); cargar(); UI.tab = "hoy"; return "entra";
+    if (NUBE.repo()) {
+      if (!confirm("¿Borrar TODOS los datos de Sofrito, también la copia de GitHub?\n\nSi solo quieres dejar este móvil limpio, cancela y usa antes «Desconectar».")) return false;
+      localStorage.removeItem(KEY); cargar(); guardar(); NUBE.sync();
+    } else {
+      if (!confirm("¿Borrar todos los datos de Sofrito en este móvil?")) return false;
+      localStorage.removeItem(KEY); cargar();
+    }
+    UI.tab = "hoy"; return "entra";
   }
 };
 function alternar(arr, id) { var p = arr.indexOf(id); if (p >= 0) arr.splice(p, 1); else arr.push(id); }
@@ -922,6 +1074,9 @@ function intro() {
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   scrollTo(0, 0);
   if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) { ov.remove(); return; }
+  /* Solo la primera vez que abres la app cada día: luego, directo a lo que toca */
+  var hoyI = iso(new Date());
+  try { if (localStorage.getItem("sofrito-intro") === hoyI) { ov.remove(); return; } localStorage.setItem("sofrito-intro", hoyI); } catch (e) {}
   var d = diaActivo(), hr = ahora().getHours(), L = lunesDe(d), i = idxDia(d), sem = S.semanas[L];
   var saludo = hr >= 6 && hr < 14 ? "Buenos <em>días</em>" : hr >= 14 && hr < 21 ? "Buenas <em>tardes</em>" : "Buenas <em>noches</em>";
   var k = DIAS[i].toLowerCase() + " " + d.getDate(), linea, tc = "var(--fuego)";
@@ -995,7 +1150,7 @@ function iniciar() {
     if (el.id === "fimp") {
       var file = el.files[0]; if (!file) return;
       file.text().then(function (t) {
-        try { var d = JSON.parse(t); if (!d.cfg || !d.semanas) throw 0; localStorage.setItem(KEY, JSON.stringify(d)); cargar(); render(true); toast("Datos importados"); }
+        try { var d = JSON.parse(t); if (!d.cfg || !d.semanas) throw 0; localStorage.setItem(KEY, JSON.stringify(d)); cargar(); guardar(); render(true); toast("Datos importados"); }
         catch (x) { toast("Ese archivo no es una copia de Sofrito"); }
       });
       return;
@@ -1027,16 +1182,22 @@ function iniciar() {
     });
   })();
   NUBE.iniciar(function (cambiaronDatos) {
-    if (cambiaronDatos) { autoPlanificar(); render(); }
+    if (cambiaronDatos) render();
     else if (NUBE.repo()) {
       var b = $("#nube-blq"); if (b) b.innerHTML = bloqueNube();
       var pt = $("summary .nube-pt"); if (pt) pt.outerHTML = puntoNube();
     }
-  });
-  autoPlanificar();
+  }).then(function () { if (NUBE.repo()) { autoPlanificar(); render(); } vigilarFuera(); });
+  /* Sin GitHub se planifica ya; con GitHub, después de traer lo de otros dispositivos */
+  if (!NUBE.repo()) autoPlanificar();
   render(true);
   intro();
-  document.addEventListener("visibilitychange", function () { if (!document.hidden) { autoPlanificar(); render(); NUBE.sync(); vigilarFuera(); } });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) return;
+    render();
+    /* Primero se trae lo de otros dispositivos; luego se planifica y se mira lo de fuera */
+    NUBE.sync().then(function () { autoPlanificar(); render(); vigilarFuera(); });
+  });
   vigilarFuera();
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     /* updateViaCache "none": el propio sw.js tampoco sale de la caché. Al abrir o volver a la app se busca versión nueva,
@@ -1049,6 +1210,7 @@ function iniciar() {
     navigator.serviceWorker.addEventListener("controllerchange", function () {
       if (tenia && !recargada) { recargada = true; location.reload(); }
     });
+    navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.tab && UI.tab !== e.data.tab) { UI.tab = e.data.tab; scrollTo(0, 0); render(true); } });
     navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.version) { UI.version = e.data.version; var v = $("#version"); if (v) v.textContent = "Versión " + UI.version; } });
     navigator.serviceWorker.ready.then(function (r) { if (r.active) r.active.postMessage("version"); });
   }

@@ -9,11 +9,12 @@
   --card: #FFFFFF;
   --ink: #17120E;
   --ink2: #51483F;
-  --mute: #9C9187;
+  --mute: #786D63;
   --line: #EDE5DA;
   --fuego: #FF4A1C;
   --fuego-s: #FFE8DF;
-  --grad: linear-gradient(135deg, #FF9A3C 0%, #FF5A22 48%, #E8301C 100%);
+  --grad: linear-gradient(135deg, #F2782A 0%, #EC4C1E 48%, #CF2A18 100%);
+  --fuego-t: #CC3810;
   --c-desayuno: #FFB21E;
   --c-post: #FF7657;
   --c-comida: #E8361F;
@@ -35,7 +36,8 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --paper: #110D0B; --paper2: #1F1915; --card: #1A1512; --ink: #F8F1E9; --ink2: #CFC2B5; --mute: #8F8378; --line: #2C2520;
-    --fuego: #FF6A3D; --fuego-s: #3A1A10; --c-cena: #A07CE6; --t-n: #8C7FF2;
+    --fuego: #FF6A3D; --fuego-t: #FF7A50; --fuego-s: #3A1A10; --c-cena: #A07CE6; --t-n: #8C7FF2; --paper2: #2A221D;
+    --grad: linear-gradient(135deg, #C9521F 0%, #A93A18 55%, #8E2414 100%);
     --sombra: 0 1px 0 rgba(0, 0, 0, .3), 0 18px 40px -20px rgba(0, 0, 0, .8);
     color-scheme: dark;
   }
@@ -406,3 +408,28 @@ details.aj .stepper button { width: 44px; }
 .fu-mini { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
 .meal-r .calc { color: var(--fuego); animation: latido 1.6s ease-in-out infinite; }
 @keyframes latido { 50% { opacity: .45; } }
+
+/* Hoy: la comida que toca ahora y el atajo para marcar las anteriores */
+.meal.ahora { box-shadow: 0 0 0 2px var(--fuego), var(--sombra); }
+.meal-k .ya { display: inline-block; background: var(--fuego); color: #fff; font-size: 10px; letter-spacing: .08em; padding: 2px 7px; border-radius: 6px; margin-right: 8px; text-transform: uppercase; }
+.anteriores { margin: 0 0 12px; }
+.hm.g .v { font-size: 24px; }
+
+/* ---------- Revisión de diseño: contraste, tamaños táctiles, compra compacta, avisos arriba ---------- */
+.ing.c b, .meal-r .mas, .tengo.si { color: var(--fuego-t); }
+.meal-k { color: color-mix(in srgb, var(--mcol) 72%, var(--ink)); }
+.chip.turno { color: color-mix(in srgb, var(--tc) 68%, var(--ink)); }
+.acciones .btn { height: 44px; font-size: 14px; }
+.meal > .check, .lote .check { width: 44px; height: 44px; }
+.item .check { width: 36px; height: 36px; }
+button.chip { min-height: 40px; }
+.item .qty .tengo { display: block; margin: 4px 0 0 auto; font: 600 12px/1 "DM Sans"; color: var(--mute); padding: 6px 0 2px; }
+.toast { top: calc(var(--safe-t) + 10px); bottom: auto; transform: translate(-50%, -24px) scale(.95); display: flex; align-items: center; gap: 14px; border-radius: 22px; box-shadow: 0 12px 30px -12px rgba(0,0,0,.45); }
+.toast.on { transform: translate(-50%, 0) scale(1); }
+.toast.con { pointer-events: auto; padding-right: 10px; }
+.toast button { background: var(--fuego); color: #fff; font-weight: 700; font-size: 13px; height: 32px; padding: 0 14px; border-radius: 12px; flex: none; }
+.bloque-aj { font: 700 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); margin: 22px 4px 10px; }
+.bloque-aj:first-of-type { margin-top: 6px; }
+@media (prefers-color-scheme: dark) {
+  .hero, .tabs .ind { box-shadow: none; }
+}

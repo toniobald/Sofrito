@@ -29,7 +29,7 @@ var ALIMENTOS = {
   pavo:       { n: "Pechuga de pavo (pieza)", sec: "carne", u: "g", est: "crudo", m: { k: 105, p: 23.5, c: 0, f: 1 } },
   pavo_pic:   { n: "Pavo picado", sec: "carne", u: "g", est: "crudo", m: { k: 120, p: 21, c: 0, f: 4 } },
   ternera:    { n: "Filete de ternera magra", sec: "carne", u: "g", est: "crudo", m: { k: 120, p: 21.5, c: 0, f: 4 } },
-  ternera_pic:{ n: "Carne picada de ternera (100 % carne)", sec: "carne", u: "g", est: "crudo", m: { k: 135, p: 20, c: 0, f: 6 }, nota: "Que ponga «carne picada», no «preparado de carne»." },
+  ternera_pic:{ n: "Carne picada de ternera (100 % carne)", sec: "carne", u: "g", est: "crudo", m: { k: 165, p: 20, c: 0, f: 9.5 }, nota: "Valores de una picada normal (~10 % de grasa). Que ponga «carne picada», no «preparado de carne»." },
   lomo:       { n: "Lomo de cerdo (cinta)", sec: "carne", u: "g", est: "crudo", m: { k: 140, p: 21, c: 0, f: 6 } },
   solomillo:  { n: "Solomillo de cerdo", sec: "carne", u: "g", est: "crudo", m: { k: 115, p: 21, c: 0, f: 3.5 } },
 
@@ -38,15 +38,15 @@ var ALIMENTOS = {
   merluza:    { n: "Lomos de merluza sin espinas", sec: "cong", u: "g", est: "crudo", m: { k: 75, p: 16.5, c: 0, f: 1 }, nota: "Lomos congelados: casi sin espinas." },
   bacalao:    { n: "Lomos de bacalao sin espinas", sec: "cong", u: "g", est: "crudo", m: { k: 75, p: 17.5, c: 0, f: 0.5 } },
   gambas:     { n: "Gambas o langostinos pelados", sec: "cong", u: "g", est: "crudo", m: { k: 80, p: 18, c: 0, f: 1 } },
-  atun:       { n: "Atún en lata (al natural o AOVE)", sec: "latas", u: "g", est: "escurrido", m: { k: 110, p: 25, c: 0, f: 1 }, nota: "Gramos escurridos. Mira cuántos trae tu lata." },
+  atun:       { n: "Atún en lata al natural", sec: "latas", u: "g", est: "escurrido", m: { k: 110, p: 25, c: 0, f: 1 }, nota: "Gramos escurridos. Si lo compras en aceite, escúrrelo bien: suma unas 80 kcal por lata." },
   caballa:    { n: "Caballa en lata (AOVE)", sec: "latas", u: "g", est: "escurrido", m: { k: 230, p: 21, c: 0, f: 16 }, nota: "Gramos escurridos." },
   sardinas:   { n: "Sardinas en lata (AOVE)", sec: "latas", u: "g", est: "escurrido", m: { k: 210, p: 24, c: 0, f: 12 }, nota: "Gramos escurridos." },
 
   /* Huevos y lácteos */
   huevo:      { n: "Huevos", sec: "huevos", u: "ud", ul: ["huevo", "huevos"], est: "envase", m: { k: 78, p: 6.9, c: 0.4, f: 5.3 }, pack: { q: 6, n: "caja de 6", pk: ["caja", "cajas"] }, cn: "" },
-  claras:     { n: "Claras de huevo (brick)", sec: "huevos", u: "g", est: "envase", m: { k: 52, p: 11, c: 0.7, f: 0.2 } },
-  mozzarella: { n: "Mozzarella rallada light", sec: "huevos", u: "g", est: "envase", m: { k: 165, p: 20, c: 1.5, f: 9 }, pack: { q: 150, n: "bolsa de ~150 g", pk: ["bolsa", "bolsas"] } },
-  skyr:       { n: "Skyr natural", sec: "huevos", u: "g", est: "envase", m: { k: 63, p: 11, c: 4, f: 0.2 } },
+  claras:     { n: "Claras de huevo (brick)", sec: "huevos", u: "g", est: "envase", m: { k: 52, p: 11, c: 0.7, f: 0.2 }, pack: { q: 1000, n: "brick de ~1 kg", pk: ["brick", "bricks"] } },
+  mozzarella: { n: "Mozzarella rallada light", sec: "huevos", u: "g", est: "envase", m: { k: 235, p: 25, c: 1.5, f: 14.5 }, pack: { q: 150, n: "bolsa de ~150 g", pk: ["bolsa", "bolsas"] } },
+  skyr:       { n: "Skyr natural", sec: "huevos", u: "g", est: "envase", m: { k: 63, p: 11, c: 4, f: 0.2 }, pack: { q: 500, n: "tarrina de ~500 g", pk: ["tarrina", "tarrinas"] } },
   batido:     { n: "Queso fresco batido 0 %", sec: "huevos", u: "g", est: "envase", m: { k: 46, p: 8, c: 3.5, f: 0.2 } },
   yogur:      { n: "Yogur natural 0 %", sec: "huevos", u: "g", est: "envase", m: { k: 40, p: 4.5, c: 5.5, f: 0.1 } },
 
@@ -58,13 +58,13 @@ var ALIMENTOS = {
   cuscus:     { n: "Cuscús", sec: "desp", u: "g", est: "crudo", m: { k: 360, p: 12.5, c: 72, f: 1.5 }, pack: { q: 500, n: "paquete de 500 g", pk: ["paquete", "paquetes"] }, sc: { step: 10, min: 50, max: 150 } },
   patata:     { n: "Patatas", sec: "verdura", u: "g", est: "crudo", m: { k: 77, p: 2, c: 17, f: 0.1 }, sc: { step: 50, min: 150, max: 600 } },
   batata:     { n: "Batata", sec: "verdura", u: "g", est: "crudo", m: { k: 86, p: 1.6, c: 20, f: 0.1 }, sc: { step: 50, min: 150, max: 600 } },
-  pan:        { n: "Pan integral", sec: "pan", u: "g", est: "envase", m: { k: 250, p: 10, c: 42, f: 3.5 }, sc: { step: 30, min: 30, max: 120 }, nota: "1 tostada ≈ 30 g." },
+  pan:        { n: "Pan integral", sec: "pan", u: "g", est: "envase", m: { k: 250, p: 10, c: 42, f: 3.5 }, sc: { step: 30, min: 30, max: 90 }, nota: "1 tostada ≈ 30 g." },
   tortilla:   { n: "Tortillas de trigo integrales", sec: "pan", u: "ud", ul: ["tortilla", "tortillas"], cn: "", est: "envase", m: { k: 120, p: 3.8, c: 19, f: 3 },
                 pack: { q: 8, n: "paquete de 8", pk: ["paquete", "paquetes"] }, sc: { step: 1, min: 1, max: 4 }, nota: "Tortilla mediana de ~40 g." },
   pita:       { n: "Pan de pita integral", sec: "pan", u: "ud", ul: ["pita", "pitas"], cn: "", est: "envase", m: { k: 180, p: 6.5, c: 34, f: 1.5 },
                 pack: { q: 6, n: "paquete de 6", pk: ["paquete", "paquetes"] }, sc: { step: 0.5, min: 1, max: 3 }, nota: "Pita de ~70 g." },
   pan_burger: { n: "Pan de hamburguesa integral", sec: "pan", u: "ud", ul: ["pan", "panes"], cn: "de hamburguesa", est: "envase", m: { k: 160, p: 6, c: 28, f: 2.5 },
-                pack: { q: 4, n: "paquete de 4", pk: ["paquete", "paquetes"] }, sc: { step: 1, min: 1, max: 2 }, nota: "Pan de ~60 g." },
+                pack: { q: 4, n: "paquete de 4", pk: ["paquete", "paquetes"] }, sc: { step: 1, min: 1, max: 1 }, nota: "Pan de ~60 g." },
   cornflakes: { n: "Copos de maíz sin azúcar (cornflakes)", sec: "desp", u: "g", est: "envase", m: { k: 378, p: 7, c: 84, f: 0.9 },
                 pack: { q: 500, n: "caja de ~500 g", pk: ["caja", "cajas"] }, desp: true, nota: "Los de «sin azúcar añadido». Triturados son el pan rallado más crujiente." },
   avena:      { n: "Copos de avena", sec: "desp", u: "g", est: "crudo", m: { k: 375, p: 13, c: 60, f: 7 }, pack: { q: 500, n: "paquete de 500 g", pk: ["paquete", "paquetes"] }, sc: { step: 10, min: 30, max: 100 }, desp: true },
@@ -119,7 +119,7 @@ var CATEGORIAS = {
   legumbre: { n: "Legumbres" },
   tofu:     { n: "Tofu" }
 };
-var CUOTAS_DEF = { ternera: 2, cerdo: 2, pollo: 3, pavo: 1, salmon: 2, blanco: 1, lata: 1, gambas: 1, legumbre: 1, huevo: 0, tofu: 0 };
+var CUOTAS_DEF = { ternera: 2, cerdo: 1, pollo: 3, pavo: 1, salmon: 2, blanco: 1, lata: 1, gambas: 1, legumbre: 1, huevo: 1, tofu: 0 };
 
 /* Platos, desayunos, post-entrenos y especias: js/recetas.js */
 
@@ -132,7 +132,10 @@ var TURNOS = {
   n: { n: "Noche", corto: "N", trabajo: "cena", nota: "La cena es el táper de la pausa del turno.",
        h: { desayuno: "15:15", gym: "16:00", post: "17:45", comida: "20:00", cena: "03:00" } },
   l: { n: "Libre", corto: "L", trabajo: null, nota: "",
-       h: { desayuno: "09:00", gym: "10:00", post: "11:45", comida: "14:30", cena: "21:00" } }
+       h: { desayuno: "09:00", gym: "10:00", post: "11:45", comida: "14:30", cena: "21:00" } },
+  /* Primer día libre después de la última noche: se duerme por la mañana y el día empieza tarde (no sale en los selectores) */
+  pn: { n: "Libre", corto: "L", trabajo: null, nota: "Vienes de la última noche: duerme por la mañana y esta noche acuéstate a una hora normal.",
+        h: { desayuno: "13:30", comida: "15:30", gym: "18:00", post: "19:30", cena: "22:00" } }
 };
 
 /* Compra y tanda de cocina según el turno de la semana en la que compras.
