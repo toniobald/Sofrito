@@ -1,6 +1,6 @@
 /* Service worker: guarda la app (código, fuentes e iconos) para que funcione sin conexión. Nunca guarda tus datos.
    Sube VERSION cuando cambie cualquier archivo. */
-var VERSION = "fuego-14";
+var VERSION = "fuego-15";
 var CACHE = "sofrito-" + VERSION;
 var SHELL = ["./", "index.html", "css/app.css", "js/data.js", "js/recetas.js", "js/engine.js", "js/feedback.js", "js/nube.js", "js/app.js", "manifest.webmanifest",
   "icon-180.png", "icon-192.png", "icon-512.png", "fonts/instrument-serif-latin.woff2", "fonts/instrument-serif-italic-latin.woff2", "fonts/dm-sans-latin.woff2", "fonts/geist-mono-latin.woff2"];

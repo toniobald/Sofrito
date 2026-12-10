@@ -388,3 +388,10 @@ details.aj[open] > .in { animation: subir .4s var(--spring); }
 .caja.truco { background: color-mix(in srgb, var(--c-desayuno) 18%, transparent); margin: 0 0 16px; }
 .caja.truco b { color: #B07A00; }
 .chip.capricho { background: var(--grad); color: #fff; }
+
+/* Ajustes: todo lo que se toca, a 44 px (lo recomendado para el dedo) */
+details.aj .chip[data-a], details.aj .btn.peq, details.aj .stepper button, details.aj .inp, details.aj .sel { height: 44px; min-width: 44px; }
+details.aj .chip[data-a] { justify-content: center; }
+details.aj .stepper button { width: 44px; }
+.dias7 { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: 10px 0; }
+.dias7 .chip { padding: 0; min-width: 0 !important; }
