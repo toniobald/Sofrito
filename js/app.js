@@ -724,6 +724,10 @@ function vAjustes() {
   G.obj = grupo("Objetivo", x, true);
 
   x = campoSw("Sonidos", "Con el iPhone en silencio no suenan, solo vibra. No cortan tu música", "sonido", c.sonido) +
+    '<div class="campo col"><label>Estilo de sonido<small>Toca uno para oírlo. Sofrito son los de bencho.dev; el resto, de UI SFX</small></label><div class="fila wrap" style="gap:6px;margin-top:8px">' +
+      [["sofrito", "Sofrito"], ["soft", "Suave"], ["glass", "Cristal"], ["zen", "Zen"], ["organic", "Natural"], ["rubber", "Goma"], ["dreamy", "Soñador"], ["minimal", "Mínimo"], ["studio", "Estudio"]].map(function (o) {
+        return '<button class="chip ' + ((c.paquete || "sofrito") === o[0] ? "on" : "") + '"' + attrs({ a: "paquete", p: o[0] }) + ">" + o[1] + "</button>";
+      }).join("") + "</div></div>" +
     campoSw("Vibración", "Al tocar. En iPhone necesita Ajustes › Sonidos y vibraciones › Vibración del sistema", "vibra", c.vibra) +
     '<div class="campo"><label>Comprobar<small>Si el interruptor nativo no vibra, la vibración del sistema está apagada en el iPhone</small></label><div class="fila" style="gap:10px"><button class="chip"' + attrs({ a: "probar-sonido" }) + '>Sonido</button><input type="checkbox" switch class="sw-nativo" aria-label="Prueba de vibración"></div></div>';
   G.son = grupo("Sonido y vibración", x);
@@ -1060,6 +1064,10 @@ var ACC = {
     navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification("Comida a las 14:00", { body: "Así te llegarán los avisos de Sofrito.", icon: "icon-192.png", badge: "icon-192.png", tag: "prueba", data: { tab: "hoy" } }); })
       .catch(function () { aviMsg("No se pudo mostrar. Revisa el permiso de notificaciones."); });
     return false;
+  },
+  paquete: function (e) {
+    S.cfg.paquete = e.p; guardar();
+    FX.s("check"); setTimeout(function () { FX.s("abrir"); }, 380); setTimeout(function () { FX.s("logro"); }, 900);
   },
   "probar-sonido": function () {
     var a = FX.audio();

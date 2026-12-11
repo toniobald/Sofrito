@@ -569,3 +569,5 @@ html { background: var(--paper); }
 body.con-hoja #app { transform: scale(.94); border-radius: 28px; overflow: hidden; filter: brightness(.96); }
 body.con-hoja .tabs { transform: translate(-50%, 30px); opacity: 0; pointer-events: none; }
 .tabs { transition: transform .45s var(--spring), opacity .3s; }
+.campo.col { flex-direction: column; align-items: stretch; }
+.fila.wrap { flex-wrap: wrap; }
