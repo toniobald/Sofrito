@@ -88,7 +88,7 @@ function render(entra) {
 }
 
 function cabecera(kicker, titulo, extra) {
-  return '<header class="top"><div class="kicker"><span class="logo"></span><b>Sofrito</b> · ' + kicker + "</div><h1>" + titulo + "</h1>" + (extra || "") + "</header>";
+  return '<header class="top"><div class="kicker"><span class="logo"></span><b>Lar</b> · ' + kicker + "</div><h1>" + titulo + "</h1>" + (extra || "") + "</header>";
 }
 function tituloSec(kicker, titulo, der) {
   return '<div class="titulo-sec"><div><div class="kicker">' + kicker + "</div><h2>" + titulo + "</h2></div>" + (der || "") + "</div>";
@@ -630,7 +630,7 @@ function htmlAvisos() {
   x += '<div class="acciones" style="margin-top:4px">' + (mio
     ? '<button class="btn sec"' + attrs({ a: "avi-prueba" }) + ">Probar aviso</button>" + '<button class="btn sec"' + attrs({ a: "avi-off" }) + ">Desactivar aquí</button>"
     : '<button class="btn"' + attrs({ a: "avi-on" }) + ">Activar avisos web</button>") + "</div>";
-  x += '<p class="peq mut" id="avi-msg" role="status" style="margin:8px 0 0">' + (mio ? "Activos en este móvil." : neg ? "Permiso denegado: actívalo en Ajustes del iPhone › Notificaciones › Sofrito." : "") + "</p>";
+  x += '<p class="peq mut" id="avi-msg" role="status" style="margin:8px 0 0">' + (mio ? "Activos en este móvil." : neg ? "Permiso denegado: actívalo en Ajustes del iPhone › Notificaciones › Lar." : "") + "</p>";
   return x;
 }
 function aviMsg(t) { var m = document.getElementById("avi-msg"); if (m) m.textContent = t; }
@@ -662,7 +662,7 @@ function activarAvisos() {
     guardar(); FX.s("logro"); render(); toast("Avisos activados");
   }).catch(function (e) {
     var m = String(e && e.message);
-    aviMsg(m === "perm" ? "Sin permiso. Puedes darlo en Ajustes del iPhone › Notificaciones › Sofrito."
+    aviMsg(m === "perm" ? "Sin permiso. Puedes darlo en Ajustes del iPhone › Notificaciones › Lar."
       : m === "claves" ? "No encuentro avisos.json en tu repositorio. Lanza el workflow Avisos una vez (Actions › Avisos › Run workflow) y vuelve."
       : "No se pudo activar. Comprueba la conexión.");
   });
@@ -706,7 +706,7 @@ function bloqueNube() {
   x += '<div class="campo"><label>' + esc(r) + "<small" + (e.fase === "error" ? ' style="color:var(--fuego)"' : "") + ">" + esc(txt) + "</small></label>" + puntoNube() + "</div>";
   x += '<div class="fila" style="margin-top:10px"><button class="btn sec peq"' + attrs({ a: "nube-sync" }) + ">Sincronizar ahora</button><button class=\"btn sec peq\" style=\"color:var(--fuego)\"" + attrs({ a: "nube-salir" }) + ">Desconectar</button></div>";
   x += '<button class="btn sec peq" style="margin-top:8px"' + attrs({ a: "nube-copiar" }) + ">Copiar conexión</button>";
-  x += '<p class="peq mut" style="margin:8px 0 0">Antes de reinstalar o cambiar el icono, copia la conexión y pégala en la app nueva: cada icono de inicio guarda sus datos aparte. Lleva tu token, así que pégala solo en Sofrito.</p>';
+  x += '<p class="peq mut" style="margin:8px 0 0">Antes de reinstalar o cambiar el icono, copia la conexión y pégala en la app nueva: cada icono de inicio guarda sus datos aparte. Lleva tu token, así que pégala solo en Lar.</p>';
   return x;
 }
 function grupo(titulo, contenido, abierto, extra) { return '<details class="aj"' + (abierto ? " open" : "") + "><summary>" + titulo + (extra || "") + '</summary><div class="in">' + contenido + "</div></details>"; }
@@ -1160,7 +1160,7 @@ var ACC = {
   "avi-canal": function (e) { S.cfg.avisos = S.cfg.avisos || {}; S.cfg.avisos.canal = e.c; if (e.c === "iphone" && S.cfg.avisos.comidas === false) S.cfg.avisos.comidas = true; guardar(); FX.s("tap"); toast(e.c === "iphone" ? "Avisos desde Scriptable: abre el widget una vez para programarlos" : "Avisos web desde GitHub"); },
   "avi-off": function () { desactivarAvisos(); return false; },
   "avi-prueba": function () {
-    navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification("Comida a las 14:00", { body: "Así te llegarán los avisos de Sofrito.", icon: "icon-192.png", badge: "icon-192.png", tag: "prueba", data: { tab: "hoy" } }); })
+    navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification("Comida a las 14:00", { body: "Así te llegarán los avisos de Lar.", icon: "icon-192.png", badge: "icon-192.png", tag: "prueba", data: { tab: "hoy" } }); })
       .catch(function () { aviMsg("No se pudo mostrar. Revisa el permiso de notificaciones."); });
     return false;
   },
@@ -1387,7 +1387,7 @@ var ACC = {
   "nube-pegar": function () {
     var usar = function (txt) {
       var c = NUBE.leerClave(txt);
-      if (!c) { UI.nb = { err: "Eso no parece una conexión de Sofrito. Cópiala otra vez desde la app antigua." }; render(); return; }
+      if (!c) { UI.nb = { err: "Eso no parece una conexión de Lar. Cópiala otra vez desde la app antigua." }; render(); return; }
       UI.nb = { repo: c.repo, token: c.token }; render(); ACC["nube-conectar"]();
     };
     if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(usar, function () { var t = prompt("Pega aquí la conexión:"); if (t) usar(t); });
@@ -1402,10 +1402,10 @@ var ACC = {
   importar: function () { $("#fimp").click(); return false; },
   borrar: function () {
     if (NUBE.repo()) {
-      if (!confirm("¿Borrar TODOS los datos de Sofrito, también la copia de GitHub?\n\nSi solo quieres dejar este móvil limpio, cancela y usa antes «Desconectar».")) return false;
+      if (!confirm("¿Borrar TODOS los datos de Lar, también la copia de GitHub?\n\nSi solo quieres dejar este móvil limpio, cancela y usa antes «Desconectar».")) return false;
       localStorage.removeItem(KEY); cargar(); guardar(); NUBE.sync();
     } else {
-      if (!confirm("¿Borrar todos los datos de Sofrito en este móvil?")) return false;
+      if (!confirm("¿Borrar todos los datos de Lar en este móvil?")) return false;
       localStorage.removeItem(KEY); cargar();
     }
     UI.tab = "hoy"; return "entra";
@@ -1565,7 +1565,7 @@ function iniciar() {
       var file = el.files[0]; if (!file) return;
       file.text().then(function (t) {
         try { var d = JSON.parse(t); if (!d.cfg || !d.semanas) throw 0; localStorage.setItem(KEY, JSON.stringify(d)); cargar(); guardar(); render(true); toast("Datos importados"); }
-        catch (x) { toast("Ese archivo no es una copia de Sofrito"); }
+        catch (x) { toast("Ese archivo no es una copia de Lar"); }
       });
       return;
     }
