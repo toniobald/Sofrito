@@ -199,11 +199,13 @@ function avisosHoy(d) {
     var info = infoCompra(w), hoyIso = iso(d);
     if (info.compra === hoyIso) {
       var lc = listaCompra(w), quedan = lc.filter(function (x) { return !x.desp && !x.ok && x.compra > 0; }).length;
-      h += '<div class="aviso" style="--ac:var(--ok)"><div class="ico">' + I.compra + '</div><div style="flex:1"><h3>Hoy toca compra · ' + esc(info.compraHora) + '</h3><p class="sub" style="margin:2px 0 10px">' + (quedan ? quedan + " cosas en la lista." : "Lista completa.") + '</p><button class="btn peq"' + attrs({ a: "ir", tab: "compra", l: w }) + ">Abrir la lista</button></div></div>";
+      /* Con la lista marcada entera, el aviso desaparece */
+      if (quedan) h += '<div class="aviso" style="--ac:var(--ok)"><div class="ico">' + I.compra + '</div><div style="flex:1"><h3>Hoy toca compra · ' + esc(info.compraHora) + '</h3><p class="sub" style="margin:2px 0 10px">' + quedan + (quedan === 1 ? " cosa" : " cosas") + ' en la lista.</p><div class="fila"><button class="btn peq"' + attrs({ a: "ir", tab: "compra", l: w }) + '>Abrir la lista</button><button class="btn sec peq"' + attrs({ a: "compra-todo", l: w }) + ">Ya la he hecho</button></div></div></div>";
     }
     if (info.prep === hoyIso) {
       var t = tandaSemana(w);
-      if (t.lotes.length) h += '<div class="aviso" style="--ac:var(--c-desayuno)"><div class="ico">' + I.cocina + '</div><div style="flex:1"><h3>Hoy toca tanda · ' + esc(info.prepHora) + '</h3><p class="sub" style="margin:2px 0 10px">' + t.lotes.map(function (l) { return esc(l.p.n); }).join(" · ") + '</p><button class="btn peq"' + attrs({ a: "ir", tab: "cocina", l: w }) + ">Qué cocinar</button></div></div>";
+      var stt = S.tanda[w] || {}, porHacer = t.lotes.filter(function (l) { return !stt[l.p.id]; });
+      if (porHacer.length) h += '<div class="aviso" style="--ac:var(--c-desayuno)"><div class="ico">' + I.cocina + '</div><div style="flex:1"><h3>Hoy toca tanda · ' + esc(info.prepHora) + '</h3><p class="sub" style="margin:2px 0 10px">' + porHacer.map(function (l) { return esc(l.p.n); }).join(" · ") + '</p><div class="fila"><button class="btn peq"' + attrs({ a: "ir", tab: "cocina", l: w }) + '>Qué cocinar</button><button class="btn sec peq"' + attrs({ a: "tanda-todo", l: w }) + ">Ya está hecha</button></div></div></div>";
     }
   });
   /* Para mañana: lo que hay que dejar hecho antes de dormir (a partir de las 14:00) */
@@ -700,6 +702,7 @@ function hojaReceta(ref, items, ctx) {
   }).join("") + "</ol>";
   if (ref.truco) h += '<div class="caja truco"><b>Truco</b>' + esc(ref.truco) + "</div>";
   if (ctx) h += '<button class="btn fuego ancho"' + attrs({ a: "cambiar", l: ctx.l, i: ctx.i, k: ctx.k }) + ">" + I.cambiar + "Otro plato al azar</button>";
+  else if (esPlato) h += '<button class="btn fuego ancho"' + attrs({ a: "poner", id: ref.id }) + ">" + I.semana + "Ponerlo en el menú</button>";
   if (esPlato) {
     var fav = S.fav.indexOf(ref.id) >= 0, veto = S.veto.indexOf(ref.id) >= 0;
     h += '<div class="fila mt"><button class="btn sec peq"' + attrs({ a: "fav", id: ref.id }) + (fav ? ' style="color:var(--c-desayuno)"' : "") + ">" + I.star + (fav ? "Favorito" : "Hacer favorito") + '</button><button class="btn sec peq"' + attrs({ a: "veto", id: ref.id }) + (veto ? ' style="color:var(--fuego)"' : "") + ">" + I.ban + (veto ? "Vetado" : "No me lo pongas") + "</button></div>";
@@ -724,6 +727,27 @@ function cambiarAlAzar(l, i, k) {
   ];
   for (var f = 0; f < filtros.length; f++) { var c = base.filter(filtros[f]); if (c.length) return (dia[k] = azar(c).id); }
   return dia[k];
+}
+
+/* Recetario: elegir en qué comida o cena de los próximos días va el plato */
+function hojaPoner(id) {
+  var p = plato(id), hoy = diaActivo(), L = lunesDe(hoy), h = "<h2>¿Cuándo lo <em>comes</em>?</h2><p class='sub'>" + esc(p.n) + "</p>", n = 0;
+  [L, sumaDias(L, 7)].forEach(function (w) {
+    var sem = S.semanas[w]; if (!sem) return;
+    sem.dias.forEach(function (d, i) {
+      var f = sumaDias(w, i); if (f < iso(hoy) || i < desdeDia(sem)) return;
+      var cd = comidasDia(w, i), op = "";
+      ["comida", "cena"].forEach(function (k) {
+        var x = null; cd.lista.forEach(function (y) { if (y.key === k) x = y; });
+        if (x.hecho || x.fuera) return;
+        var aviso = comeEnTrabajo(d.t, k) && !p.taper ? " · no va bien en táper" : "";
+        op += '<button class="opcion"' + attrs({ a: "poner-ok", l: w, i: i, k: k, id: id }) + '><span class="n">' + (k === "comida" ? "Comida" : "Cena") + " · " + esc(x.hora) + "<small>en lugar de " + esc(x.ref.n) + esc(aviso) + "</small></span></button>";
+      });
+      if (op) { n++; h += '<div class="subgrupo">' + (f === iso(hoy) ? "Hoy" : DIAS[i]) + " " + deIso(f).getDate() + "</div>" + op; }
+    });
+  });
+  if (!n) h += '<p class="peq mut">No hay días planificados por delante. Planifica la semana y vuelve.</p>';
+  abrirHoja(h);
 }
 
 /* Solo cuando hay tápers guardados: usar uno o pedir otro plato al azar */
@@ -984,6 +1008,12 @@ var ACC = {
     if (desdeHoja) { render(); ACC.receta({ l: e.l, i: e.i, k: e.k }); toast("Otro plato", deshacer); return false; }
     toast("Ahora: " + (e.k === "desayuno" ? desayuno(id) : e.k === "post" ? post(id) : plato(id)).n, deshacer);
   },
+  poner: function (e) { hojaPoner(e.id); return false; },
+  "poner-ok": function (e) {
+    var d = S.semanas[e.l].dias[+e.i], antes = d[e.k];
+    d[e.k] = e.id; guardar(); cerrarHoja(true); FX.s("cambio");
+    toast(plato(e.id).n + " · " + DIAS[+e.i].toLowerCase(), { txt: "Deshacer", fn: function () { d[e.k] = antes; guardar(); FX.s("cambio"); render(); } });
+  },
   azar: function (e) { cerrarHoja(true); return ACC.cambiar({ l: e.l, i: e.i, k: e.k, sinTaper: 1 }, document.body); },
   elegir: function (e) {
     var d = S.semanas[e.l].dias[+e.i];
@@ -1036,6 +1066,18 @@ var ACC = {
       var faltan = listaCompra(e.l).filter(function (x) { return !x.desp && x.compra > 0 && !x.ok; }).length;
       if (!faltan) celebrar("¡Compra hecha!"); else FX.s("check");
     } else FX.s("uncheck");
+  },
+  "compra-todo": function (e) {
+    var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} }, antes = JSON.stringify(st.ok);
+    listaCompra(e.l).forEach(function (x) { if (!x.desp && x.compra > 0) st.ok[x.id] = true; });
+    guardar(); FX.s("logro"); FX.confeti();
+    toast("Compra hecha", { txt: "Deshacer", fn: function () { st.ok = JSON.parse(antes); guardar(); render(); } });
+  },
+  "tanda-todo": function (e) {
+    var st = S.tanda[e.l] = S.tanda[e.l] || {}, antes = JSON.stringify(st);
+    tandaSemana(e.l).lotes.forEach(function (l) { st[l.p.id] = true; });
+    guardar(); FX.s("logro"); FX.confeti();
+    toast("Tanda terminada", { txt: "Deshacer", fn: function () { S.tanda[e.l] = JSON.parse(antes); guardar(); render(); } });
   },
   "compra-reset": function (e) { if (!confirm("¿Desmarcar toda la lista?")) return false; if (S.compra[e.l]) S.compra[e.l].ok = {}; guardar(); FX.s("uncheck"); },
   tengo: function (e) { hojaTengo(e.l, e.id); return false; },
@@ -1122,9 +1164,8 @@ function intro() {
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   scrollTo(0, 0);
   if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) { ov.remove(); return; }
-  /* Solo la primera vez que abres la app cada día: luego, directo a lo que toca */
-  var hoyI = iso(new Date());
-  try { if (localStorage.getItem("sofrito-intro") === hoyI) { ov.remove(); return; } localStorage.setItem("sofrito-intro", hoyI); } catch (e) {}
+  /* Sale cada vez que se abre la app (o se recarga la página). Solo se salta si la recarga la ha hecho la propia app al actualizarse */
+  try { if (sessionStorage.getItem("sofrito-sin-intro")) { sessionStorage.removeItem("sofrito-sin-intro"); ov.remove(); return; } } catch (e) {}
   INTRO = true;
   var d = diaActivo(), hr = ahora().getHours(), L = lunesDe(d), i = idxDia(d), sem = S.semanas[L];
   var saludo = hr >= 6 && hr < 14 ? ["Buenos", "<em>días</em>"] : hr >= 14 && hr < 21 ? ["Buenas", "<em>tardes</em>"] : ["Buenas", "<em>noches</em>"];
@@ -1260,7 +1301,7 @@ function iniciar() {
     }).catch(function () {});
     navigator.serviceWorker.addEventListener("controllerchange", function () {
       /* Durante la intro no se recarga (la cortaría): la app ya se ha cargado de la red, así que es la versión nueva */
-      if (tenia && !recargada && !INTRO) { recargada = true; location.reload(); }
+      if (tenia && !recargada && !INTRO) { recargada = true; try { sessionStorage.setItem("sofrito-sin-intro", "1"); } catch (e) {} location.reload(); }
     });
     navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.tab && UI.tab !== e.data.tab) { UI.tab = e.data.tab; scrollTo(0, 0); render(true); } });
     navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.version) { UI.version = e.data.version; var v = $("#version"); if (v) v.textContent = "Versión " + UI.version; } });
