@@ -76,20 +76,6 @@ var FX = (function () {
     if (navigator.vibrate) { try { navigator.vibrate(p || 8); } catch (e) {} }
   }
 
-  /* Además de los de Sofrito, los estilos de UI SFX (uisfx.com, sonidos CC0): se sintetizan en el móvil, sin descargar nada.
-     Cada sonido de la app tiene su equivalente semántico en la librería */
-  var ui = null;
-  var CUE = { tap: "select", toque: "press", check: "check", uncheck: "uncheck", abrir: "open", cerrar: "close", tab: "select", cambio: "success", logro: "complete", arranque: "start" };
-  function paquete() { var p = S.cfg.paquete || "sofrito"; return p !== "sofrito" && window.UISFX && UISFX.packNames.indexOf(p) >= 0 ? p : null; }
-  function libreria(n) {
-    var p = paquete(); if (!p || !CUE[n]) return false;
-    var c = audio(); if (!c) return true;
-    if (!ui) ui = UISFX.createUISFX({ pack: p, context: c, volume: 0.9 });
-    if (ui.getPack() !== p) ui.setPack(p);
-    ui.unlock(); sono = performance.now();
-    ui.play(CUE[n], { retrigger: "overlap" });
-    return true;
-  }
   var sonidos = {
     tap: function () { voz(V.cog, 1.1); vibra(6); },
     toque: function () { voz(V.cog, 1); },
@@ -106,11 +92,10 @@ var FX = (function () {
       voz(V.boot, 1, 120); voz(V.hail, 1, 420); voz(V.hail, 1.26, 720); voz(V.hail, 1.5, 1020); voz(V.trail, 1.5, 1280);
     }
   };
-  var VIB = { tap: 6, check: 12, uncheck: 8, abrir: 5, tab: 4, cambio: 10, logro: [18, 50, 18, 50, 40] };
   /* El toque genérico solo suena si la acción no ha puesto ya su propio sonido en ese mismo instante */
   function toque() {
     var t = performance.now();
-    setTimeout(function () { if (sono < t && !libreria("toque")) sonidos.toque(); }, 0);
+    setTimeout(function () { if (sono < t) sonidos.toque(); }, 0);
   }
 
   /* Chispas que saltan desde un punto (al marcar, al completar) */
@@ -167,7 +152,6 @@ var FX = (function () {
 
   return { s: function (n, x) {
     if (!sonidos[n]) return;
-    if (libreria(n)) { if (VIB[n]) vibra(VIB[n]); return; }
     sonidos[n](x);
   }, toque: toque, chispas: chispas, confeti: confeti, vibra: vibra, hapticos: hapticos, ios: IOS, audio: audio };
 })();

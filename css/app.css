@@ -571,3 +571,74 @@ body.con-hoja .tabs { transform: translate(-50%, 30px); opacity: 0; pointer-even
 .tabs { transition: transform .45s var(--spring), opacity .3s; }
 .campo.col { flex-direction: column; align-items: stretch; }
 .fila.wrap { flex-wrap: wrap; }
+
+/* ================= Efectos visuales ================= */
+
+/* Cambio de pestaña con dirección: lo nuevo entra desde el lado hacia el que vas */
+#view.entra[data-dir="d"] > * { animation-name: desde-d; }
+#view.entra[data-dir="i"] > * { animation-name: desde-i; }
+@keyframes desde-d { from { opacity: 0; transform: translateX(48px) scale(.98); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes desde-i { from { opacity: 0; transform: translateX(-48px) scale(.98); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+
+/* Título grande que se encoge y barra compacta con desenfoque */
+.top h1 { transform-origin: 0 100%; will-change: transform; }
+#barra { position: fixed; top: 0; left: 0; right: 0; z-index: 30; padding: calc(var(--safe-t) + 10px) 20px 10px; text-align: center; font: 400 22px/1.1 var(--serif);
+  background: color-mix(in srgb, var(--paper) 72%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); transform: translateY(-100%); opacity: 0; transition: transform .45s var(--spring), opacity .25s; pointer-events: none; }
+#barra.on { transform: none; opacity: 1; }
+#barra span { display: inline-block; }
+#barra.on span { animation: barra-t .5s var(--spring); }
+#barra em { color: var(--fuego); }
+@keyframes barra-t { from { transform: translateY(10px); opacity: 0; } }
+.hero { will-change: transform; }
+
+/* Luz donde tocas */
+.meal, .card, .btn, .item, .dcard, .slot, .opcion, .consejo, .aviso { position: relative; overflow: hidden; }
+.luz-toque { position: absolute; border-radius: 50%; transform: translate(-50%, -50%) scale(0); pointer-events: none; z-index: 0;
+  background: radial-gradient(circle, color-mix(in srgb, var(--fuego) 22%, transparent) 0%, transparent 60%); animation: luz-toque .7s cubic-bezier(.16, 1, .3, 1) forwards; }
+.btn .luz-toque, .hero .luz-toque { background: radial-gradient(circle, rgba(255, 255, 255, .35) 0%, transparent 60%); }
+@keyframes luz-toque { 60% { opacity: 1; } to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+
+/* Marcar una comida: barrido verde, tachado que se dibuja y el anillo late */
+.meal.recien.hecho:after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ok) 22%, transparent) 40%, transparent 80%); transform: translateX(-100%); animation: barre .9s cubic-bezier(.16, 1, .3, 1) forwards; pointer-events: none; }
+@keyframes barre { to { transform: translateX(100%); } }
+.meal.recien.hecho .meal-t span, .item.recien.ok .nm span { animation: tachar .55s .15s ease-out both; }
+@keyframes tachar { from { background-size: 0 2px; } }
+.meal.recien.hecho { animation: hunde .5s var(--spring); }
+@keyframes hunde { 30% { transform: scale(.97); } }
+.anillo.pulso { animation: pulso .9s var(--spring); }
+.anillo.pulso:after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 3px solid #fff; animation: onda .9s ease-out forwards; }
+@keyframes pulso { 30% { transform: scale(1.1); } }
+.item.recien { animation: desliza .5s var(--spring); }
+@keyframes desliza { 35% { transform: translateX(8px); background: color-mix(in srgb, var(--ok) 10%, transparent); } }
+
+/* Día completo */
+.fiesta { position: fixed; inset: 0; z-index: 75; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #fff;
+  background: rgba(17, 10, 6, 0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: background .5s, backdrop-filter .5s, -webkit-backdrop-filter .5s; }
+.fiesta.on { background: rgba(17, 10, 6, .72); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.fiesta.sale { opacity: 0; transition: opacity .45s; }
+.fi-luz { position: absolute; width: 520px; height: 520px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 106, 42, .45), transparent 65%); opacity: 0; transform: scale(.4); transition: opacity 1s .9s, transform 1.4s .9s var(--spring); }
+.fiesta.on .fi-luz { opacity: 1; transform: none; }
+.fi-c { position: relative; width: 200px; height: 200px; transform: scale(.6); opacity: 0; transition: transform .7s var(--spring), opacity .3s; }
+.fiesta.on .fi-c { transform: none; opacity: 1; }
+.fi-c svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.fi-c circle { fill: none; stroke-width: 16; stroke-linecap: round; transition: stroke-dasharray .55s cubic-bezier(.3, 1.4, .5, 1); filter: drop-shadow(0 0 8px currentColor); }
+.fi-c .fi-pista { stroke: rgba(255, 255, 255, .12); filter: none; }
+.fi-n { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font: 400 64px/1 var(--serif); }
+.fi-n small { font: 600 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; opacity: .8; }
+.fiesta.on .fi-n b { animation: in-cae .7s 1.1s both; font-weight: 400; }
+.fi-t { font: 400 46px/1 var(--serif); margin-top: 14px; opacity: 0; transform: translateY(14px); transition: .7s 1.2s var(--spring); }
+.fi-t em { color: #FFB21E; }
+.fi-s { opacity: 0; transform: translateY(10px); transition: .7s 1.35s var(--spring); color: rgba(255, 255, 255, .8); }
+.fiesta.on .fi-t, .fiesta.on .fi-s { opacity: 1; transform: none; }
+
+/* Tirar para sincronizar */
+#tirar { position: fixed; left: 50%; top: calc(var(--safe-t) + 14px); width: 34px; height: 40px; z-index: 35; opacity: 0; transform: translate(-50%, 0) scale(.4); pointer-events: none; }
+#tirar svg { width: 100%; height: 100%; fill: var(--fuego); filter: drop-shadow(0 4px 10px rgba(255, 74, 28, .5)); transition: fill .2s; }
+#tirar.lista svg { fill: #FFB21E; }
+#tirar.vuelve { transition: transform .4s var(--spring), opacity .3s; }
+#tirar.gira { transform: translate(-50%, 50px) scale(1) !important; opacity: 1 !important; transition: transform .4s var(--spring); }
+#tirar.gira svg { animation: llama .5s ease-in-out infinite; }
+#app { will-change: transform; }
+#view { overflow-x: clip; }
+html { overflow-x: clip; }
