@@ -246,7 +246,18 @@ else {
   a.title = err ? "Algo falla" : "Sofrito listo";
   a.message = err || (avisos + (avisos === 1 ? " aviso programado" : " avisos programados") + " para las próximas " + HORAS_AVISOS + " h, " + AVISO_MIN + " min antes de cada comida.");
   a.addAction("Vale");
+  a.addAction("Reenviar a Salud lo de hoy");
   if (!err) a.addDestructiveAction("Olvidar conexión");
-  if ((await a.present()) === 1) { Keychain.remove("sofrito-repo"); Keychain.remove("sofrito-token"); }
+  const r = await a.present();
+  if (r === 1) {
+    /* Olvida lo apuntado hoy (y la madrugada): el próximo atajo lo vuelve a mandar. Borra antes lo de hoy en Salud para no duplicar. */
+    const f = cache("salud.json"); let h = {};
+    try { if (fm.fileExists(f)) h = JSON.parse(fm.readString(f)) || {}; } catch (e) {}
+    const hoyI = M ? M.iso(diaActivo(M, ahora)) : null, n0 = Object.keys(h).length;
+    for (const k in h) if (k.indexOf(hoyI) === 0 || h[k] === hoyI) delete h[k];
+    fm.writeString(f, JSON.stringify(h));
+    const b = new Alert(); b.title = "Listo"; b.message = (n0 - Object.keys(h).length) + " comidas de hoy se volverán a mandar la próxima vez que se ejecute el atajo."; b.addAction("Vale"); await b.present();
+  }
+  if (r === 2) { Keychain.remove("sofrito-repo"); Keychain.remove("sofrito-token"); }
 }
 Script.complete();
