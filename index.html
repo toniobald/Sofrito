@@ -20,16 +20,26 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<svg id="brasa-defs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <radialGradient id="br-orb" cx=".4" cy=".32" r=".75"><stop offset="0" stop-color="#FFF1C8"/><stop offset=".28" stop-color="#FFB21E"/><stop offset=".65" stop-color="#FF4A1C"/><stop offset="1" stop-color="#9E1C0C"/></radialGradient>
+  <radialGradient id="br-orbN" cx=".4" cy=".32" r=".75"><stop offset="0" stop-color="#E7E2FF"/><stop offset=".3" stop-color="#9C8CFF"/><stop offset=".7" stop-color="#5B4BD6"/><stop offset="1" stop-color="#241A70"/></radialGradient>
+  <radialGradient id="br-halo" cx=".5" cy=".5" r=".5"><stop offset=".3" stop-color="#FF5A22" stop-opacity=".5"/><stop offset="1" stop-color="#FF5A22" stop-opacity="0"/></radialGradient>
+  <radialGradient id="br-haloN" cx=".5" cy=".5" r=".5"><stop offset=".3" stop-color="#7B6BF0" stop-opacity=".45"/><stop offset="1" stop-color="#7B6BF0" stop-opacity="0"/></radialGradient>
+  <linearGradient id="br-met" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6f1ea"/><stop offset=".3" stop-color="#8c847d"/><stop offset=".55" stop-color="#ece5dc"/><stop offset="1" stop-color="#4f4842"/></linearGradient>
+</defs></svg>
 <div id="intro" aria-hidden="true">
   <div class="in-fondo"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
   <div class="in-centro">
-    <div class="in-icono">
-      <svg class="in-aro" viewBox="0 0 168 168"></svg>
-      <div class="in-app"><div class="in-brillo"></div><div class="in-pan"><b></b><i class="p1"></i><i class="p2"></i><i class="p3"></i></div></div>
-    </div>
     <div class="in-txt"><div class="in-k"></div><div class="in-s"></div><div class="in-l"></div></div>
+    <div class="in-escena">
+      <svg class="in-aro" viewBox="0 0 168 168"></svg>
+      <div class="in-mascota"></div>
+      <div class="in-sombra"></div>
+    </div>
   </div>
+  <div class="in-capa"></div>
 </div>
+<div id="fondo" aria-hidden="true"><i></i><i></i><i></i></div>
 <div id="app"><main id="view"></main></div>
 
 <nav class="tabs" aria-label="Secciones">
@@ -50,6 +60,7 @@
 <script src="js/engine.js"></script>
 <script src="js/feedback.js"></script>
 <script src="js/nube.js"></script>
+<script src="js/brasa.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

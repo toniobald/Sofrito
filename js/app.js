@@ -34,6 +34,12 @@ var COLORES_CAT = { ternera: "#E8361F", cerdo: "#D2457A", pollo: "#FFB21E", pavo
 /* De madrugada (antes de las 6) sigue contando el día anterior SOLO si ayer su última comida era después de medianoche
    (turno de noche, cena a las 03:00). Un lunes de turno de mañana a las 05:50 ya es lunes. */
 function ahora() { return new Date(); }
+/* Minutos desde las 00:00 del día activo. De madrugada vale 1440+ solo si el día activo es todavía ayer
+   (noche, cena después de medianoche); si ya es el día nuevo, vale lo que marca el reloj */
+function minActivo() {
+  var a = ahora(), d = diaActivo(), m = a.getHours() * 60 + a.getMinutes();
+  return d.getDate() !== a.getDate() ? m + 1440 : m;
+}
 function diaActivo() {
   var d = ahora(), hoy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   if (d.getHours() >= 6) return hoy;
@@ -51,12 +57,29 @@ function render(entra) {
   var view = $("#view");
   view.innerHTML = v;
   if (!entra && abiertos.length) document.querySelectorAll("#view details").forEach(function (d, i) { if (i < abiertos.length) d.open = abiertos[i]; });
+  var ti = TABS.indexOf(UI.tab), ta = TABS.indexOf(render.tab);
+  view.dataset.dir = render.tab && ti !== ta ? (ti > ta ? "d" : "i") : "";
   if (entra) { view.classList.remove("entra"); void view.offsetWidth; view.classList.add("entra"); clearTimeout(render.t); render.t = setTimeout(function () { view.classList.remove("entra"); }, 900); }
   UI.flash = null;
   FX.hapticos(view); FX.hapticos($(".tabs"));
+  if (entra) animarEntrada(view);
+  rodarNumeros(view, entra);
+  var rec = view.querySelector(".recien .check.on");
+  if (rec && rec.closest(".meal")) { var an = view.querySelector(".hero .anillo"); if (an) an.classList.add("pulso"); }
+  if (rec) { var rr = rec.getBoundingClientRect(); FX.chispas(rr.left + rr.width / 2, rr.top + rr.height / 2, 16, 80); }
+  fondoTurno();
+  if (barra) barra.classList.remove("on");
+  alScroll();
+  if (render.tab !== UI.tab) {
+    var tb = $('.tabs [data-tab="' + UI.tab + '"]'), ind = $(".tabs .ind");
+    if (render.tab) {
+      tb.classList.remove("salta"); void tb.offsetWidth; tb.classList.add("salta");
+    }
+    render.tab = UI.tab;
+  }
   if (UI.recQ && $("#rec-q")) filtrarRecetario();
   var idx = TABS.indexOf(UI.tab), pend = proximaPendiente(ahora());
-  $(".tabs .ind").style.transform = "translateX(" + (idx * 100) + "%)";
+  moverIndicador(idx);
   document.querySelectorAll(".tabs button").forEach(function (b) {
     b.classList.toggle("on", b.dataset.tab === UI.tab);
     var pt = b.querySelector(".pt");
@@ -92,7 +115,7 @@ function vHoy() {
   var hechas = hechasDia(hoyIso), rch = racha(hoyIso), R = 38, C = 2 * Math.PI * R;
   var frase = hechas === 0 ? "Hoy toca <em>arrancar</em>" : hechas === 4 ? "Día <em>completo</em>" : hechas >= 2 ? "Vas por la <em>mitad</em>" : "Buen <em>comienzo</em>";
   var hc = carbsObjetivo(), t = cd.tot, lectura = lecturaDia(cd, hechas);
-  h += '<section class="hero"><div class="hero-top"><div class="anillo"><svg viewBox="0 0 86 86"><circle class="fondo" cx="43" cy="43" r="' + R + '"/><circle class="valor" cx="43" cy="43" r="' + R + '" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - hechas / 4)).toFixed(1) + '"/></svg><div class="dentro"><span data-n="' + hechas + '">' + hechas + "</span><small>DE 4</small></div></div>" +
+  h += '<section class="hero' + (hechas === 4 ? " completo" : "") + '"><div class="hero-top"><div class="anillo"><svg viewBox="0 0 86 86"><circle class="fondo" cx="43" cy="43" r="' + R + '"/><circle class="valor" cx="43" cy="43" r="' + R + '" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - hechas / 4)).toFixed(1) + '"/></svg><div class="dentro"><span data-n="' + hechas + '">' + hechas + "</span><small>DE 4</small></div></div>" +
     '<div class="hero-txt"><div class="grande">' + frase + '</div><div class="peq lectura">' + lectura + "</div>" +
     '<span class="racha' + (rch ? " viva" : "") + '">' + I.llama + (rch ? rch + (rch === 1 ? " día seguido" : " días seguidos") : "Hoy empieza tu racha") + "</span></div></div>";
   /* Las barras cuentan lo ya comido (lo marcado), no lo planificado */
@@ -106,11 +129,11 @@ function vHoy() {
   h += "</section>";
 
   h += avisosHoy(d);
-  h += consejoDia(cd, d, rch);
+  h += BRASA.tarjeta();
 
   h += tituloSec("Tu día · " + cd.lista.length + " comidas", "El <em>plan</em>");
   /* Se abre sola la comida que toca por la hora; las que ya pasaron sin marcar se pueden marcar de golpe */
-  var nm = ahora().getHours() * 60 + ahora().getMinutes(); if (nm < 360) nm += 1440;
+  var nm = minActivo();
   var primera = null, atras = [];
   cd.lista.forEach(function (x) {
     var xm = minutos(x.hora); if (xm < 360) xm += 1440;
@@ -139,7 +162,7 @@ function vHoy() {
 /* Una frase que lee tu día, como lo haría un entrenador: cuánto llevas, cuánto falta y qué viene */
 function lecturaDia(cd, hechas) {
   var obj = S.cfg.prot, co = cd.com, t = cd.tot, sig = null;
-  var nm = ahora().getHours() * 60 + ahora().getMinutes(); if (nm < 360) nm += 1440;
+  var nm = minActivo();
   /* La siguiente es la primera sin marcar que aún no ha pasado (con margen); si todas pasaron, la primera sin marcar */
   cd.lista.forEach(function (x) { var xm = minutos(x.hora); if (xm < 360) xm += 1440; if (!sig && !x.hecho && !x.fuera && xm + 75 >= nm) sig = x; });
   if (!sig) cd.lista.forEach(function (x) { if (!sig && !x.hecho && !x.fuera) sig = x; });
@@ -150,22 +173,98 @@ function lecturaDia(cd, hechas) {
   return "Llevas " + num(co.p) + " g de proteína. Te faltan " + num(falta) + " y la siguiente es a las " + esc(sig.hora) + ".";
 }
 
-/* Consejo del día (estilo Oura): una idea útil según cómo es hoy. Uno solo, el que más importa */
-function consejoDia(cd, d, rch) {
-  var dia = cd.dia, ht = cd.ht, c = null, nm = ahora().getHours() * 60 + ahora().getMinutes();
-  var hechas = cd.lista.filter(function (x) { return x.hecho; }).length;
-  if (ht === "pn") c = ["Día de recuperar", "Vienes de la última noche. Duerme por la mañana sin culpa: hoy las comidas empiezan tarde a propósito. Esta noche, a la cama a una hora normal."];
-  else if (dia.t === "n") c = ["Noche de trabajo", "La comida fuerte es la de las " + esc(horario("n").comida) + ", antes de entrar. La de las " + esc(horario("n").cena) + " es más ligera para que al salir duermas mejor."];
-  else if (cd.pendiente) c = ["Falta un dato", "Hay una comida de fuera sin calcular. Cuéntale a Claude qué comiste y el resto del día se reajusta solo."];
-  else if (rch >= 3 && hechas === 4) c = [rch + " días seguidos", "La constancia pesa más que cualquier día perfecto. Mañana, lo mismo."];
-  else if (hechas === 4) c = ["Día cerrado", "Las cuatro comidas marcadas. Lo difícil no es un día así, es repetirlo: mañana, el mismo plan."];
-  else if (dia.gym && nm < minutos(cd.gymHora) + 60 && minutos(cd.gymHora) >= 360) c = ["Hoy entrenas", "El desayuno lleva más hidrato para que rindas a las " + esc(cd.gymHora) + ". Después, el post-entreno repone y aporta proteína rápida."];
-  else if (!dia.gym) c = ["Día de descanso", "Sin gym, el hidrato se reparte entre comida y cena. La proteína no baja: es la que mantiene el músculo cuando no entrenas."];
-  else if (TURNOS[dia.t] && TURNOS[dia.t].nota && nm < 720) c = ["Para hoy", esc(TURNOS[dia.t].nota)];
-  if (!c) return "";
-  return '<div class="consejo"><div class="ico">' + I.llama + '</div><div><div class="kicker">' + c[0] + "</div><p>" + c[1] + "</p></div></div>";
-}
 
+/* Odómetro (de la primera Sofrito): cada dígito es una columna 0-9 que se desplaza.
+   Los números parten del último valor visto en esa posición y ruedan hasta el actual; al entrar, desde cero */
+var ULT = {};
+function rodarNumeros(view, entra) {
+  var rm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  view.querySelectorAll("[data-n]").forEach(function (n, i) {
+    var txt = n.textContent, clave = UI.tab + i, antes = entra ? null : ULT[clave];
+    ULT[clave] = txt;
+    if (rm || antes === txt) return;
+    if (antes == null || antes.length !== txt.length) antes = txt.replace(/\d/g, "0");
+    var h = "";
+    for (var k = 0; k < txt.length; k++) {
+      var c = txt.charAt(k), d = antes.charAt(k);
+      if (c >= "0" && c <= "9") h += '<span class="odo-c"><span class="odo-s" data-d="' + c + '" style="transform:translateY(-' + d + 'em)">0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9</span></span>';
+      else h += '<span class="odo-x">' + c + "</span>";
+    }
+    n.setAttribute("aria-label", txt); n.innerHTML = h;
+    var cols = n.querySelectorAll(".odo-s"), delay = entra ? 150 : 0;
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      for (var k = cols.length - 1; k >= 0; k--) {
+        var s2 = cols[k], to = s2.dataset.d;
+        if (s2.style.transform !== "translateY(-" + to + "em)") { s2.style.transitionDelay = delay + "ms"; s2.style.transform = "translateY(-" + to + "em)"; delay += 45; }
+      }
+    }); });
+  });
+}
+/* Muelle con la física de iOS (amortiguación y respuesta), de la primera Sofrito */
+function Muelle(v, amort, resp, on) { var w = 2 * Math.PI / resp; this.v = v; this.t = v; this.vel = 0; this.k = w * w; this.c = 2 * amort * w; this.on = on; this.raf = 0; }
+Muelle.prototype.ajusta = function (amort, resp) { var w = 2 * Math.PI / resp; this.k = w * w; this.c = 2 * amort * w; };
+Muelle.prototype.set = function (v) { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.v = this.t = v; this.vel = 0; this.on(v); };
+Muelle.prototype.a = function (t) {
+  var s = this; s.t = t; if (s.raf) return;
+  var u = performance.now();
+  function paso(now) {
+    var dt = Math.max(0, Math.min((now - u) / 1000, 1 / 30)), n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; u = Math.max(u, now);
+    for (var i = 0; i < n; i++) { var ac = -s.k * (s.v - s.t) - s.c * s.vel; s.vel += ac * h; s.v += s.vel * h; }
+    if (Math.abs(s.v - s.t) < .05 && Math.abs(s.vel) < 2) { s.v = s.t; s.vel = 0; s.raf = 0; s.on(s.v); return; }
+    s.on(s.v); s.raf = requestAnimationFrame(paso);
+  }
+  s.raf = requestAnimationFrame(paso);
+};
+/* Indicador de pestañas de dos fases: el borde que va delante corre, el de atrás lo alcanza y rebota al llegar */
+var IND = null;
+function moverIndicador(idx) {
+  var ind = $(".tabs .ind"), b = document.querySelectorAll(".tabs button")[idx]; if (!b) return;
+  var x = b.offsetLeft, w = b.offsetWidth;
+  if (!IND) {
+    var st = { l: x, r: x + w };
+    var pon = function () { ind.style.transform = "translateX(" + (st.l - 6) + "px)"; ind.style.width = Math.max(0, st.r - st.l) + "px"; };
+    IND = { l: new Muelle(x, .8, .4, function (v) { st.l = v; pon(); }), r: new Muelle(x + w, .8, .4, function (v) { st.r = v; pon(); }) };
+    pon(); return;
+  }
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { IND.l.set(x); IND.r.set(x + w); return; }
+  var dx = x - IND.l.t, del = dx >= 0 ? "r" : "l", tra = dx >= 0 ? "l" : "r";
+  if (Math.abs(dx) > 1) { IND[del].ajusta(1, .22); IND[tra].ajusta(.62, .46); }
+  IND.l.a(x); IND.r.a(x + w);
+}
+/* Si la barra cambia de ancho (girar el móvil, contenido que ensancha la página un instante) se recoloca */
+if ("ResizeObserver" in window) new ResizeObserver(function () { if (IND) { var i = TABS.indexOf(UI.tab), b = document.querySelectorAll(".tabs button")[i]; if (b) { IND.l.a(b.offsetLeft); IND.r.a(b.offsetLeft + b.offsetWidth); } } }).observe(document.querySelector(".tabs"));
+addEventListener("resize", function () { IND = null; moverIndicador(TABS.indexOf(UI.tab)); });
+/* El fondo respira con el color del turno de hoy: ámbar de mañana, fuego de tarde, violeta de noche */
+function fondoTurno() {
+  var f = $("#fondo"); if (!f) return;
+  var sem = S.semanas[lunesDe(diaActivo())], t = sem ? sem.dias[idxDia(diaActivo())].t : "t";
+  if (f.dataset.t !== t) f.dataset.t = t;
+}
+/* Las tarjetas que quedan por debajo de la pantalla aparecen al llegar a ellas */
+var revelador = "IntersectionObserver" in window ? new IntersectionObserver(function (es) {
+  es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("visto"); revelador.unobserve(e.target); } });
+}, { rootMargin: "0px 0px -8% 0px" }) : null;
+/* Al entrar en una pestaña: los números cuentan desde 0, el anillo se dibuja y lo de abajo aparece al hacer scroll */
+function animarEntrada(view) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (revelador) {
+    var alto = innerHeight;
+    view.querySelectorAll(".card, .meal, .consejo, .aviso, .item, .dcard, details, .gym-fila").forEach(function (el) {
+      if (el.getBoundingClientRect().top > alto) { el.classList.add("revela"); revelador.observe(el); }
+    });
+  }
+  view.querySelectorAll(".anillo .valor").forEach(function (c) {
+    var fin = c.getAttribute("stroke-dashoffset");
+    c.style.transition = "none"; c.style.strokeDashoffset = c.getAttribute("stroke-dasharray");
+    void c.getBoundingClientRect();
+    c.style.transition = "stroke-dashoffset 1.2s var(--spring) .15s"; c.style.strokeDashoffset = fin;
+    setTimeout(function () { c.style.transition = ""; c.style.strokeDashoffset = ""; }, 1500);
+  });
+  view.querySelectorAll(".hm .b i, .barra-b i").forEach(function (b) {
+    var w = b.style.width; b.style.transition = "none"; b.style.width = "0";
+    void b.offsetWidth; b.style.transition = "width 1s var(--spring) .2s"; b.style.width = w;
+  });
+}
 function hm(l, v, obj, grande) {
   var pct = obj ? Math.min(100, v / obj * 100) : 0;
   return '<div class="hm' + (grande ? " g" : "") + '"><div class="l">' + l + '</div><div class="v"><span data-n="' + Math.round(v) + '">' + num(v) + "</span><small>" + (obj ? "/ " + num(obj) : "pendiente") + '</small></div><div class="b"><i style="width:' + pct + '%"></i></div></div>';
@@ -578,7 +677,7 @@ function campoNum(label, sub, path, val, unidad) {
   return '<div class="campo"><label>' + label + (sub ? "<small>" + sub + "</small>" : "") + '</label><div class="fila"><input class="inp" inputmode="numeric" type="number" value="' + esc(val == null ? "" : val) + '"' + attrs({ cfg: path }) + ">" + (unidad ? '<span class="peq mut">' + unidad + "</span>" : "") + "</div></div>";
 }
 function campoSw(label, sub, path, val) {
-  return '<div class="campo"><label>' + label + (sub ? "<small>" + sub + "</small>" : "") + '</label><label class="sw"><input type="checkbox"' + (val ? " checked" : "") + attrs({ cfg: path, tipo: "bool" }) + "><span></span></label></div>";
+  return '<div class="campo"><label>' + label + (sub ? "<small>" + sub + "</small>" : "") + '</label><label class="sw"><input type="checkbox" switch' + (val ? " checked" : "") + attrs({ cfg: path, tipo: "bool" }) + "><span></span></label></div>";
 }
 function selDia(path, val) {
   return '<select class="sel"' + attrs({ cfg: path, tipo: "int" }) + ">" + DIAS.map(function (d, i) { return '<option value="' + i + '"' + (i === val ? " selected" : "") + ">" + d + "</option>"; }).join("") + "</select>";
@@ -599,12 +698,15 @@ function bloqueNube() {
     x += '<label class="nube-c"><span>Token de acceso</span><input id="nb-token" type="password" placeholder="github_pat_…" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(UI.nb.token || "") + '"></label>';
     if (UI.nb.err) x += '<p class="peq" style="color:var(--fuego);margin:8px 0 0">' + esc(UI.nb.err) + "</p>";
     x += '<button class="btn" style="margin-top:12px;width:100%"' + attrs({ a: "nube-conectar" }) + ">Conectar</button>";
+    x += '<button class="btn sec" style="margin-top:8px;width:100%"' + attrs({ a: "nube-pegar" }) + ">Pegar conexión copiada</button>";
     x += '<p class="peq mut" style="margin:12px 0 0">Token: GitHub › Settings › Developer settings › Fine-grained tokens. Acceso solo a ese repositorio, permiso <b>Contents: Read and write</b>. Se guarda solo en este móvil.</p>';
     return x;
   }
   var txt = e.fase === "subiendo" ? "Sincronizando…" : e.fase === "error" ? e.msg : e.fase === "offline" ? "Sin conexión: se subirá al volver" : NUBE.pendiente() ? "Cambios por subir" : e.hora ? "Al día · " + pad(e.hora.getHours()) + ":" + pad(e.hora.getMinutes()) : "Conectado";
   x += '<div class="campo"><label>' + esc(r) + "<small" + (e.fase === "error" ? ' style="color:var(--fuego)"' : "") + ">" + esc(txt) + "</small></label>" + puntoNube() + "</div>";
   x += '<div class="fila" style="margin-top:10px"><button class="btn sec peq"' + attrs({ a: "nube-sync" }) + ">Sincronizar ahora</button><button class=\"btn sec peq\" style=\"color:var(--fuego)\"" + attrs({ a: "nube-salir" }) + ">Desconectar</button></div>";
+  x += '<button class="btn sec peq" style="margin-top:8px"' + attrs({ a: "nube-copiar" }) + ">Copiar conexión</button>";
+  x += '<p class="peq mut" style="margin:8px 0 0">Antes de reinstalar o cambiar el icono, copia la conexión y pégala en la app nueva: cada icono de inicio guarda sus datos aparte. Lleva tu token, así que pégala solo en Sofrito.</p>';
   return x;
 }
 function grupo(titulo, contenido, abierto, extra) { return '<details class="aj"' + (abierto ? " open" : "") + "><summary>" + titulo + (extra || "") + '</summary><div class="in">' + contenido + "</div></details>"; }
@@ -622,8 +724,9 @@ function vAjustes() {
     '<p class="peq mut" style="margin:8px 0 0">Caseína: opcional, mezclada con el yogur o como toma aparte. No se suma.</p>';
   G.obj = grupo("Objetivo", x, true);
 
-  x = campoSw("Sonidos", "Al marcar comidas, compra y logros", "sonido", c.sonido) +
-    campoSw("Vibración", "Al tocar. En iPhone, toque háptico (iOS 18 o más)", "vibra", c.vibra);
+  x = campoSw("Sonidos", "Con el iPhone en silencio no suenan, solo vibra. No cortan tu música", "sonido", c.sonido) +
+    campoSw("Vibración", "Al tocar. En iPhone necesita Ajustes › Sonidos y vibraciones › Vibración del sistema", "vibra", c.vibra) +
+    '<div class="campo"><label>Comprobar<small>Si el interruptor nativo no vibra, la vibración del sistema está apagada en el iPhone</small></label><div class="fila" style="gap:10px"><button class="chip"' + attrs({ a: "probar-sonido" }) + '>Sonido</button><input type="checkbox" switch class="sw-nativo" aria-label="Prueba de vibración"></div></div>';
   G.son = grupo("Sonido y vibración", x);
   G.avi = grupo("Avisos", htmlAvisos());
 
@@ -703,12 +806,13 @@ function abrirHoja(html) {
   $("#hoja").innerHTML = '<div class="asa"></div>' + html;
   $("#hoja").scrollTop = 0;
   FX.hapticos($("#hoja"));
-  $("#velo").classList.add("on"); $("#hoja").classList.add("on");
+  $("#velo").classList.add("on"); $("#hoja").classList.add("on"); $("#app").style.transformOrigin = "50% " + (scrollY + innerHeight / 2) + "px"; document.body.classList.add("con-hoja");
   FX.s("abrir");
 }
 function cerrarHoja(silencio) {
   if (!$("#hoja").classList.contains("on")) return;
-  $("#velo").classList.remove("on"); $("#hoja").classList.remove("on");
+  $("#velo").classList.remove("on"); $("#hoja").classList.remove("on"); document.body.classList.remove("con-hoja");
+  var ap = $("#app"); ap.style.transform = ""; ap.style.transition = "";
   if (!silencio) FX.s("cerrar");
 }
 
@@ -947,6 +1051,108 @@ function recolocarTrabajo(sem) {
     if (!plato(d[k]).taper && plato(d[otro]).taper) { var x = d[k]; d[k] = d[otro]; d[otro] = x; }
   });
 }
+
+/* ================= Efectos visuales ================= */
+
+/* Celebración de día completo: pantalla entera, el anillo se cierra arco a arco con brillo, la racha y confeti.
+   Como cuando cierras los anillos del Apple Watch. Se quita sola o tocando */
+function celebrarDia(r) {
+  FX.s("logro");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { toast("Día completo · " + r + (r === 1 ? " día" : " días") + " de racha"); return; }
+  var R = 70, C = 2 * Math.PI * R, seg = C / 4 - 10, arcos = "";
+  ["var(--c-desayuno)", "var(--c-post)", "var(--c-comida)", "var(--c-cena)"].forEach(function (c, n) {
+    arcos += '<circle cx="90" cy="90" r="' + R + '" stroke="' + c + '" stroke-dasharray="0 ' + C + '" data-s="' + seg + '" data-c="' + C + '" stroke-dashoffset="' + (-(n * C / 4) - 5) + '" style="transition-delay:' + (0.25 + n * 0.22) + 's"/>';
+  });
+  var o = document.createElement("div");
+  o.className = "fiesta";
+  o.innerHTML = '<div class="fi-luz"></div><div class="fi-c"><svg viewBox="0 0 180 180">' + '<circle cx="90" cy="90" r="' + R + '" class="fi-pista"/>' + arcos +
+    '</svg><div class="fi-n"><b>4</b><small>de 4</small></div></div><div class="fi-t">Día <em>completo</em></div><div class="fi-s">' + (r === 1 ? "Primer día de racha. Mañana, el segundo." : r + " días seguidos. Así se construye.") + "</div>";
+  document.body.appendChild(o);
+  requestAnimationFrame(function () { requestAnimationFrame(function () {
+    o.classList.add("on");
+    o.querySelectorAll("circle[data-s]").forEach(function (c) { c.setAttribute("stroke-dasharray", c.dataset.s + " " + c.dataset.c); });
+  }); });
+  setTimeout(function () { FX.confeti(); FX.vibra(20); }, 1150);
+  var fuera = function () { if (o.dataset.sale) return; o.dataset.sale = 1; o.classList.add("sale"); setTimeout(function () { o.remove(); }, 500); };
+  o.addEventListener("click", fuera);
+  setTimeout(fuera, 3200);
+}
+
+/* Al hacer scroll: el título grande se encoge y aparece una barra compacta con desenfoque (como los títulos grandes de iOS);
+   el hero se queda un poco atrás (parallax) */
+var barra = null;
+function alScroll() {
+  if (alScroll.p) return; alScroll.p = true;
+  requestAnimationFrame(function () {
+    alScroll.p = false;
+    var y = scrollY, h1 = $("#view .top h1"), hero = $("#view .hero");
+    if (!barra) { barra = document.createElement("div"); barra.id = "barra"; document.body.appendChild(barra); }
+    if (h1) {
+      var lim = h1.offsetTop + h1.offsetHeight, k = Math.max(0, Math.min(1, y / 90));
+      h1.style.transform = "scale(" + (1 - .14 * k) + ")"; h1.style.opacity = String(1 - .6 * k);
+      var ver = y > lim - 10;
+      if (ver && barra.dataset.t !== h1.textContent) { barra.dataset.t = h1.textContent; barra.innerHTML = "<span>" + h1.innerHTML + "</span>"; }
+      barra.classList.toggle("on", ver && !document.body.classList.contains("con-hoja"));
+    } else barra.classList.remove("on");
+    if (hero) hero.style.transform = y > 0 && y < 600 ? "translateY(" + (y * .12) + "px) scale(" + (1 - Math.min(y, 300) / 6000) + ")" : "";
+  });
+}
+addEventListener("scroll", alScroll, { passive: true });
+
+/* Luz que nace donde pones el dedo, en tarjetas y botones */
+document.addEventListener("pointerdown", function (ev) {
+  var el = ev.target.closest(".meal, .card, .btn, .item, .dcard, .slot, .opcion, .consejo, .aviso");
+  if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var r = el.getBoundingClientRect(), s = document.createElement("span");
+  s.className = "luz-toque";
+  var d = Math.max(r.width, r.height) * 2.2;
+  s.style.cssText = "left:" + (ev.clientX - r.left) + "px;top:" + (ev.clientY - r.top) + "px;width:" + d + "px;height:" + d + "px";
+  el.appendChild(s);
+  setTimeout(function () { s.remove(); }, 700);
+}, { passive: true });
+
+/* Tirar hacia abajo arriba del todo: una llama crece y, al soltar, sincroniza con GitHub */
+(function () {
+  var y0 = null, dy = 0, tira = false, ind = null;
+  function llama() {
+    if (!ind) {
+      ind = document.createElement("div"); ind.id = "tirar";
+      ind.innerHTML = '<svg viewBox="0 0 40 48"><path d="M20 2c3 8 14 14 14 26a14 14 0 0 1-28 0c0-6 3-10 6-13 1 4 3 6 5 7-1-8 0-14 3-20z"/></svg>';
+      document.body.appendChild(ind);
+    }
+    return ind;
+  }
+  document.addEventListener("touchstart", function (ev) {
+    if (scrollY > 0 || document.body.classList.contains("con-hoja") || ev.touches.length !== 1 || ev.target.closest("#hoja, .tabs, #intro")) { y0 = null; return; }
+    y0 = ev.touches[0].clientY; dy = 0; tira = false;
+  }, { passive: true });
+  document.addEventListener("touchmove", function (ev) {
+    if (y0 === null) return;
+    var d = ev.touches[0].clientY - y0;
+    if (!tira) { if (d > 8 && scrollY <= 0) { tira = true; y0 = ev.touches[0].clientY; d = 0; } else if (d < 0) { y0 = null; return; } else return; }
+    ev.preventDefault();
+    dy = Math.max(0, d);
+    var k = Math.min(1, dy / 110), l = llama();
+    l.classList.remove("gira", "vuelve");
+    l.style.transform = "translate(-50%," + (Math.min(dy, 140) * .6) + "px) scale(" + (.4 + .7 * k) + ")";
+    l.style.opacity = String(Math.min(1, k * 1.5));
+    l.classList.toggle("lista", k >= 1);
+    $("#app").style.transform = "translateY(" + Math.min(dy, 140) * .45 + "px)"; $("#app").style.transition = "none";
+  }, { passive: false });
+  document.addEventListener("touchend", function () {
+    if (y0 === null) return;
+    var listo = tira && dy >= 110; y0 = null;
+    if (!tira) return;
+    var ap = $("#app"); ap.style.transition = ""; ap.style.transform = "";
+    var l = llama();
+    if (!listo) { l.classList.add("vuelve"); l.style.transform = ""; l.style.opacity = "0"; return; }
+    FX.s("cambio"); l.classList.add("gira");
+    var fin = function (t) { l.classList.remove("gira"); l.classList.add("vuelve"); l.style.transform = ""; l.style.opacity = "0"; if (t) toast(t); };
+    if (!NUBE.repo()) { setTimeout(function () { fin("Sin conexión con GitHub: los datos están solo en este móvil"); }, 600); return; }
+    Promise.all([NUBE.sync(), new Promise(function (r) { setTimeout(r, 900); })]).then(function () { autoPlanificar(); render(); fin("Al día"); }, function () { fin("No he podido sincronizar ahora"); });
+  });
+})();
+
 function celebrar(texto) { FX.s("logro"); FX.confeti(); toast(texto); }
 
 var ACC = {
@@ -958,7 +1164,14 @@ var ACC = {
       .catch(function () { aviMsg("No se pudo mostrar. Revisa el permiso de notificaciones."); });
     return false;
   },
-  ir: function (e) { UI.tab = e.tab; UI.sem = e.l === lunesDe(diaActivo()) ? "act" : "sig"; scrollTo(0, 0); FX.s("tab"); return "entra"; },
+  "probar-sonido": function () {
+    var a = FX.audio();
+    if (!a) { toast("Los sonidos están apagados. Actívalos arriba"); return false; }
+    FX.s("logro");
+    setTimeout(function () { toast(a.state === "running" ? "¿No lo oyes? Con el interruptor en silencio no suena; sube el volumen" : "El iPhone no deja sonar ahora (" + a.state + ")"); }, 700);
+    return false;
+  },
+  ir: function (e) { UI.tab = e.tab; UI.sem = e.l === lunesDe(diaActivo()) ? "act" : "sig"; scrollTo(0, 0); FX.s("tab", TABS.indexOf(UI.tab)); return "entra"; },
   "ir-plan": function (e) { UI.tab = "semana"; UI.sem = e.l === lunesDe(diaActivo()) ? "act" : "sig"; UI.plan = null; scrollTo(0, 0); FX.s("tab"); return "entra"; },
   sem: function (e) { UI.sem = e.s; UI.plan = null; FX.s("tap"); return "entra"; },
   gen: function (e) { crearSemana(e.l, e.t); FX.s("logro"); toast("Listo: menú, compra y tanda"); return "entra"; },
@@ -977,7 +1190,7 @@ var ACC = {
     UI.abiertas[clave] = false; UI.flash = clave;
     if (d.hecho[e.k]) {
       var f = sumaDias(e.l, +e.i);
-      if (hechasDia(f) === 4) { var r = racha(f); celebrar("Día completo · " + r + (r === 1 ? " día" : " días") + " de racha"); }
+      if (hechasDia(f) === 4) celebrarDia(racha(f));
       else FX.s("check");
     } else FX.s("uncheck");
   },
@@ -990,7 +1203,7 @@ var ACC = {
     });
     guardar();
     var fa = sumaDias(e.l, +e.i);
-    if (hechasDia(fa) === 4) { var ra = racha(fa); celebrar("Día completo · " + ra + (ra === 1 ? " día" : " días") + " de racha"); }
+    if (hechasDia(fa) === 4) celebrarDia(racha(fa));
     else { FX.s("check"); toast("Hecho. Bien llevado."); }
   },
   fuera: function (e) { UI.fuFoto = null; hojaFuera(e.l, +e.i, e.k); return false; },
@@ -1161,6 +1374,26 @@ var ACC = {
     }, function (e) { UI.nb.err = e.message; render(); FX.s("uncheck"); });
     return false;
   },
+  brasa: function () { abrirHoja(BRASA.hoja()); return false; },
+  "brasa-q": function (e) { BRASA.enviar(e.q); return false; },
+  "brasa-enviar": function () { var i = $("#bq"); BRASA.enviar(i && i.value); return false; },
+  "nube-copiar": function () {
+    var t = NUBE.clave(); if (!t) return false;
+    var ok = function () { FX.s("check"); toast("Conexión copiada. Pégala en la app nueva"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { prompt("Copia esto:", t); });
+    else prompt("Copia esto:", t);
+    return false;
+  },
+  "nube-pegar": function () {
+    var usar = function (txt) {
+      var c = NUBE.leerClave(txt);
+      if (!c) { UI.nb = { err: "Eso no parece una conexión de Sofrito. Cópiala otra vez desde la app antigua." }; render(); return; }
+      UI.nb = { repo: c.repo, token: c.token }; render(); ACC["nube-conectar"]();
+    };
+    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(usar, function () { var t = prompt("Pega aquí la conexión:"); if (t) usar(t); });
+    else { var t = prompt("Pega aquí la conexión:"); if (t) usar(t); }
+    return false;
+  },
   "nube-sync": function () { NUBE.sync(); return false; },
   "nube-salir": function () {
     if (!confirm("¿Desconectar? Los datos se quedan en este móvil y en GitHub, pero dejan de sincronizarse.")) return false;
@@ -1190,7 +1423,7 @@ function autoPlanificar() {
   if (pend && S.cal[pend]) { crearSemana(pend, S.cal[pend]); toast("Semana del " + fechaCorta(pend) + " planificada"); }
 }
 
-/* ---------- Intro: icono, aro del día y saludo (una vez al día) ---------- */
+/* ---------- Intro: la Brasa entra, saluda y salta hacia ti; al caer, la app aparece desde arriba ---------- */
 var INTRO = false;
 function intro() {
   var ov = document.getElementById("intro"); if (!ov) return;
@@ -1202,15 +1435,16 @@ function intro() {
   INTRO = true;
   var d = diaActivo(), hr = ahora().getHours(), L = lunesDe(d), i = idxDia(d), sem = S.semanas[L];
   var saludo = hr >= 6 && hr < 14 ? ["Buenos", "<em>días</em>"] : hr >= 14 && hr < 21 ? ["Buenas", "<em>tardes</em>"] : ["Buenas", "<em>noches</em>"];
-  var k = DIAS[i].toLowerCase() + " " + d.getDate(), linea, hechas = 0;
+  var k = DIAS[i].toLowerCase() + " " + d.getDate(), linea, hechas = 0, noche = hr >= 23 || hr < 5;
   if (!sem) linea = "Vamos a montar <b>tu semana</b>";
   else {
     var cd = comidasDia(L, i), T = TURNOS[cd.dia.t], sig = null;
+    if (cd.dia.t === "n" || cd.ht === "pn") noche = true;
     k = (cd.dia.t === "l" ? "Día libre" : "Turno de " + T.n.toLowerCase()) + " · " + k;
     ov.style.setProperty("--tc", "var(--t-" + cd.dia.t + ")");
     hechas = cd.lista.filter(function (x) { return x.hecho; }).length;
     cd.lista.forEach(function (x) { if (!sig && !x.hecho && !x.fuera) sig = x; });
-    var nm = ahora().getHours() * 60 + ahora().getMinutes(); if (nm < 360) nm += 1440;
+    var nm = minActivo();
     var sm = sig ? minutos(sig.hora) : 0; if (sm < 360) sm += 1440;
     linea = sig ? (sm + 30 < nm ? "Tienes pendiente <b>" + etiquetaComida(sig, cd.dia)[0].toLowerCase() + "</b> de las <b>" : "Te toca <b>" + etiquetaComida(sig, cd.dia)[0].toLowerCase() + "</b> a las <b>") + esc(sig.hora) + "</b><span>" + esc(sig.ref.n) + "</span>"
       : "Día <b>completo</b>. A descansar.";
@@ -1218,27 +1452,80 @@ function intro() {
   ov.querySelector(".in-k").innerHTML = "<i></i>" + esc(k);
   ov.querySelector(".in-s").innerHTML = saludo.map(function (w, n) { return '<span class="w" style="--n:' + n + '">' + w + "</span>"; }).join(" ");
   ov.querySelector(".in-l").innerHTML = linea;
-  /* El aro: cuatro tramos, uno por comida del día. Se encienden uno tras otro los hechos; el siguiente, late */
+  /* El aro: cuatro tramos de metal, uno por comida. Se encienden uno tras otro los hechos; el siguiente, late */
   var C = 2 * Math.PI * 78, gap = 12, seg = C / 4 - gap, svg = "", grados = gap / 2 / C * 360;
   for (var n = 0; n < 4; n++) {
     var rot = "rotate(" + (n * 90 + grados) + " 84 84)";
     svg += '<circle class="pista" cx="84" cy="84" r="78" stroke-dasharray="' + seg.toFixed(1) + " " + (C - seg).toFixed(1) + '" transform="' + rot + '"/>';
-    if (n < hechas) svg += '<circle class="valor" cx="84" cy="84" r="78" stroke-dasharray="' + seg.toFixed(1) + " " + C.toFixed(1) + '" stroke-dashoffset="' + seg.toFixed(1) + '" transform="' + rot + '" style="transition-delay:' + (0.45 + n * 0.16) + 's"/>';
+    if (n < hechas) svg += '<circle class="valor" cx="84" cy="84" r="78" stroke-dasharray="' + seg.toFixed(1) + " " + C.toFixed(1) + '" stroke-dashoffset="' + seg.toFixed(1) + '" transform="' + rot + '" style="transition-delay:' + (1.0 + n * 0.16) + 's"/>';
     else if (n === hechas && sem) svg += '<circle class="toca" cx="84" cy="84" r="78" stroke-dasharray="' + seg.toFixed(1) + " " + (C - seg).toFixed(1) + '" transform="' + rot + '"/>';
   }
   var aro = ov.querySelector(".in-aro"); aro.innerHTML = svg;
   requestAnimationFrame(function () { requestAnimationFrame(function () { aro.querySelectorAll(".valor").forEach(function (c) { c.setAttribute("stroke-dashoffset", "0"); c.style.strokeDashoffset = "0"; }); }); });
-  var hecho = false, t0 = Date.now();
-  function salir() {
-    if (hecho || Date.now() - t0 < 350) return; hecho = true;
-    var app = $("#app"), tabs = $(".tabs");
-    ov.classList.add("sale");
-    app.classList.add("aparece"); tabs.classList.add("aparece");
-    setTimeout(function () { ov.remove(); INTRO = false; }, 720);
-    setTimeout(function () { app.classList.remove("aparece"); tabs.classList.remove("aparece"); }, 900);
+
+  var mas = ov.querySelector(".in-mascota"), som = ov.querySelector(".in-sombra"), txt = ov.querySelector(".in-txt"), esc2 = ov.querySelector(".in-escena"), capa = ov.querySelector(".in-capa");
+  var cara = function (c) { mas.innerHTML = BRASA.svg(c, noche); };
+  cara("atenta");
+  var W = innerWidth, H = innerHeight, sp = "cubic-bezier(.3,0,.5,1)";
+  /* 1 · Entra dando dos saltitos desde abajo a la derecha y aterriza en el aro (con aplaste) */
+  mas.animate([
+    { transform: "translate(" + W * 0.6 + "px," + H * 0.45 + "px) scale(.45)", offset: 0, easing: "cubic-bezier(.2,.6,.4,1)" },
+    { transform: "translate(" + W * 0.38 + "px," + H * 0.08 + "px) scale(.6)", offset: 0.22, easing: "cubic-bezier(.6,0,.8,.4)" },
+    { transform: "translate(" + W * 0.26 + "px," + H * 0.2 + "px) scale(.66,.56)", offset: 0.36, easing: "cubic-bezier(.2,.6,.4,1)" },
+    { transform: "translate(" + W * 0.1 + "px," + -H * 0.12 + "px) scale(.85)", offset: 0.62, easing: "cubic-bezier(.6,0,.8,.4)" },
+    { transform: "translate(0,8px) scale(1.18,.8)", offset: 0.8, easing: "ease-out" },
+    { transform: "translate(0,-6px) scale(.95,1.06)", offset: 0.9, easing: "ease-in-out" },
+    { transform: "none", offset: 1 }
+  ], { duration: 1050, fill: "backwards" });
+  som.animate([{ opacity: 0, transform: "scale(.3)" }, { opacity: 0, transform: "scale(.3)", offset: 0.7 }, { opacity: 1, transform: "scale(1.2)", offset: 0.82 }, { opacity: 1, transform: "none" }], { duration: 1050, fill: "backwards" });
+  var tos = [], fase = 0;
+  function luego(ms, fn) { tos.push(setTimeout(fn, ms)); }
+  /* 2 · Saluda: se pone contenta y se balancea de lado a lado, con chispas */
+  luego(1150, function () {
+    if (fase) return; fase = 1;
+    cara("feliz");
+    mas.animate([{ transform: "none" }, { transform: "rotate(-16deg) translateX(-6px)" }, { transform: "rotate(14deg) translateX(6px)" }, { transform: "rotate(-11deg) translateX(-4px)" }, { transform: "rotate(7deg) translateX(2px)" }, { transform: "none" }], { duration: 1000, easing: "ease-in-out" });
+    var r = mas.getBoundingClientRect(); FX.chispas(r.left + r.width / 2, r.top + r.height * 0.35, 10, 60);
+  });
+  luego(2250, function () { if (fase === 1) cara("atenta"); });
+  luego(2900, saltar);
+
+  /* 3 · Salta hacia arriba y hacia ti hasta llenar la pantalla; 4 · cae y arrastra la intro como una cortina */
+  var t0 = Date.now(), fuera = false;
+  function saltar() {
+    if (fuera || Date.now() - t0 < 500) return; fuera = true; fase = 2;
+    tos.forEach(clearTimeout);
+    cara("feliz");
+    var tAg = 170, tSu = 380, tCae = 430;
+    mas.animate([{ transform: "none" }, { transform: "translateY(12px) scale(1.22,.74)" }], { duration: tAg, easing: "ease-out", fill: "forwards" });
+    som.animate([{ transform: "none", opacity: 1 }, { transform: "scale(1.3)", opacity: 1 }, { transform: "scale(.4)", opacity: 0 }], { duration: tAg + tSu, fill: "forwards" });
+    setTimeout(function () {
+      mas.animate([{ transform: "translateY(12px) scale(1.22,.74)" }, { transform: "translateY(" + -H * 0.24 + "px) scale(1.55)" }], { duration: tSu, easing: "cubic-bezier(.15,.8,.3,1)", fill: "forwards" });
+      txt.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-40px) scale(.94)", filter: "blur(6px)" }], { duration: tSu, easing: "ease-in", fill: "forwards" });
+      aro.animate([{ opacity: 1, transform: "rotate(-90deg)" }, { opacity: 0, transform: "rotate(30deg) scale(1.5)" }], { duration: tSu + 200, easing: "ease-in", fill: "forwards" });
+    }, tAg);
+    setTimeout(function () {
+      /* Hacia ti: crece hasta tapar la pantalla, y su luz lo llena todo */
+      mas.animate([{ transform: "translateY(" + -H * 0.24 + "px) scale(1.55)" }, { transform: "translateY(" + -H * 0.05 + "px) scale(" + Math.max(W, H) / 40 + ")" }], { duration: tCae, easing: "cubic-bezier(.55,0,.85,.4)", fill: "forwards" });
+      capa.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: tCae, fill: "forwards" });
+    }, tAg + tSu);
+    setTimeout(function () {
+      /* La cortina: la intro entera cae con el borde de arriba curvo y brillante; la app aparece por arriba */
+      var app = $("#app"), tabs = $(".tabs");
+      mas.style.visibility = "hidden";
+      app.classList.add("aparece"); tabs.classList.add("aparece");
+      render(true);
+      ov.style.boxShadow = "0 -20px 60px rgba(255,120,40,.55)";
+      var cae = ov.animate([
+        { transform: "translateY(0)", borderRadius: "0 0 0 0 / 0 0 0 0" },
+        { transform: "translateY(" + (H + 80) + "px)", borderRadius: "50% 50% 0 0 / 120px 120px 0 0" }
+      ], { duration: 720, easing: "cubic-bezier(.55,0,.7,.2)", fill: "forwards" });
+      cae.onfinish = function () { ov.remove(); INTRO = false; };
+      setTimeout(function () { ov.remove(); INTRO = false; }, 1200);
+      setTimeout(function () { app.classList.remove("aparece"); tabs.classList.remove("aparece"); }, 1400);
+    }, tAg + tSu + tCae);
   }
-  ov.addEventListener("click", salir);
-  setTimeout(salir, 2700);
+  ov.addEventListener("click", function () { FX.s("arranque"); saltar(); });
 }
 
 /* ---------- Arranque ---------- */
@@ -1249,10 +1536,10 @@ function iniciar() {
     if (!el || el.closest("head")) return;
     if (el.matches("label[data-h]")) el = el.parentElement.closest("[data-a],[data-tab],button,summary,a") || el;
     FX.vibra(8);
-    if (!el.matches("label.sw, label:not([data-h])")) FX.s("toque");
+    if (!el.matches("label.sw, label:not([data-h])")) FX.toque();
     if (!el.dataset.a && !el.dataset.tab) return;
     if (el.dataset.tab && !el.dataset.a) {
-      if (UI.tab !== el.dataset.tab) { UI.tab = el.dataset.tab; UI.plan = null; UI.sem = null; scrollTo(0, 0); FX.s("tab"); render(true); }
+      if (UI.tab !== el.dataset.tab) { UI.tab = el.dataset.tab; UI.plan = null; UI.sem = null; scrollTo(0, 0); FX.s("tab", TABS.indexOf(UI.tab)); render(true); }
       return;
     }
     var f = ACC[el.dataset.a]; if (!f) return;
@@ -1292,21 +1579,41 @@ function iniciar() {
     render();
   });
   $("#velo").addEventListener("click", function () { cerrarHoja(); });
-  /* La hoja se cierra arrastrándola hacia abajo, como en iOS */
+  /* La hoja se cierra arrastrándola hacia abajo, como en iOS.
+     touchmove no es pasivo: cuando la hoja está arriba del todo y el dedo baja, se cancela el scroll nativo
+     (si no, el rebote de iOS se come el gesto y la hoja no se mueve). Se cierra si baja 110 px o si el gesto es rápido */
   (function () {
-    var hj = $("#hoja"), y0 = null, dy = 0;
-    hj.addEventListener("touchstart", function (ev) { y0 = hj.scrollTop <= 0 ? ev.touches[0].clientY : null; dy = 0; }, { passive: true });
+    var hj = $("#hoja"), velo = $("#velo"), y0 = null, dy = 0, t0 = 0, arrastra = false;
+    function soltar(cancelado) {
+      if (y0 === null) return;
+      var v = dy / Math.max(1, Date.now() - t0);
+      hj.style.transition = ""; hj.style.transform = ""; velo.style.transition = ""; velo.style.opacity = "";
+      $("#app").style.transition = ""; $("#app").style.transform = "";
+      if (arrastra && !cancelado && (dy > 110 || (dy > 30 && v > 0.5))) { FX.vibra(10); cerrarHoja(); }
+      y0 = null; dy = 0; arrastra = false;
+    }
+    hj.addEventListener("touchstart", function (ev) {
+      if (ev.touches.length !== 1) return;
+      y0 = ev.touches[0].clientY; t0 = Date.now(); dy = 0; arrastra = false;
+    }, { passive: true });
     hj.addEventListener("touchmove", function (ev) {
       if (y0 === null) return;
-      dy = ev.touches[0].clientY - y0;
-      if (dy > 0) { hj.style.transition = "none"; hj.style.transform = "translate(-50%," + dy + "px)"; } else y0 = null;
-    }, { passive: true });
-    hj.addEventListener("touchend", function () {
-      if (y0 === null && !dy) return;
-      hj.style.transition = ""; hj.style.transform = "";
-      if (dy > 90) cerrarHoja();
-      y0 = null; dy = 0;
-    });
+      var d = ev.touches[0].clientY - y0;
+      if (!arrastra) {
+        /* Solo empieza a arrastrar si la hoja está arriba del todo y el dedo va hacia abajo */
+        if (d > 4 && hj.scrollTop <= 0) { arrastra = true; y0 = ev.touches[0].clientY; t0 = Date.now(); d = 0; }
+        else if (d < -4 || hj.scrollTop > 0) { y0 = null; return; }
+        else return;
+      }
+      ev.preventDefault();
+      dy = Math.max(0, d);
+      hj.style.transition = "none"; velo.style.transition = "none";
+      hj.style.transform = "translate(-50%," + dy + "px)";
+      velo.style.opacity = String(Math.max(0, 1 - dy / 500));
+      var ap = $("#app"), p = Math.min(1, dy / 400); ap.style.transition = "none"; ap.style.transform = "scale(" + (.94 + .06 * p) + ")";
+    }, { passive: false });
+    hj.addEventListener("touchend", function () { soltar(false); });
+    hj.addEventListener("touchcancel", function () { soltar(true); });
   })();
   NUBE.iniciar(function (cambiaronDatos) {
     if (cambiaronDatos) render();

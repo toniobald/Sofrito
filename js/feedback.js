@@ -1,28 +1,52 @@
 /* Sofrito · sonidos (sintetizados, sin archivos), vibración y confeti */
 
 var FX = (function () {
-  var ctx = null;
+  /* Sonidos de bencho.dev/sounds: las siete voces que elegiste para la primera Sofrito (cog, snub, trail, expand, hail, boot, crest).
+     Pasan por un compresor para que se oigan bien en el altavoz del móvil sin saturar.
+     En iPhone la sesión es «ambient»: con el interruptor en silencio no suena (pero vibra) y no corta tu música */
+  var ctx = null, out = null, VOL = 2.4;
   function audio() {
     if (!S.cfg.sonido) return null;
     try {
-      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-      if (ctx.state === "suspended") ctx.resume();
+      if (navigator.audioSession && navigator.audioSession.type !== "ambient") { try { navigator.audioSession.type = "ambient"; } catch (e) {} }
+      if (!ctx) {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        var comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.002; comp.release.value = 0.12;
+        out = ctx.createGain(); out.gain.value = 0.9; out.connect(comp); comp.connect(ctx.destination);
+      }
+      /* Tras volver de segundo plano iOS lo deja «interrupted», no «suspended»: se reanuda en cualquier estado que no sea running */
+      if (ctx.state !== "running") ctx.resume();
       return ctx;
     } catch (e) { return null; }
   }
-  /* Una nota corta con envolvente suave */
-  function nota(f0, f1, ini, dur, vol, tipo) {
-    var a = audio(); if (!a) return;
-    var t = a.currentTime + (ini || 0);
-    var o = a.createOscillator(), g = a.createGain();
-    o.type = tipo || "sine";
-    o.frequency.setValueAtTime(f0, t);
-    if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol || 0.08, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(a.destination);
-    o.start(t); o.stop(t + dur + 0.02);
+  var V = {
+    cog: [{ hz: 408, ms: 24, gain: .061, wave: "sine", cut: 1100, atk: 10 }],
+    snub: [{ hz: 344, to: 197, ms: 23, gain: .049, wave: "triangle", cut: 1100, atk: 7 }],
+    trail: [{ hz: 262, ms: 360, gain: .036, wave: "triangle", cut: 1700, atk: 17 }],
+    expand: [{ hz: 196, to: 174, ms: 360, gain: .042, wave: "sine", cut: 880, atk: 36 }, { hz: 294, to: 262, ms: 300, gain: .014, wave: "sine", cut: 1100, atk: 48, at: 24 }],
+    hail: [{ hz: 392, ms: 360, gain: .051, wave: "sine", cut: 560, atk: 90 }],
+    boot: [{ hz: 291, ms: 360, gain: .043, wave: "sine", cut: 560, atk: 90 }],
+    crest: [{ hz: 344, ms: 147, gain: .042, wave: "square", cut: 2400, atk: 55 }]
+  };
+  var sono = 0;
+  function voz(parts, k, delay) {
+    var c = audio(); if (!c) return;
+    sono = performance.now();
+    var t0 = c.currentTime + (delay || 0) / 1000, r = k || 1;
+    parts.forEach(function (p) {
+      var t = t0 + (p.at || 0) / 1000, o = t + p.ms / 1000;
+      var s = c.createOscillator(); s.type = p.wave || "sine";
+      s.frequency.setValueAtTime(p.hz * r, t);
+      if (p.to) s.frequency.exponentialRampToValueAtTime(p.to * r, o);
+      var g = c.createGain(), l = Math.min((p.atk || 5) / 1000, p.ms / 1000 * .6);
+      g.gain.setValueAtTime(.0001, t);
+      g.gain.exponentialRampToValueAtTime((p.gain || .05) * VOL, t + l);
+      g.gain.exponentialRampToValueAtTime(.0001, o);
+      var u = s;
+      if (p.cut) { var fl = c.createBiquadFilter(); fl.type = "lowpass"; fl.frequency.value = p.cut; s.connect(fl); u = fl; }
+      u.connect(g); g.connect(out); s.start(t); s.stop(o + .03);
+    });
   }
   /* Vibración.
      Android: navigator.vibrate.
@@ -53,21 +77,44 @@ var FX = (function () {
   }
 
   var sonidos = {
-    tap: function () { nota(900, 700, 0, 0.05, 0.035, "triangle"); vibra(6); },
-    /* Cada toque: un «tic» corto y suave, como el teclado del iPhone */
-    toque: function () { nota(2200, 1500, 0, 0.022, 0.03, "sine"); nota(180, 120, 0, 0.03, 0.04, "sine"); },
-    check: function () { nota(660, 990, 0, 0.09, 0.08, "triangle"); nota(1320, null, 0.05, 0.12, 0.03); vibra(12); },
-    uncheck: function () { nota(520, 360, 0, 0.08, 0.05, "triangle"); vibra(8); },
-    abrir: function () { nota(320, 480, 0, 0.12, 0.03); vibra(5); },
-    cerrar: function () { nota(480, 320, 0, 0.1, 0.025); },
-    tab: function () { nota(560, 620, 0, 0.05, 0.03, "triangle"); vibra(4); },
-    cambio: function () { nota(440, null, 0, 0.07, 0.05, "triangle"); nota(660, null, 0.06, 0.1, 0.05, "triangle"); vibra(10); },
-    logro: function () {
-      [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { nota(f, null, i * 0.085, 0.32, 0.07, "triangle"); });
-      nota(1567.98, null, 0.36, 0.5, 0.025);
-      vibra([18, 50, 18, 50, 40]);
+    tap: function () { voz(V.cog, 1.1); vibra(6); },
+    toque: function () { voz(V.cog, 1); },
+    check: function () { voz(V.cog, 1.25); voz(V.crest, 1.25, 60); vibra(12); },
+    uncheck: function () { voz(V.snub); vibra(8); },
+    abrir: function () { voz(V.expand); vibra(5); },
+    cerrar: function () { voz(V.snub, .9); },
+    tab: function (i) { voz(V.cog, .84 + Math.max(0, i || 0) * .1); vibra(4); },
+    cambio: function () { voz(V.trail); vibra(10); },
+    logro: function () { voz(V.crest, 1); voz(V.crest, 1.25, 90); voz(V.crest, 1.5, 180); voz(V.hail, 1, 260); vibra([18, 50, 18, 50, 40]); },
+    /* Arranque: subida grave y tres «hail» que suben (iOS necesita un primer toque para dejar sonar) */
+    arranque: function () {
+      voz([{ hz: 98, to: 131, ms: 1250, gain: .05, wave: "sine", cut: 520, atk: 500 }, { hz: 147, to: 196, ms: 1100, gain: .022, wave: "sine", cut: 700, atk: 480, at: 60 }]);
+      voz(V.boot, 1, 120); voz(V.hail, 1, 420); voz(V.hail, 1.26, 720); voz(V.hail, 1.5, 1020); voz(V.trail, 1.5, 1280);
     }
   };
+  /* El toque genérico solo suena si la acción no ha puesto ya su propio sonido en ese mismo instante */
+  function toque() {
+    var t = performance.now();
+    setTimeout(function () { if (sono < t) sonidos.toque(); }, 0);
+  }
+
+  /* Chispas que saltan desde un punto (al marcar, al completar) */
+  function chispas(x, y, n, alcance) {
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var cols = ["#FF4A1C", "#FFB21E", "#FF7657", "#E8361F", "#7444B8", "#2FA35B"];
+    for (var i = 0; i < n; i++) {
+      var p = document.createElement("i"), a = Math.random() * Math.PI * 2, d = alcance * (.45 + Math.random() * .75);
+      var dx = Math.cos(a) * d, dy = Math.sin(a) * d - alcance * .25, w = 5 + Math.random() * 5;
+      p.className = "chispa";
+      p.style.cssText = "left:" + x + "px;top:" + y + "px;width:" + w + "px;height:" + (w * (.5 + Math.random() * .8)) + "px;background:" + cols[i % cols.length];
+      document.body.appendChild(p);
+      var an = p.animate([
+        { transform: "translate(-50%,-50%) rotate(0deg) scale(1)", opacity: 1 },
+        { transform: "translate(" + dx + "px," + dy + "px) rotate(" + (Math.random() * 540 - 270) + "deg) scale(.5)", opacity: 0 }
+      ], { duration: 620 + Math.random() * 420, easing: "cubic-bezier(.16,1,.3,1)" });
+      an.onfinish = (function (el) { return function () { el.remove(); }; })(p);
+    }
+  }
 
   /* Confeti en canvas */
   function confeti() {
@@ -103,5 +150,8 @@ var FX = (function () {
     })(t0);
   }
 
-  return { s: function (n) { if (sonidos[n]) sonidos[n](); }, confeti: confeti, vibra: vibra, hapticos: hapticos, ios: IOS };
+  return { s: function (n, x) {
+    if (!sonidos[n]) return;
+    sonidos[n](x);
+  }, toque: toque, chispas: chispas, confeti: confeti, vibra: vibra, hapticos: hapticos, ios: IOS, audio: audio };
 })();
