@@ -7,6 +7,8 @@ const APP = "https://toniobald.github.io/Sofrito/";
 const AVISO_MIN = 10;        // minutos antes de cada comida
 const HORAS_AVISOS = 36;     // cuántas horas por delante se programan
 const NOMBRE = { desayuno: "Desayuno", post: "Merienda", comida: "Comida", cena: "Cena" };
+/* Como en la app: tras el gym es «Post-entreno»; sin gym, «Merienda» */
+const nombreDe = (x, gym) => x.key === "post" && gym ? "Post-entreno" : NOMBRE[x.key];
 const C = { fuego: new Color("#EC4C1E"), fuego2: new Color("#CF2A18"), papel: new Color("#FBF7F2"), tinta: new Color("#1F1A17"), blanco: Color.white() };
 
 const fm = FileManager.local(), dir = fm.joinPath(fm.cacheDirectory(), "sofrito");
@@ -52,12 +54,22 @@ async function cargar(cx) {
   for (const f of ["data.js", "recetas.js", "engine.js"]) src += (await texto(APP + "js/" + f + "?v=" + Date.now(), f)) + "\n";
   /* El motor de la app, aislado: S es su estado */
   const M = new Function("datos", src + `
+    /* La racha usa diaActivo() de la app: aquí una copia */
+    function ahora() { return new Date(); }
+    function diaActivo() {
+      var d = ahora(), hoy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      if (d.getHours() >= 6) return hoy;
+      var ay = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1), sem = S && S.semanas[lunesDe(ay)];
+      if (!sem) return hoy;
+      var dia = sem.dias[idxDia(ay)], h = horario(dia.t);
+      return minutos(h.cena) < 360 || dia.t === "n" ? ay : hoy;
+    }
     S = estadoInicial(); for (var k in datos) S[k] = datos[k];
     var c0 = estadoInicial().cfg; for (var c in c0) if (S.cfg[c] === undefined) S.cfg[c] = c0[c];
     return { S: S, comidasDia: comidasDia, lunesDe: lunesDe, idxDia: idxDia, iso: iso, deIso: deIso,
       minutos: minutos, desdeDia: desdeDia, horario: horario, TURNOS: TURNOS, sumaDias: sumaDias,
       carbsObjetivo: typeof carbsObjetivo === "function" ? carbsObjetivo : null, racha: typeof racha === "function" ? racha : null,
-      sacarCongelador: sacarCongelador, tandaSemana: tandaSemana, infoCompra: infoCompra };
+      sacarCongelador: sacarCongelador, tandaSemana: tandaSemana, infoCompra: infoCompra, plato: plato };
   `)(datos);
   return M;
 }
@@ -89,32 +101,91 @@ function proximas(M, ahora) {
     for (const x of cd.lista) {
       if (x.hecho || x.fuera) continue;
       const t = fechaHora(M, d, x.hora);
-      if (t > ahora) r.push({ x, t, id: "sofrito-" + M.iso(d) + "-" + x.key });
+      if (t > ahora) r.push({ x, t, gym: !!cd.dia.gym, id: "sofrito-" + M.iso(d) + "-" + x.key });
     }
   }
   return r.sort((a, b) => a.t - b.t);
 }
 
-/* ---------- Avisos locales a la hora exacta ---------- */
-async function programarAvisos(lista, ahora) {
+/* ---------- Avisos locales a la hora exacta ----------
+   Ajustes › Avisos › «En el iPhone»: este script programa todos (comidas, para mañana, compra, tanda, planificar)
+   según los interruptores de la app, y GitHub deja de mandarlos. Con «Avisos web» no programa nada.
+   Sin elegir (versión anterior): solo las comidas. */
+function avisoEn(id, cuando, titulo, cuerpo, tab) {
+  const no = new Notification();
+  no.identifier = id; no.threadIdentifier = "sofrito";
+  no.title = titulo; no.body = cuerpo;
+  no.openURL = APP + "?tab=" + (tab || "hoy"); no.sound = "default";
+  no.setTriggerDate(cuando);
+  return no;
+}
+function hhmm(M, d, hora) { const m = M.minutos(hora); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(m / 60), m % 60); }
+function avisosExtra(M, ahora, limite) {
+  const S = M.S, av = S.cfg.avisos || {}, on = k => av[k] !== false, out = [];
+  const hoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+  const vale = t => t > ahora && t <= limite;
+  /* Para mañana, a las 21:00 */
+  if (on("manana")) for (const off of [0, 1]) {
+    const d = new Date(hoy); d.setDate(d.getDate() + off);
+    const t = hhmm(M, d, "21:00"); if (!vale(t)) continue;
+    const r = [], man = new Date(d); man.setDate(man.getDate() + 1);
+    try { M.sacarCongelador(d).forEach(x => r.push("Saca del congelador " + x.p.n.toLowerCase())); } catch (e) {}
+    const L = M.lunesDe(man), sem = S.semanas[L];
+    if (sem) {
+      const dia = sem.dias[M.idxDia(man)], k = M.TURNOS[dia.t] && M.TURNOS[dia.t].trabajo;
+      if (k && !dia.fuera[k]) {
+        const p = M.plato(dia[k]), tn = M.tandaSemana(L) || { lotes: [] };
+        if (!tn.lotes.some(l => l.p.id === p.id)) r.push("Prepara el táper: " + p.n.toLowerCase() + " (" + p.min + " min)");
+      }
+    }
+    if (r.length) out.push(avisoEn("sofrito-m-" + M.iso(d), t, "Para mañana", r.join(". ") + ".", "hoy"));
+  }
+  /* Compra y tanda, una hora antes */
+  if (on("compra")) for (const L of [M.lunesDe(hoy), M.sumaDias(M.lunesDe(hoy), 7)]) {
+    if (!S.semanas[L]) continue;
+    const info = M.infoCompra(L);
+    if (/^\d\d:\d\d$/.test(info.compraHora || "")) {
+      const t = new Date(hhmm(M, M.deIso(info.compra), info.compraHora).getTime() - 3600e3);
+      if (vale(t)) out.push(avisoEn("sofrito-k-" + L, t, "Hoy toca compra · " + info.compraHora, "La lista está en la pestaña Compra.", "compra"));
+    }
+    const tn = M.tandaSemana(L);
+    if (tn && tn.lotes.length && /^\d\d:\d\d$/.test(info.prepHora || "")) {
+      const t = new Date(hhmm(M, M.deIso(info.prep), info.prepHora).getTime() - 3600e3);
+      const mins = tn.lotes.reduce((a, l) => a + (l.p.min || 0), 0);
+      if (vale(t)) out.push(avisoEn("sofrito-t-" + L, t, "Hoy toca tanda · " + info.prepHora, tn.lotes.length + (tn.lotes.length === 1 ? " plato" : " platos") + ", unos " + mins + " min en total.", "cocina"));
+    }
+  }
+  /* Planificar: la semana que viene sin turno */
+  if (on("planificar")) {
+    const L = M.lunesDe(hoy), sig = M.sumaDias(L, 7);
+    if (!S.semanas[sig] && !(S.cal || {})[sig]) {
+      let t = hhmm(M, M.deIso(M.sumaDias(L, S.cfg.planDia == null ? 4 : S.cfg.planDia)), S.cfg.planHora || "18:00");
+      if (t <= ahora) { /* ya ha pasado: recuérdalo a las 20:30 (o mañana a las 10:30) */
+        t = hhmm(M, hoy, "20:30");
+        if (t <= ahora) { const m = new Date(hoy); m.setDate(m.getDate() + 1); t = hhmm(M, m, "10:30"); }
+      }
+      if (vale(t)) out.push(avisoEn("sofrito-p-" + sig, t, "¿Qué turno tienes la semana que viene?", "Dímelo y te preparo el menú y la compra.", "semana"));
+    }
+  }
+  return out;
+}
+async function programarAvisos(M, lista, ahora) {
   const pend = await Notification.allPending();
   const nuestros = pend.filter(n => (n.identifier || "").indexOf("sofrito-") === 0).map(n => n.identifier);
   if (nuestros.length) Notification.removePending(nuestros);
-  const limite = new Date(ahora.getTime() + HORAS_AVISOS * 3600e3);
-  let n = 0;
-  for (const p of lista) {
+  const av = M.S.cfg.avisos || {}, canal = av.canal;
+  if (canal === "web") return 0;
+  const limite = new Date(ahora.getTime() + HORAS_AVISOS * 3600e3), todo = [];
+  if (canal !== "iphone" || av.comidas !== false) for (const p of lista) {
     const cuando = new Date(p.t.getTime() - AVISO_MIN * 60e3);
     if (cuando <= ahora || p.t > limite) continue;
-    const no = new Notification();
-    no.identifier = p.id; no.threadIdentifier = "sofrito";
-    no.title = NOMBRE[p.x.key] + " a las " + p.x.hora;
-    no.body = p.x.ref.n + (p.x.trabajo ? " · del táper" : p.x.tipo === "plato" && p.x.ref.min ? " · " + p.x.ref.min + " min" : "") +
-      " · " + Math.round(p.x.mac.k) + " kcal, P " + Math.round(p.x.mac.p);
-    no.openURL = APP + "?tab=hoy"; no.sound = "default";
-    no.setTriggerDate(cuando);
-    await no.schedule(); n++;
+    todo.push(avisoEn(p.id, cuando, nombreDe(p.x, p.gym) + " a las " + p.x.hora,
+      p.x.ref.n + (p.x.trabajo ? " · del táper" : p.x.tipo === "plato" && p.x.ref.min ? " · " + p.x.ref.min + " min" : "") +
+      " · " + Math.round(p.x.mac.k) + " kcal, P " + Math.round(p.x.mac.p), "hoy"));
   }
-  return n;
+  if (canal === "iphone") { try { avisosExtra(M, ahora, limite).forEach(n => todo.push(n)); } catch (e) {} }
+  for (const n of todo) await n.schedule();
+  return todo.length;
 }
 
 /* ---------- Salud (vía Atajos) ----------
@@ -216,6 +287,8 @@ function puntos(lista, siguienteKey) {
   });
   return ctx.getImage();
 }
+/* Las imágenes dibujadas, siempre a su tamaño en puntos */
+function fijo(img, w, h) { img.imageSize = new Size(w, h || w); return img; }
 function icono(nombre, lado, color) {
   const s = SFSymbol.named(nombre); if (!s) return null;
   s.applyFont(Font.semiboldSystemFont(lado)); return { img: s.image, color: color || BL };
@@ -276,7 +349,7 @@ function cabecera(w, o, ahora, conPuntos) {
   txt(f, "SOFRITO", 10, "mono", BL);
   if (o.turno && conPuntos !== "corto") txt(f, "· " + o.turno.toUpperCase(), 10, "mono", BL2);
   f.addSpacer();
-  if (conPuntos && o.lista) f.addImage(puntos(o.lista, o.sig && o.sig.x.key));
+  if (conPuntos && o.lista) fijo(f.addImage(puntos(o.lista, o.sig && o.sig.x.key)), 47, 8);
   return f;
 }
 function lineaAviso(st, o, size) {
@@ -289,13 +362,13 @@ function wPequeno(w, o, ahora) {
   w.addSpacer();
   if (!o.sig) { txt(w, o.cd ? "Día completo" : "Sin plan", 24, "serifI"); txt(w, o.cd ? "Nada pendiente hoy." : "Planifica la semana en Sofrito.", 12, "semi", BL2, 2); return; }
   const x = o.sig.x;
-  txt(w, (NOMBRE[x.key] + " · " + falta(o.sig.t, ahora)).toUpperCase(), 10, "mono", BL2);
+  txt(w, (nombreDe(x, o.sig.gym) + " · " + falta(o.sig.t, ahora)).toUpperCase(), 10, "mono", BL2);
   txt(w, x.hora, 30, "serif");
   txt(w, x.ref.n, 13, "semi", BL, 2);
   w.addSpacer(6);
   if (o.com) {
     const f = fila(w, 6); txt(f, "P " + n0(o.com.p) + "/" + o.prot, 10, "mono", BL);
-    f.addImage(barra(56, 5, o.com.p / o.prot));
+    fijo(f.addImage(barra(56, 5, o.com.p / o.prot)), 56, 5);
   }
 }
 
@@ -304,9 +377,9 @@ function wMediano(w, o, ahora) {
   /* Izquierda: proteína del día */
   const iz = col(f, 6); iz.centerAlignContent();
   if (o.com) {
-    iz.addImage(anillo(o.com.p / o.prot, 92, 9, n0(o.com.p), "de " + o.prot + " g P", BL3, BL, BL));
+    fijo(iz.addImage(anillo(o.com.p / o.prot, 92, 9, n0(o.com.p), "de " + o.prot + " g P", BL3, BL, BL)), 92);
     const k = fila(iz, 4); k.addSpacer(); txt(k, n0(o.com.k) + " / " + n0(o.kcal) + " kcal", 9, "mono", BL2); k.addSpacer();
-  } else iz.addImage(anillo(0, 92, 9, "—", "sin plan", BL3, BL, BL));
+  } else fijo(iz.addImage(anillo(0, 92, 9, "—", "sin plan", BL3, BL, BL)), 92);
   /* Derecha: lo que toca */
   const de = col(f, 2);
   cabecera(de, o, ahora, true);
@@ -316,7 +389,7 @@ function wMediano(w, o, ahora) {
     txt(de, o.cd ? "Has marcado todo lo de hoy." : "Ábrela y elige tu turno.", 12, "semi", BL2, 2);
   } else {
     const x = o.sig.x;
-    txt(de, ("Próxima · " + NOMBRE[x.key] + " · " + falta(o.sig.t, ahora)).toUpperCase(), 9, "mono", BL2);
+    txt(de, ("Próxima · " + nombreDe(x, o.sig.gym) + " · " + falta(o.sig.t, ahora)).toUpperCase(), 9, "mono", BL2);
     const t = fila(de, 8); t.bottomAlignContent();
     txt(t, x.hora, 26, "serif");
     const e = etiqueta(x); if (e) txt(t, e.toUpperCase(), 9, "mono", BL2);
@@ -332,14 +405,14 @@ function wGrande(w, o, ahora) {
   w.addSpacer(10);
   const top = fila(w, 14);
   if (o.com) {
-    top.addImage(anillo(o.com.p / o.prot, 96, 9, n0(o.com.p), "de " + o.prot + " g P", BL3, BL, BL));
+    fijo(top.addImage(anillo(o.com.p / o.prot, 96, 9, n0(o.com.p), "de " + o.prot + " g P", BL3, BL, BL)), 96);
     const der = col(top, 7);
     const t = fila(der, 6); txt(t, o.frase, 21, "serifI");
     if (o.racha > 1) { t.addSpacer(); addIcono(t, "flame.fill", 11); txt(t, String(o.racha), 11, "num"); }
     [["kcal", o.com.k, o.kcal, ""], ["HC", o.com.c, o.hc, " g"], ["Grasa", o.com.f, o.grasa, " g"]].forEach(m => {
       const c = col(der, 3);
       const r = fila(c); r.size = new Size(190, 0); txt(r, m[0].toUpperCase(), 9, "mono", BL2); r.addSpacer(); txt(r, n0(m[1]) + " / " + n0(m[2]) + m[3], 9, "mono", BL);
-      c.addImage(barra(190, 5, m[2] ? m[1] / m[2] : 0));
+      fijo(c.addImage(barra(190, 5, m[2] ? m[1] / m[2] : 0)), 190, 5);
     });
   } else { txt(top, "Sin plan esta semana", 22, "serifI"); }
   w.addSpacer(12);
@@ -384,12 +457,12 @@ function wBloqueo(w, fam, o, ahora) {
   if (fam === "accessoryCircular") {
     w.setPadding(0, 0, 0, 0);
     const f = fila(w); f.addSpacer();
-    f.addImage(anillo(o.com ? o.com.p / o.prot : 0, 60, 6, o.com ? n0(o.com.p) : "—", "P", new Color("#FFFFFF", 0.3), BL, BL));
+    fijo(f.addImage(anillo(o.com ? o.com.p / o.prot : 0, 60, 6, o.com ? n0(o.com.p) : "—", "P", new Color("#FFFFFF", 0.3), BL, BL)), 60);
     f.addSpacer(); return;
   }
   const c = col(w, 1);
   if (!x) { txt(c, "SOFRITO", 10, "mono"); txt(c, o.cd ? "Día completo" : "Sin plan", 14, "bold"); return; }
-  txt(c, x.hora + " · " + NOMBRE[x.key] + " · " + falta(o.sig.t, ahora), 11, "semi");
+  txt(c, x.hora + " · " + nombreDe(x, o.sig.gym) + " · " + falta(o.sig.t, ahora), 11, "semi");
   txt(c, x.ref.n, 13, "bold", BL, 2);
   if (o.com) txt(c, "P " + n0(o.com.p) + "/" + o.prot + " · " + o.hechas + "/" + o.lista.length + " hechas", 10, "mono");
 }
@@ -421,7 +494,7 @@ else {
   try {
     M = await cargar(cx);
     lista = proximas(M, ahora);
-    avisos = await programarAvisos(lista, ahora);
+    avisos = await programarAvisos(M, lista, ahora);
   } catch (e) { err = "No pude leer tu plan: " + (e.message || e); }
 }
 /* «salud» puede llegar como parámetro, como texto de entrada o en la URL, según la versión de Scriptable/Atajos */

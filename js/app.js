@@ -251,7 +251,7 @@ function vSemana() {
 
   h += '<div class="strip">' + sem.dias.map(function (d, i) {
     var f = sumaDias(w, i);
-    return '<button class="t' + d.t + (f === hoyIso ? " hoy" : "") + (diaCompleto(f) ? " ok" : "") + '"' + attrs({ a: "ir-dia", i: i }) + '><span class="l">' + DIAS_C[i] + '</span><span class="n">' + deIso(f).getDate() + '</span><span class="d"></span></button>';
+    return '<button class="t' + d.t + (f === hoyIso ? " hoy" : "") + (diaCompleto(f) ? " ok" : "") + (i < desdeDia(sem) ? " antes" : "") + '"' + attrs({ a: "ir-dia", i: i }) + '><span class="l">' + DIAS_C[i] + '</span><span class="n">' + deIso(f).getDate() + '</span><span class="d"></span></button>';
   }).join("") + "</div>";
 
   var tp = turnoPrincipal(sem);
@@ -262,7 +262,7 @@ function vSemana() {
   sem.dias.forEach(function (d, i) {
     var f = sumaDias(w, i), cd = comidasDia(w, i), porKey = {};
     cd.lista.forEach(function (x) { porKey[x.key] = x; });
-    h += '<div id="d-' + i + '" class="card dcard t' + d.t + (f === hoyIso ? " hoy" : "") + '"><div class="dnum"><div class="n">' + deIso(f).getDate() + '</div><div class="l">' + DIAS[i].slice(0, 3) + '</div><span class="t">' + TURNOS[d.t].corto + "</span>" + (d.gym ? '<span class="g">' + I.gym + "</span>" : "") + "</div><div>";
+    h += '<div id="d-' + i + '" class="card dcard t' + d.t + (f === hoyIso ? " hoy" : "") + (i < desdeDia(sem) ? " antes" : "") + '"><div class="dnum"><div class="n">' + deIso(f).getDate() + '</div><div class="l">' + DIAS[i].slice(0, 3) + '</div><span class="t">' + TURNOS[d.t].corto + "</span>" + (d.gym ? '<span class="g">' + I.gym + "</span>" : "") + "</div><div>";
     cd.lista.forEach(function (x) {
       var k = x.key, p = x.ref, esPlato = x.tipo === "plato";
       var color = esPlato ? COLORES_CAT[p.cat] : "var(--c-" + k + ")";
@@ -410,7 +410,7 @@ function vCocina() {
     h += '<div class="raciones">' + l.raciones.map(function (r) {
       return '<span class="chip ' + (r.donde === "nevera" ? "verde" : "") + '"' + (r.donde === "congelador" ? ' style="background:color-mix(in srgb,var(--t-n) 14%,transparent);color:var(--t-n)"' : "") + ">" + (r.donde === "congelador" ? I.copo : "") + DIAS[r.d].slice(0, 3) + " " + (r.comida === "comida" ? "comida" : "cena") + " · " + r.donde + "</span>";
     }).join("") + "</div>";
-    h += '<div class="tabla-ing">' + Object.keys(l.items).map(function (id) { return "<div><span>" + esc(alimento(id).n) + "</span><b>" + esc(cantidad(id, l.items[id])) + "</b></div>"; }).join("") + "</div>";
+    h += '<div class="tabla-ing">' + Object.keys(l.items).filter(function (id) { return alimento(id).sec !== "pan"; }).map(function (id) { return "<div><span>" + esc(alimento(id).n) + "</span><b>" + esc(cantidad(id, l.items[id])) + "</b></div>"; }).join("") + "</div>";
     h += '<button class="btn sec peq"' + attrs({ a: "receta-id", id: l.p.id }) + ">" + I.libro + "Pasos</button></div></div>";
   });
 
@@ -442,19 +442,31 @@ function idDispositivo() {
   if (!id) { id = Math.random().toString(36).slice(2, 10); try { localStorage.setItem("sofrito-dispositivo", id); } catch (e) {} }
   return id;
 }
+/* Canal de avisos: "iphone" = los programa Scriptable a la hora exacta; "web" = push desde GitHub Actions (cada hora, sin garantía) */
+function canalAvisos() {
+  var a = S.cfg.avisos || {};
+  return a.canal || "web";
+}
 function htmlAvisos() {
-  var c = S.cfg, x, mio = !!(S.push && S.push.subs && S.push.subs[idDispositivo()]);
-  if (!pushVale()) return '<p class="peq mut" style="margin:0">Los avisos necesitan la app añadida a la pantalla de inicio (Compartir › Añadir a pantalla de inicio) y abrirla desde el icono.</p>';
-  if (!NUBE.repo()) return '<p class="peq mut" style="margin:0">Conecta antes tu repositorio privado (abajo, en Copia en GitHub): los avisos salen de ahí.</p>';
-  var neg = Notification.permission === "denied";
-  x = '<p class="peq mut" style="margin:0 0 6px">Te llegan aunque la app esté cerrada. Se revisa cada hora, así que llegan entre 0 y 60 min antes.</p>';
-  x += campoSw("La comida que viene", "Qué toca y si es del táper", "avisos.comidas", c.avisos.comidas !== false) +
+  var c = S.cfg, x, mio = !!(S.push && S.push.subs && S.push.subs[idDispositivo()]), canal = canalAvisos();
+  x = '<div class="subgrupo" style="margin-top:0">Cómo te llegan</div><div class="seg seg2">' +
+    '<button class="' + (canal === "iphone" ? "on" : "") + '"' + attrs({ a: "avi-canal", c: "iphone" }) + ">En el iPhone<small>Scriptable · hora exacta</small></button>" +
+    '<button class="' + (canal === "web" ? "on" : "") + '"' + attrs({ a: "avi-canal", c: "web" }) + ">Avisos web<small>GitHub · cada hora</small></button></div>";
+  x += '<p class="peq mut" style="margin:0 0 6px">' + (canal === "iphone"
+    ? "Los programa el widget de Scriptable en tu iPhone cada vez que se actualiza: llegan a su hora aunque no abras nada. Necesitas el widget puesto."
+    : "Los manda GitHub revisando tu plan cada hora. GitHub no garantiza esa hora: a veces se retrasan o se saltan.") + "</p>";
+  x += campoSw("La comida que viene", canal === "iphone" ? "10 min antes, con plato y macros" : "Qué toca y si es del táper", "avisos.comidas", c.avisos.comidas !== false) +
     campoSw("Para mañana", "A las 21:00: congelador y táper", "avisos.manana", c.avisos.manana !== false) +
     campoSw("Compra y tanda", "Una hora antes", "avisos.compra", c.avisos.compra !== false) +
     campoSw("Planificar", "Si la semana que viene no tiene turno", "avisos.planificar", c.avisos.planificar !== false);
-  x += '<div class="acciones" style="margin-top:10px">' + (mio
+  x += '<div class="subgrupo">' + (canal === "iphone" ? "Avisos web en este móvil" : "Activar en este móvil") + "</div>";
+  if (canal === "iphone") x += '<p class="peq mut" style="margin:0 0 6px">Solo para el resultado de las comidas de fuera (cuando Claude termina de calcular).</p>';
+  if (!pushVale()) return x + '<p class="peq mut" style="margin:0">Necesitan la app añadida a la pantalla de inicio (Compartir › Añadir a pantalla de inicio) y abrirla desde el icono.</p>';
+  if (!NUBE.repo()) return x + '<p class="peq mut" style="margin:0">Conecta antes tu repositorio privado (abajo, en Copia en GitHub): los avisos salen de ahí.</p>';
+  var neg = Notification.permission === "denied";
+  x += '<div class="acciones" style="margin-top:4px">' + (mio
     ? '<button class="btn sec"' + attrs({ a: "avi-prueba" }) + ">Probar aviso</button>" + '<button class="btn sec"' + attrs({ a: "avi-off" }) + ">Desactivar aquí</button>"
-    : '<button class="btn"' + attrs({ a: "avi-on" }) + ">Activar avisos en este móvil</button>") + "</div>";
+    : '<button class="btn"' + attrs({ a: "avi-on" }) + ">Activar avisos web</button>") + "</div>";
   x += '<p class="peq mut" id="avi-msg" role="status" style="margin:8px 0 0">' + (mio ? "Activos en este móvil." : neg ? "Permiso denegado: actívalo en Ajustes del iPhone › Notificaciones › Sofrito." : "") + "</p>";
   return x;
 }
@@ -851,6 +863,7 @@ function celebrar(texto) { FX.s("logro"); FX.confeti(); toast(texto); }
 
 var ACC = {
   "avi-on": function () { activarAvisos(); return false; },
+  "avi-canal": function (e) { S.cfg.avisos = S.cfg.avisos || {}; S.cfg.avisos.canal = e.c; if (e.c === "iphone" && S.cfg.avisos.comidas === false) S.cfg.avisos.comidas = true; guardar(); FX.s("tap"); toast(e.c === "iphone" ? "Avisos desde Scriptable: abre el widget una vez para programarlos" : "Avisos web desde GitHub"); },
   "avi-off": function () { desactivarAvisos(); return false; },
   "avi-prueba": function () {
     navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification("Comida a las 14:00", { body: "Así te llegarán los avisos de Sofrito.", icon: "icon-192.png", badge: "icon-192.png", tag: "prueba", data: { tab: "hoy" } }); })
@@ -887,7 +900,10 @@ var ACC = {
       cd.lista.forEach(function (y) { if (y.key === k && !y.fuera) d.real[k] = y.items.map(clone); });
       d.hecho[k] = true;
     });
-    guardar(); FX.s("check"); toast("Marcadas");
+    guardar();
+    var fa = sumaDias(e.l, +e.i);
+    if (hechasDia(fa) === 4) { var ra = racha(fa); celebrar("Día completo · " + ra + (ra === 1 ? " día" : " días") + " de racha"); }
+    else { FX.s("check"); toast("Marcadas"); }
   },
   fuera: function (e) { UI.fuFoto = null; hojaFuera(e.l, +e.i, e.k); return false; },
   "fuera-quitar": function (e) { marcarFuera(e.l, +e.i, e.k, false); guardar(); cerrarHoja(true); FX.s("tap"); toast("Vuelve tu plato de casa"); },
@@ -957,7 +973,7 @@ var ACC = {
     for (var j = 0; j < desde; j++) nueva.dias[j] = sem.dias[j];
     /* Hoy: lo que ya has comido se queda */
     if (desde) { var vh = sem.dias[desde], nh = nueva.dias[desde], cl = { desayuno: "des", post: "post", comida: "comida", cena: "cena" };
-      nh.hecho = vh.hecho; nh.fuera = vh.fuera; for (var km in cl) if (vh.hecho[km] || vh.fuera[km]) nh[cl[km]] = vh[cl[km]]; }
+      nh.hecho = vh.hecho; nh.fuera = vh.fuera; if (vh.real) nh.real = vh.real; if (vh.ext) nh.ext = vh.ext; for (var km in cl) if (vh.hecho[km] || vh.fuera[km]) nh[cl[km]] = vh[cl[km]]; }
     if (sem.desde) nueva.desde = sem.desde;
     S.semanas[e.l] = nueva;
     guardar(); FX.s("cambio"); toast("Menú nuevo"); return "entra";

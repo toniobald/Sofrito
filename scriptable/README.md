@@ -1,34 +1,58 @@
 # Sofrito en Scriptable
 
-Widget con la próxima comida y avisos a la hora exacta, sin App Store de por medio:
+Widget, avisos a la hora exacta y registro en Salud, sin App Store de por medio:
 usa la app gratuita [Scriptable](https://apps.apple.com/app/id1405459188) y el mismo motor que Sofrito.
+
+## Instalar
 
 1. Instala Scriptable, pulsa **+**, llama al script **Sofrito** y pega el contenido de `Cargador.js`.
 2. Ejecútalo (▶). La primera vez pide el repositorio privado y el token, los mismos de Ajustes › Copia en GitHub.
    Se guardan solo en el Llavero del iPhone.
-3. Mantén pulsada la pantalla de inicio › **+** › Scriptable › tamaño mediano › toca el widget › Script: **Sofrito**.
-   También vale en la pantalla de bloqueo.
-4. En Sofrito › Ajustes › Avisos, apaga «La comida que viene» para no recibir el aviso dos veces.
+3. En Sofrito › Ajustes › Avisos elige **En el iPhone**. Así los avisos los programa este script y GitHub deja de mandarlos
+   (solo te seguirá avisando cuando Claude calcule una comida de fuera).
 
-Cada vez que el widget se refresca, reprograma los avisos de las próximas 36 h (10 min antes de cada comida),
-y quita las que ya has marcado como hechas o de fuera.
+## Widget
+
+Pantalla de inicio: mantén pulsado › **Editar** › **Añadir widget** › Scriptable › elige tamaño › toca el widget › Script: **Sofrito**.
+
+- **Pequeño**: la próxima comida con cuenta atrás y tu proteína del día.
+- **Mediano**: anillo de proteína y kcal, la próxima comida con sus macros y el aviso del día (compra, tanda, congelador o gym).
+- **Grande**: además, barras de kcal, hidratos y grasa, y el día entero con el gym en su hora.
+
+Pantalla de bloqueo: mantén pulsada › **Personalizar** › Pantalla bloqueada › zona de widgets › Scriptable,
+y en cada uno elige el script **Sofrito**. Hay rectangular (próxima comida), circular (anillo de proteína) y en línea.
+
+Al tocar el widget se abre Sofrito en Hoy.
+
+## Avisos
+
+Cada vez que el widget se actualiza (o abres el script), se reprograman los avisos de las próximas 36 h
+según los interruptores de Ajustes › Avisos:
+
+- La comida que viene: 10 min antes, con el plato y sus macros. Las marcadas como hechas o de fuera no avisan.
+- Para mañana: a las 21:00, qué sacar del congelador y qué táper preparar.
+- Compra y tanda: una hora antes.
+- Planificar: si la semana que viene no tiene turno.
+
+Necesitan el widget puesto en algún sitio: es lo que hace que el script se ejecute solo.
 
 ## Salud (con Atajos)
 
 Atajos ejecuta el script en segundo plano. El script le pasa las comidas que has marcado como hechas
-(hoy y los dos días anteriores) y aún no están apuntadas, con su hora real, y Atajos las registra en Salud.
+(hoy y los dos días anteriores) y aún no están apuntadas, con su hora, y Atajos las registra en Salud.
 Cada comida se apunta una sola vez. Desmarcar en Sofrito no la borra de Salud.
+Si algo sale mal, abre el script en Scriptable › **Reenviar a Salud lo de hoy** (borra antes lo de hoy en Salud).
 
-**Atajo «Sofrito Salud»** (Atajos › + ):
-1. Acción **Ejecutar script** (Scriptable). Script: *Sofrito*. Parámetro: `salud`. Desactiva «Ejecutar en app».
-2. **Obtener valor del diccionario**: clave `comidas`, en *Resultado del script*.
-3. **Repetir con cada** elemento de *Valor del diccionario*. Dentro, cuatro acciones **Registrar muestra de salud**:
-   - Energía alimentaria → valor `kcal`, unidad kcal
-   - Proteínas → valor `prot`, unidad g
-   - Carbohidratos → valor `hc`, unidad g
-   - Grasas totales → valor `grasa`, unidad g
+**Atajo «Sofrito Salud»** (Atajos › **+**):
+1. **Texto**: `Salud`.
+2. **Ejecutar script** (Scriptable) › Script: *Sofrito*, entrada: el *Texto* anterior. «Mostrar al ejecutar» desactivado.
+3. **Obtener valor del diccionario**: clave `comidas`, en *Resultado del script*.
+4. **Repetir con cada** elemento de *Valor del diccionario*. Dentro:
+   - **Obtener valor del diccionario** `fecha` y `kcal` de *Elemento de repetición*.
+   - **Definir variable** `prot`, `hc` y `grasa` (cada una con su *Obtener valor del diccionario*).
+   - Cuatro **Registrar muestra de salud** (Energía alimentaria en kcal, Proteínas, Carbohidratos y Grasas totales en g),
+     cada una con su valor y Fecha = el valor `fecha`.
 
-   En cada una, Valor = *Elemento de repetición* (tócalo › elige la clave) y Fecha = *Elemento de repetición* › clave `fecha`.
-
-**Automatización** (Atajos › Automatización › + › Hora del día): varias al día, por ejemplo 10:00, 16:00, 22:00 y 04:00,
-«Ejecutar inmediatamente», acción *Ejecutar atajo › Sofrito Salud*.
+**Automatización** (Atajos › Automatización › **+** › Hora del día): a las 04:30, todos los días,
+«Ejecutar inmediatamente», sin notificación, acción *Ejecutar atajo › Sofrito Salud*.
+Con una al día basta: recoge lo de los dos días anteriores con la hora real de cada comida.

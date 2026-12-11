@@ -325,7 +325,7 @@ function ajustarHidratos(m, dia) {
     /* Los caprichos ya llevan su grasa: como mucho 10 g de aceite añadido */
     var noche = dia.t === "n";
     /* Noche: la cena de las 03:00 es la ligera, el aceite va a la comida de las 20:00 */
-    var topeC = m.comida.ref.fake ? 10 : noche ? 25 : 20, topeN = m.cena.ref.fake || noche ? 10 : 20;
+    var topeC = m.comida.ref.fake ? 10 : noche ? 30 : 20, topeN = m.cena.ref.fake || noche ? 10 : 20;
     for (var g = 0; g < 8 && grasa() < cfg.grasa - 4; g++) {
       var sig = noche ? (ac[1] < topeC ? ac : an) : sumaMacros(m.comida.items).f <= sumaMacros(m.cena.items).f ? ac : an;
       function tope(x) { return x === ac ? topeC : topeN; }
