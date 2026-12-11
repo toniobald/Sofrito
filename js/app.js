@@ -34,6 +34,12 @@ var COLORES_CAT = { ternera: "#E8361F", cerdo: "#D2457A", pollo: "#FFB21E", pavo
 /* De madrugada (antes de las 6) sigue contando el día anterior SOLO si ayer su última comida era después de medianoche
    (turno de noche, cena a las 03:00). Un lunes de turno de mañana a las 05:50 ya es lunes. */
 function ahora() { return new Date(); }
+/* Minutos desde las 00:00 del día activo. De madrugada vale 1440+ solo si el día activo es todavía ayer
+   (noche, cena después de medianoche); si ya es el día nuevo, vale lo que marca el reloj */
+function minActivo() {
+  var a = ahora(), d = diaActivo(), m = a.getHours() * 60 + a.getMinutes();
+  return d.getDate() !== a.getDate() ? m + 1440 : m;
+}
 function diaActivo() {
   var d = ahora(), hoy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   if (d.getHours() >= 6) return hoy;
@@ -127,7 +133,7 @@ function vHoy() {
 
   h += tituloSec("Tu día · " + cd.lista.length + " comidas", "El <em>plan</em>");
   /* Se abre sola la comida que toca por la hora; las que ya pasaron sin marcar se pueden marcar de golpe */
-  var nm = ahora().getHours() * 60 + ahora().getMinutes(); if (nm < 360) nm += 1440;
+  var nm = minActivo();
   var primera = null, atras = [];
   cd.lista.forEach(function (x) {
     var xm = minutos(x.hora); if (xm < 360) xm += 1440;
@@ -156,7 +162,7 @@ function vHoy() {
 /* Una frase que lee tu día, como lo haría un entrenador: cuánto llevas, cuánto falta y qué viene */
 function lecturaDia(cd, hechas) {
   var obj = S.cfg.prot, co = cd.com, t = cd.tot, sig = null;
-  var nm = ahora().getHours() * 60 + ahora().getMinutes(); if (nm < 360) nm += 1440;
+  var nm = minActivo();
   /* La siguiente es la primera sin marcar que aún no ha pasado (con margen); si todas pasaron, la primera sin marcar */
   cd.lista.forEach(function (x) { var xm = minutos(x.hora); if (xm < 360) xm += 1440; if (!sig && !x.hecho && !x.fuera && xm + 75 >= nm) sig = x; });
   if (!sig) cd.lista.forEach(function (x) { if (!sig && !x.hecho && !x.fuera) sig = x; });
@@ -1369,6 +1375,8 @@ var ACC = {
     return false;
   },
   brasa: function () { abrirHoja(BRASA.hoja()); return false; },
+  "brasa-q": function (e) { BRASA.enviar(e.q); return false; },
+  "brasa-enviar": function () { var i = $("#bq"); BRASA.enviar(i && i.value); return false; },
   "nube-copiar": function () {
     var t = NUBE.clave(); if (!t) return false;
     var ok = function () { FX.s("check"); toast("Conexión copiada. Pégala en la app nueva"); };
@@ -1436,7 +1444,7 @@ function intro() {
     ov.style.setProperty("--tc", "var(--t-" + cd.dia.t + ")");
     hechas = cd.lista.filter(function (x) { return x.hecho; }).length;
     cd.lista.forEach(function (x) { if (!sig && !x.hecho && !x.fuera) sig = x; });
-    var nm = ahora().getHours() * 60 + ahora().getMinutes(); if (nm < 360) nm += 1440;
+    var nm = minActivo();
     var sm = sig ? minutos(sig.hora) : 0; if (sm < 360) sm += 1440;
     linea = sig ? (sm + 30 < nm ? "Tienes pendiente <b>" + etiquetaComida(sig, cd.dia)[0].toLowerCase() + "</b> de las <b>" : "Te toca <b>" + etiquetaComida(sig, cd.dia)[0].toLowerCase() + "</b> a las <b>") + esc(sig.hora) + "</b><span>" + esc(sig.ref.n) + "</span>"
       : "Día <b>completo</b>. A descansar.";

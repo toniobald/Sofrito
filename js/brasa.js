@@ -35,21 +35,29 @@ var BRASA = (function () {
     var d = deIso(f), L = lunesDe(d), i = idxDia(d), sem = S.semanas[L];
     if (!sem || i < desdeDia(sem)) return null;
     var cd = comidasDia(L, i); if (!cd) return null;
-    var r = { f: f, cd: cd, dia: cd.dia, t: cd.dia.t, gym: cd.dia.gym, hechas: 0, saltadas: [], fuera: [], com: cd.com, tot: cd.tot, extK: 0, extExtra: 0 };
+    var r = { f: f, cd: cd, dia: cd.dia, t: cd.dia.t, gym: cd.dia.gym, hechas: 0, saltadas: [], fuera: [], com: cd.com, tot: cd.tot, extK: 0, extExtra: 0, reg: { p: 0, k: 0 }, sinCalc: false };
     cd.lista.forEach(function (x) {
       if (x.hecho) r.hechas++;
+      /* Lo que de verdad comiste: lo marcado y lo de fuera ya calculado (aunque no lo marcaras) */
+      if (x.hecho || (x.fuera && x.ext && x.ext.mac)) { r.reg.p += x.mac.p; r.reg.k += x.mac.k; }
+      else if (x.fuera) r.sinCalc = true;
       if (x.fuera) { r.fuera.push(x.key); if (x.ext && x.ext.mac) { r.extK += x.ext.mac.k; r.extExtra += x.ext.mac.k - sumaMacros(x.items).k; } }
       else if (!x.hecho) r.saltadas.push(x.key);
     });
     /* Un día sin nada marcado no es un día de saltos: es un día que no abriste la app */
     r.sinDatos = r.hechas === 0 && !r.fuera.length;
+    /* Día completo para medir proteína y kcal: las cuatro registradas y nada de fuera sin calcular.
+       Con 3 de 4 la proteína sale baja por construcción (falta una comida entera), así que no cuenta */
+    r.lleno = r.hechas + r.fuera.length === 4 && !r.sinCalc;
+    /* Saltos solo en días que usaste la app (2 o más marcadas): con 0 o 1 es más probable que olvidaras marcar */
+    if (r.hechas + r.fuera.length < 2) r.saltadas = [];
     return r;
   }
 
   function leer() {
     var d = diaActivo(), hoy = iso(d), L = lunesDe(d), i = idxDia(d), sem = S.semanas[L];
     var c = { d: d, hoy: hoy, L: L, i: i, sem: sem, h: ahora().getHours(), obj: { p: S.cfg.prot, k: S.cfg.kcal, f: S.cfg.grasa } };
-    c.nm = ahora().getHours() * 60 + ahora().getMinutes(); if (c.nm < 360) c.nm += 1440;
+    c.nm = minActivo();
     c.racha = racha(hoy);
     c.hoyD = sem ? diaInfo(hoy) : null;
     if (c.hoyD) {
@@ -76,12 +84,12 @@ var BRASA = (function () {
     c.fuera7 = 0; c.fueraExtra7 = 0; c.fueraDias7 = 0;
     h7.forEach(function (x) { c.fuera7 += x.fuera.length; c.fueraExtra7 += x.extExtra; if (x.fuera.length) c.fueraDias7++; });
     /* Proteína y kcal solo de días que de verdad registraste (3 o más comidas) */
-    var llenos = con.filter(function (x) { return x.hechas + x.fuera.length >= 3; });
+    var llenos = con.filter(function (x) { return x.lleno; });
     c.llenos7 = llenos.length;
-    c.protMedia = llenos.length ? llenos.reduce(function (a, x) { return a + x.com.p; }, 0) / llenos.length : null;
-    c.protBaja = llenos.filter(function (x) { return x.com.p < c.obj.p - 25; }).length;
-    c.kcalAlta = c.obj.k ? llenos.filter(function (x) { return x.tot.k > c.obj.k + 250; }).length : 0;
-    c.completos7 = h7.filter(function (x) { return x.hechas + x.fuera.length >= 3; }).length;
+    c.protMedia = llenos.length ? llenos.reduce(function (a, x) { return a + x.reg.p; }, 0) / llenos.length : null;
+    c.protBaja = llenos.filter(function (x) { return x.reg.p < c.obj.p - 25; }).length;
+    c.kcalAlta = c.obj.k ? llenos.filter(function (x) { return x.reg.k > c.obj.k + 250; }).length : 0;
+    c.completos7 = h7.filter(function (x) { return diaCompleto(x.f); }).length;
     c.vacios7 = h7.filter(function (x) { return x.sinDatos; }).length;
     c.conDatos = c.hist.filter(function (x) { return !x.sinDatos; }).length;
     /* La racha que había antes de ayer, para saber si ayer se cortó */
@@ -96,7 +104,7 @@ var BRASA = (function () {
     if (sem) {
       var inf = infoCompra(L);
       if (inf.compra < hoy && inf.compra >= sumaDias(hoy, -2)) {
-        var lc = listaCompra(L), tot = lc.filter(function (x) { return !x.desp && x.compra > 0; }), quedan = tot.filter(function (x) { return !x.ok; });
+        var lc = listaCompra(L) || [], tot = lc.filter(function (x) { return !x.desp && x.compra > 0; }), quedan = tot.filter(function (x) { return !x.ok; });
         if (tot.length && quedan.length / tot.length > 0.4) c.compraAtrasada = { quedan: quedan.length, total: tot.length };
       }
       var tn = tandaSemana(L), st = S.tanda[L] || {};
@@ -134,26 +142,29 @@ var BRASA = (function () {
     { id: "post-noche", p: 72, cara: "dormida", cuando: function (c) { return c.cd && c.cd.ht === "pn"; },
       dice: function () { return ["Día de recuperar", "Vienes de la última noche. Duerme por la mañana sin culpa: hoy las comidas empiezan tarde a propósito. Esta noche, a la cama a una hora normal."]; } },
     { id: "noche", p: 70, cara: "dormida", cuando: function (c) { return c.t === "n"; },
-      dice: function () { return ["Noche de trabajo", "La comida fuerte es la de las " + esc(horario("n").comida) + ", antes de entrar. La de las " + esc(horario("n").cena) + " es más ligera para que al salir duermas mejor."]; } },
+      dice: function (c) {
+        var H = horario("n");
+        if (c.nm > minDia(H.comida) + 60) return ["Noche de trabajo", "Ya solo te queda la de las " + esc(H.cena) + ", la ligera. Al salir, a dormir sin comer más: el desayuno llega a las " + esc(H.desayuno) + "."];
+        return ["Noche de trabajo", "La comida fuerte es la de las " + esc(H.comida) + ", antes de entrar. La de las " + esc(H.cena) + " es más ligera para que al salir duermas mejor."]; } },
     { id: "manana-noche", p: 66, cara: "dormida", cuando: function (c) { return c.man && c.man.t === "n" && c.t !== "n" && c.h >= 16; },
       dice: function () { return ["Mañana entras de noche", "Si puedes, acuéstate más tarde hoy y duerme hasta tarde mañana. El primer turno de noche se lleva mejor sin haber madrugado."]; } },
     { id: "manana-madruga", p: 64, cara: "dormida", cuando: function (c) { return c.man && c.man.t === "m" && c.t !== "m" && c.h >= 19; },
       dice: function () { return ["Mañana madrugas", "Desayuno a las " + esc(horario("m").desayuno) + ". Cena pronto y deja preparado lo de mañana: a esa hora no se cocina."]; } },
-    { id: "tarde-noche", p: 60, cara: "dormida", cuando: function (c) { return c.t && c.t !== "n" && c.cd.ht !== "pn" && (c.h >= 23 || c.h < 5) && c.hechas < 4; },
+    { id: "tarde-noche", p: 60, cara: "dormida", cuando: function (c) { return c.t && c.t !== "n" && c.cd.ht !== "pn" && (c.h >= 23 || c.nm >= 1440) && c.hechas < 4; },
       dice: function (c) { return ["Es tarde", c.sig && c.sig.key === "cena" ? "Si aún no has cenado, algo ligero: el plato con menos hidrato o un skyr. Mejor dormir bien que cuadrar números." : "Lo que no hayas comido hoy, déjalo. Mañana el plan empieza de cero."]; } },
 
     /* — Patrones de la semana: lo que se repite — */
-    { id: "salta-patron", p: 58, cara: "avisa", cuando: function (c) { return c.masSaltada && c.saltos[c.masSaltada] >= 3; },
+    { id: "salta-patron", p: 58, cara: "avisa", cuando: function (c) { return c.masSaltada && c.saltos[c.masSaltada] >= 3 && c.con7.length >= 4; },
       dice: function (c) { var k = c.masSaltada, n = c.saltos[k]; return [SLOT_C[k] + " se te escapa", "Te has saltado " + SLOT[k] + " " + veces(n) + " en la última semana. " + (k === "desayuno" ? "Si es por falta de tiempo, cambia a un desayuno rápido en Semana." : k === "post" ? "Si es por la hora, muévela en Ajustes › Horarios; si es por el plato, cámbialo por un batido." : "Si es por el plato, cámbialo en Semana; si es por el horario, ajústalo en Ajustes.")]; } },
     { id: "fuera-mucho", p: 56, cara: "avisa", cuando: function (c) { return c.fuera7 >= 3; },
       dice: function (c) { return ["Fuera " + veces(c.fuera7) + " esta semana", (c.fueraExtra7 > 300 ? "Unas " + num(Math.round(c.fueraExtra7 / 50) * 50) + " kcal más que el plan. " : "") + "No es un problema si es puntual. Lo que mejor funciona fuera: plancha o guiso con proteína clara, guarnición de verdura y pan solo si es el hidrato del día."]; } },
-    { id: "prote-baja", p: 54, cara: "avisa", cuando: function (c) { return c.protBaja >= 3; },
+    { id: "prote-baja", p: 54, cara: "avisa", cuando: function (c) { return c.protBaja >= 3 && c.protBaja / c.llenos7 >= 0.5; },
       dice: function (c) { return ["La proteína se queda corta", c.protBaja + " de tus últimos " + c.llenos7 + " días quedaste por debajo de " + num(c.obj.p - 25) + " g (media " + g(c.protMedia) + "). Lo más fácil para subirla: un skyr extra (16 g) o un batido de whey (25 g)."]; } },
-    { id: "kcal-alta", p: 52, cara: "avisa", cuando: function (c) { return c.kcalAlta >= 3; },
+    { id: "kcal-alta", p: 52, cara: "avisa", cuando: function (c) { return c.kcalAlta >= 3 && c.kcalAlta / c.llenos7 >= 0.5; },
       dice: function (c) { return ["Vas por encima varios días", c.kcalAlta + " de los últimos " + c.llenos7 + " días has pasado de " + num(c.obj.k + 250) + " kcal. Casi siempre es lo de fuera o el aceite a ojo: pésalo una semana y lo verás."]; } },
-    { id: "racha-rota", p: 50, cara: "atenta", cuando: function (c) { return c.rachaAntes >= 3 && c.hechas < 3; },
+    { id: "racha-rota", p: 50, cara: "atenta", cuando: function (c) { return c.rachaAntes >= 3 && c.hechas < 2; },
       dice: function (c) { return ["Se cortó la racha de " + c.rachaAntes, "Ayer se quedó a medias. No pasa nada: un día suelto no deshace " + c.rachaAntes + ". Marca la siguiente y vuelves a empezar."]; } },
-    { id: "ayer-flojo", p: 48, cara: "atenta", cuando: function (c) { return c.ayer && !c.ayer.sinDatos && c.ayer.hechas + c.ayer.fuera.length <= 1 && c.hechas < 2; },
+    { id: "ayer-flojo", p: 48, cara: "atenta", cuando: function (c) { return c.ayer && !c.ayer.sinDatos && c.ayer.hechas + c.ayer.fuera.length <= 1 && c.hechas < 2 && c.rachaAntes < 3; },
       dice: function () { return ["Ayer fue un día raro", "Un día suelto no cuenta. Hoy no compenses comiendo de más: solo la siguiente comida, como estaba."]; } },
     { id: "sin-abrir", p: 46, cara: "atenta", cuando: function (c) { return c.vacios7 >= 3 && c.conDatos >= 3; },
       dice: function (c) { return ["Te he echado de menos", c.vacios7 + " días de la última semana sin nada marcado. Si comiste según el plan, márcalos en Semana: sin eso no puedo ver cómo vas."]; } },
@@ -165,15 +176,15 @@ var BRASA = (function () {
       dice: function (c) { return [c.racha + " días seguidos", "La constancia pesa más que cualquier día perfecto. Mañana, lo mismo."]; } },
     { id: "dia-cerrado", p: 40, cara: "feliz", cuando: function (c) { return c.hechas === 4; },
       dice: function (c) { return ["Día cerrado", "Las cuatro comidas marcadas" + (c.cd.com.p >= c.obj.p - 5 ? " y " + g(c.cd.com.p) + " de proteína" : "") + ". Lo difícil no es un día así, es repetirlo: mañana, el mismo plan."]; } },
-    { id: "prote-pronto", p: 38, cara: "feliz", cuando: function (c) { return c.hechas >= 2 && c.hechas < 4 && c.cd.com.p >= c.obj.p * 0.7; },
-      dice: function (c) { return ["Vas sobrado de proteína", "Llevas " + g(c.cd.com.p) + " y aún queda" + (4 - c.hechas > 1 ? "n " + (4 - c.hechas) + " comidas" : " una") + ". Hoy la cumples seguro."]; } },
+    { id: "prote-pronto", p: 38, cara: "feliz", cuando: function (c) { return c.hechas >= 2 && c.hechas < 4 && c.hoyD.reg.p >= c.obj.p * 0.75; },
+      dice: function (c) { return ["Vas sobrado de proteína", "Llevas " + g(c.hoyD.reg.p) + " y aún queda" + (4 - c.hechas > 1 ? "n " + (4 - c.hechas) + " comidas" : " una") + ". Hoy la cumples seguro."]; } },
     { id: "prote-buena-semana", p: 36, cara: "feliz", cuando: function (c) { return c.llenos7 >= 4 && c.protMedia >= c.obj.p - 10 && c.hechas < 2 && c.h < 13; },
       dice: function (c) { return ["Buena semana de proteína", "Media de " + g(c.protMedia) + " en tus últimos " + c.llenos7 + " días. Es justo lo que mantiene el músculo mientras ajustas lo demás."]; } },
 
     /* — El día de hoy — */
-    { id: "gym-pronto", p: 34, cara: "atenta", cuando: function (c) { return c.dia && c.dia.gym && c.nm < c.gymM && c.gymM - c.nm <= 120 && c.gymM >= 360; },
+    { id: "gym-pronto", p: 34, cara: "atenta", cuando: function (c) { return c.dia && c.dia.gym && c.nm < c.gymM && c.gymM - c.nm <= 120; },
       dice: function (c) { var m = c.gymM - c.nm; return ["Entrenas en " + (m < 60 ? m + " min" : m < 90 ? "una hora" : "hora y media"), c.ultima ? "Lo último fue " + SLOT[c.ultima.key] + ", así que vas con energía. Agua antes de salir." : "No has marcado nada todavía. Si vas en ayunas, una fruta o una tostada antes te hará rendir más."]; } },
-    { id: "gym-hoy", p: 32, cara: "atenta", cuando: function (c) { return c.dia && c.dia.gym && c.nm < c.gymM + 60 && c.gymM >= 360; },
+    { id: "gym-hoy", p: 32, cara: "atenta", cuando: function (c) { return c.dia && c.dia.gym && c.nm < c.gymM + 60; },
       dice: function (c) { return ["Hoy entrenas", "El desayuno lleva más hidrato para que rindas a las " + esc(c.cd.gymHora) + ". Después, el post-entreno repone y aporta proteína rápida."]; } },
     { id: "taper-disponible", p: 30, cara: "atenta", cuando: function (c) { return c.tapers.length && c.sig && (c.sig.key === "comida" || c.sig.key === "cena") && !c.taperViejo; },
       dice: function (c) { return ["Tienes " + (c.tapers.length === 1 ? "un táper" : c.tapers.length + " tápers") + " guardado" + (c.tapers.length > 1 ? "s" : ""), esc(c.tapers[0].p.n) + " sigue en la nevera. Si te apetece más que lo que toca, cámbialo al marcar la " + (c.sig.key === "comida" ? "comida" : "cena") + "."]; } },
@@ -181,7 +192,7 @@ var BRASA = (function () {
       dice: function () { return ["Te estoy conociendo", "Con unos días marcados empiezo a ver patrones: qué comida te saltas, cuándo comes fuera, si te falta proteína. Marca lo que comas y aprendo."]; } },
     { id: "descanso", p: 26, cara: "atenta", cuando: function (c) { return c.dia && !c.dia.gym; },
       dice: function () { return ["Día de descanso", "Sin gym, el hidrato se reparte entre comida y cena. La proteína no baja: es la que mantiene el músculo cuando no entrenas."]; } },
-    { id: "nota-turno", p: 24, cara: "atenta", cuando: function (c) { return c.t && TURNOS[c.t].nota && c.h < 12; },
+    { id: "nota-turno", p: 24, cara: "atenta", cuando: function (c) { return c.t && TURNOS[c.t].nota && c.nm < 720; },
       dice: function (c) { return ["Para hoy", esc(TURNOS[c.t].nota)]; } },
     { id: "siguiente", p: 10, cara: "atenta", cuando: function (c) { return c.sig; },
       dice: function (c) { return ["Lo siguiente", SLOT_C[c.sig.key] + " a las " + esc(c.sig.hora) + ": " + esc(c.sig.ref.n).toLowerCase() + ", " + g(c.sig.mac.p) + " de proteína."]; } }
@@ -189,7 +200,7 @@ var BRASA = (function () {
 
   function evaluar(c) {
     var r = [];
-    REGLAS.forEach(function (R) { try { if (R.cuando(c)) { var t = R.dice(c); r.push({ id: R.id, p: R.p, cara: R.cara, titulo: t[0], texto: t[1] }); } } catch (e) {} });
+    REGLAS.forEach(function (R) { try { if (R.cuando(c)) { var t = R.dice(c); r.push({ id: R.id, p: R.p, cara: R.cara, titulo: t[0], texto: t[1] }); } } catch (e) { if (window.console) console.warn("Brasa · regla " + R.id, e); } });
     r.sort(function (a, b) { return b.p - a.p; });
     return r;
   }
@@ -204,11 +215,15 @@ var BRASA = (function () {
       (r.length > 1 ? '<span class="b-mas">' + (r.length - 1 === 1 ? "Una cosa más" : r.length - 1 + " cosas más") + " ›</span>" : "") + "</div></div>";
   }
 
-  /* La hoja: todo lo que ve, y la lectura de la semana */
+  /* La hoja: hablar con ella, todo lo que ve y la lectura de la semana */
+  function burbuja(quien, html, extra) { return '<div class="b-msg ' + quien + (extra ? " " + extra : "") + '">' + html + "</div>"; }
+  function chipsHtml(arr) { return (arr || []).map(function (q) { return '<button class="chip"' + attrs({ a: "brasa-q", q: q }) + ">" + esc(q) + "</button>"; }).join(""); }
   function hoja() {
     var c = leer(), r = evaluar(c), nc = noche(c), top = r[0] || { cara: "atenta" };
-    var h = '<div class="b-hoja-cab">' + svg(top.cara, nc, "grande") + '<div><div class="kicker">La Brasa</div><h2>Lo que <em>veo</em></h2></div></div>';
-    h += r.map(function (x, n) { return '<div class="b-item" style="--n:' + n + '"><span class="b-pt c-' + x.cara + '"></span><div><b>' + x.titulo + "</b><p>" + x.texto + "</p></div></div>"; }).join("");
+    var h = '<div class="b-hoja-cab">' + svg(top.cara, nc, "grande") + '<div><div class="kicker">La Brasa</div><h2>Pregúnta<em>me</em></h2></div></div>';
+    h += '<div class="b-chat" id="bchat">' + burbuja("ella", r[0] ? "<b>" + r[0].titulo + ".</b> " + r[0].texto : "Pregúntame lo que quieras de tu día o tu semana.") + "</div>";
+    h += '<div class="b-form"><div class="b-sug" id="bsug">' + chipsHtml(SUGE) + '</div><div class="b-fila"><input id="bq" type="text" enterkeyhint="send" autocomplete="off" placeholder="Pregúntale algo…"><button class="b-env" aria-label="Enviar"' + attrs({ a: "brasa-enviar" }) + '><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>';
+    if (r.length > 1) h += '<details class="b-todo"><summary>Todo lo que veo ahora · ' + r.length + "</summary>" + r.map(function (x, n) { return '<div class="b-item" style="--n:' + n + '"><span class="b-pt c-' + x.cara + '"></span><div><b>' + x.titulo + "</b><p>" + x.texto + "</p></div></div>"; }).join("") + "</details>";
     /* La semana en frases */
     var f = [];
     if (c.h7.length) {
@@ -219,9 +234,229 @@ var BRASA = (function () {
       if (c.racha) f.push("racha de " + c.racha + (c.racha === 1 ? " día" : " días"));
     }
     if (f.length) h += '<div class="b-semana"><div class="kicker">Tus últimos 7 días</div><p>' + f.join(", ").replace(/^./, function (s) { return s.toUpperCase(); }) + ".</p></div>";
-    h += '<p class="nota" style="margin-top:14px">La Brasa lee lo que marcas en Hoy: comidas hechas, saltadas y de fuera, la compra, la tanda y los tápers. Cuanto más marques, mejor te lee.</p>';
+    h += '<p class="nota" style="margin-top:14px">La Brasa lee lo que marcas: comidas hechas, saltadas y de fuera, la compra, la tanda y los tápers. Todo se calcula en tu móvil, sin internet.</p>';
     return h;
   }
+  /* Una pregunta: tu burbuja, la Brasa «pensando» un momento, y su respuesta con la cara que toca */
+  function enviar(texto) {
+    var chat = document.getElementById("bchat"); texto = String(texto || "").trim();
+    if (!chat || !texto) return;
+    var inp = document.getElementById("bq"); if (inp) inp.value = "";
+    chat.insertAdjacentHTML("beforeend", burbuja("yo", esc(texto)) + burbuja("ella", "<i></i><i></i><i></i>", "pensando"));
+    var sug = document.getElementById("bsug"); if (sug) sug.innerHTML = "";
+    var r = responder(texto) || { cara: "atenta", t: "" };
+    var cab = document.querySelector(".b-hoja-cab .brasa");
+    if (cab) cab.outerHTML = svg("atenta", noche(leer()), "grande pensando");
+    chat.lastElementChild.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    setTimeout(function () {
+      var p = chat.querySelector(".pensando"); if (p) p.outerHTML = burbuja("ella", r.t, "nueva");
+      var cab2 = document.querySelector(".b-hoja-cab .brasa"); if (cab2) cab2.outerHTML = svg(r.cara, r.cara === "dormida" || noche(leer()), "grande");
+      if (sug) sug.innerHTML = chipsHtml(r.chips || SUGE.filter(function (q) { return norm(q) !== norm(texto); }).slice(0, 4));
+      if (typeof FX !== "undefined") FX.s(r.cara === "feliz" ? "check" : "toque");
+      var ult = chat.lastElementChild; if (ult) ult.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }, 380 + Math.min(500, r.t.length * 2));
+  }
+  document.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target && e.target.id === "bq") { e.preventDefault(); enviar(e.target.value); } });
 
-  return { svg: svg, leer: leer, evaluar: evaluar, tarjeta: tarjeta, hoja: hoja, reglas: REGLAS, noche: noche };
+  /* ---------- Hablar con la Brasa ----------
+     Todo se calcula aquí, en el móvil, con tus datos: sin internet y sin inventar números.
+     Cada intención es { id, si: /patrón/, r(c, q) -> { cara, t (html), chips } }. Gana la primera que encaja. */
+  function norm(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[¿?¡!.,;:]/g, " ").replace(/\s+/g, " ").trim(); }
+  function slotDe(q) {
+    q = q.replace(/(una|alguna|ninguna|otra) comida/g, "");
+    if (/post|merienda(?![- ]?cena)|batido/.test(q)) return "post";
+    if (/desayun/.test(q)) return "desayuno";
+    if (/cena|cenar|ceno/.test(q)) return "cena";
+    if (/comida|almuerz|comer hoy|como hoy/.test(q)) return "comida";
+    return null;
+  }
+  /* «mañana» como día siguiente, no «por la mañana» ni «turno de mañana» */
+  function esManana(q) { return /\bmanana\b/.test(q.replace(/(por|de|esta|a) la manana|esta manana|turno de manana/g, "")); }
+  function lista(arr) { return arr.length < 2 ? arr.join("") : arr.slice(0, -1).join(", ") + " y " + arr[arr.length - 1]; }
+  function infoComida(x, dia) {
+    var et = etiquetaComida(x, dia)[0], m = x.mac;
+    var t = "<b>" + et + " · " + esc(x.hora) + "</b>: " + esc(x.ref.n) + ". " + num(m.k) + " kcal, " + g(m.p) + " de proteína, " + g(m.c) + " de hidrato.";
+    if (x.hecho) t += " Ya la tienes marcada.";
+    else if (x.fuera) t += x.ext && x.ext.mac ? " La comes fuera y ya está calculada." : " La comes fuera y aún no está calculada.";
+    else if (x.trabajo) t += " Va en táper al trabajo" + (x.ref.batch ? ", sale de la tanda." : ".");
+    else if (x.ref.batch) t += " Sale de la tanda: solo calentar.";
+    else if (x.ref.min) t += " Son " + x.ref.min + " min de cocina.";
+    return t;
+  }
+  function dia(off) {
+    var f = sumaDias(iso(diaActivo()), off), d = deIso(f), L = lunesDe(d), i = idxDia(d);
+    return S.semanas[L] && i >= desdeDia(S.semanas[L]) ? { f: f, d: d, L: L, i: i, cd: comidasDia(L, i) } : { f: f, d: d, L: L, i: i, cd: null };
+  }
+  function mejorRacha() {
+    var best = 0, n = 0, f = sumaDias(iso(diaActivo()), -120);
+    for (var k = 0; k <= 120; k++) { if (diaCompleto(f)) { n++; if (n > best) best = n; } else n = 0; f = sumaDias(f, 1); }
+    return best;
+  }
+  var SUGE = ["¿Qué me toca ahora?", "¿Cuánta proteína me falta?", "¿Qué ceno?", "¿Cómo voy esta semana?", "¿Qué hay mañana?", "Me he saltado una comida", "Voy a comer fuera", "Tengo hambre"];
+
+  var INTENCIONES = [
+    { id: "saludo", si: /^(hola|buenas|hey|ey|que tal|buenos dias|buenas tardes|buenas noches)\b/, r: function (c) {
+      var top = evaluar(c)[0];
+      return { cara: "feliz", t: "¡Hola! " + (top ? "Lo más importante ahora: <b>" + top.titulo + "</b>. " + top.texto : "Todo en orden por aquí."), chips: ["¿Qué me toca ahora?", "¿Cómo voy esta semana?"] };
+    } },
+    { id: "ayuda", si: /(que sabes|que puedes|ayuda|como funcionas|quien eres|que eres)/, r: function () {
+      return { cara: "feliz", t: "Soy la Brasa. Leo lo que marcas en la app y te respondo con tus números: lo que te toca, la proteína y las kcal que llevas, la compra, la tanda, tus tápers, el día de mañana y cómo va tu semana. Si te saltas una comida o comes fuera, te digo cómo cuadrarlo. Todo se calcula en tu móvil.", chips: SUGE.slice(0, 4) };
+    } },
+    { id: "salto", si: /(me (he )?salt|no (he )?(comido|desayunado|cenado|merendado|tomado)|se me (ha )?pasad|no me (he )?dado tiempo)/, r: function (c, q) {
+      if (!c.cd) return null;
+      var k = slotDe(q), x = null;
+      if (k) c.cd.lista.forEach(function (y) { if (y.key === k) x = y; });
+      if (!x && c.atrasadas.length) x = c.atrasadas[0];
+      if (!x) return { cara: "atenta", t: "¿Cuál te has saltado? Dímelo así: «me he saltado la comida».", chips: ["Me he saltado el desayuno", "Me he saltado la comida", "Me he saltado el post", "Me he saltado la cena"] };
+      var fem = x.key === "comida" || x.key === "cena";
+      if (x.hecho) return { cara: "atenta", t: "En Hoy, " + SLOT[x.key] + " está marcad" + (fem ? "a" : "o") + " como hech" + (fem ? "a" : "o") + ". Si no te " + (fem ? "la" : "lo") + " comiste, desmárca" + (fem ? "la" : "lo") + " para que los números cuadren." };
+      /* Solo cuentan las que aún están a tiempo, no las que ya pasaron sin marcar */
+      var resto = c.cd.lista.filter(function (y) { return !y.hecho && !y.fuera && y !== x && minDia(y.hora) > minDia(x.hora) && minDia(y.hora) + 75 >= c.nm; });
+      var t = "Sin " + SLOT[x.key] + " pierdes unos <b>" + g(x.mac.p) + " de proteína</b> y " + num(x.mac.k) + " kcal. ";
+      if (x.mac.p >= 20) t += resto.length ? "No " + (fem ? "la" : "lo") + " metas enter" + (fem ? "a" : "o") + " en la siguiente: añade solo proteína. Un skyr (16 g) o un batido de whey (25 g) con " + SLOT[resto[0].key] + " lo arregla." : "A estas horas no merece la pena recuperarl" + (fem ? "a" : "o") + " enter" + (fem ? "a" : "o") + ": un skyr o un batido si te apetece, y mañana normal.";
+      else t += "Es poca cosa: sigue el plan como está.";
+      if (x.key === "post" && c.dia && c.dia.gym) t += " Si es por la hora del post, puedes moverla en Ajustes › Horarios.";
+      if (c.saltos[x.key] >= 2) t += " Ojo: es la " + (c.saltos[x.key] + 1) + "ª vez en una semana que se te escapa " + SLOT[x.key] + ".";
+      return { cara: "avisa", t: t, chips: ["¿Cuánta proteína me falta?", "¿Qué me toca ahora?"] };
+    } },
+    { id: "fuera", si: /(fuera|restaurante|menu del dia|\bbar\b|pedir|pedido|glovo|just eat|burger|hamburguesa|pizza|kebab|sushi|me invitan)/, r: function (c) {
+      var t = "Para que cuadre: en Hoy, abre esa comida y pulsa <b>No la cocino yo</b>; luego cuéntale a Claude qué comiste y el resto del día se reajusta solo. ";
+      t += "Para elegir: proteína clara (plancha, guiso, pescado, pollo), verdura o ensalada de guarnición, y pan o patatas solo si es el hidrato de esa comida. Lo que más descuadra: fritos, salsas y el postre.";
+      if (c.fuera7 >= 2) t += " Llevas " + veces(c.fuera7) + " fuera esta semana" + (c.fueraExtra7 > 300 ? ", unas " + num(Math.round(c.fueraExtra7 / 50) * 50) + " kcal de más" : "") + ".";
+      if (c.tapers.length === 0 && c.cd) { var ref = null; c.cd.lista.forEach(function (x) { if (!ref && !x.hecho && x.ref.batch) ref = x; }); if (ref) t += " Si el plato de hoy ya estaba hecho, al marcar fuera te lo guardo como táper para otro día."; }
+      return { cara: "atenta", t: t };
+    } },
+    { id: "hambre", si: /(hambre|picar|antojo|ansiedad|me apetece algo|algo dulce)/, r: function (c) {
+      if (!c.cd) return null;
+      var rk = c.obj.k ? c.obj.k - c.cd.tot.k : 0, t;
+      var falta = c.sig ? minDia(c.sig.hora) - c.nm : 0;
+      t = !c.sig ? "" : falta > 75 ? "Lo siguiente es " + SLOT[c.sig.key] + " a las " + esc(c.sig.hora) + ". Si es hambre de verdad, adelántal" + (c.sig.key === "comida" || c.sig.key === "cena" ? "a" : "o") + ": mejor eso que picar. " : "Queda poco para " + SLOT[c.sig.key] + " (" + esc(c.sig.hora) + "): aguanta un poco y no piques. ";
+      if (rk > 150) t += "Hoy te sobran unas " + num(rk) + " kcal en el plan: una fruta o un skyr caben sin problema.";
+      else t += "El plan de hoy ya cubre tus kcal. Si es hambre de verdad, tira de lo que llena y apenas suma: skyr, pepino, tomate, una infusión o un caldo.";
+      if (c.dia && c.dia.gym && c.nm < c.gymM + 120 && c.nm > c.gymM) t += " Has entrenado hace poco: es normal tener más hambre.";
+      return { cara: "atenta", t: t };
+    } },
+    { id: "proteina", si: /(prote|proteina)/, r: function (c) {
+      if (!c.cd) return null;
+      var lleva = c.hoyD.reg.p, falta = Math.max(0, c.obj.p - lleva), queda = 0, atr = 0;
+      /* Lo que queda por delante, separado de lo que ya pasó sin marcar (puede que lo comieras y no lo marcaras) */
+      c.cd.lista.forEach(function (x) { if (x.hecho || (x.fuera && x.ext && x.ext.mac)) return; if (c.atrasadas.indexOf(x) >= 0) atr += x.mac.p; else queda += x.mac.p; });
+      var t = "Llevas <b>" + g(lleva) + "</b> de " + c.obj.p + ". ";
+      if (falta <= 5) t += "Proteína cumplida por hoy.";
+      else {
+        t += "Te faltan " + g(falta) + ". ";
+        if (queda) t += "Lo que te queda por delante suma " + g(queda) + (lleva + queda >= c.obj.p - 5 ? ": llegas sin hacer nada más." : ", así que te quedarías en " + g(lleva + queda) + "." + (c.obj.p - lleva - queda <= 45 ? " Un skyr (16 g) o un batido (25 g) lo cierra." : atr ? "" : " Hoy no llegas: no intentes meterla de golpe, mañana normal."));
+        if (atr) t += " Además tienes " + lista(c.atrasadas.map(function (x) { return SLOT[x.key]; })) + " sin marcar (" + g(atr) + "): si las comiste, márcalas y el número sube.";
+      }
+      if (c.cd.pendiente) t += " Ojo: hay una comida de fuera sin calcular que no cuenta todavía.";
+      if (c.protMedia != null) t += c.llenos7 === 1 ? " El último día que registraste entero hiciste " + g(c.protMedia) + "." : " Tu media en los " + c.llenos7 + " días completos de esta semana: " + g(c.protMedia) + ".";
+      return { cara: falta <= 5 ? "feliz" : "atenta", t: t };
+    } },
+    { id: "macros", si: /(caloria|kcal|hidrato|carbo|grasa|macros)/, r: function (c, q) {
+      if (!c.cd) return null;
+      var co = c.cd.com, t = c.cd.tot, hc = carbsObjetivo();
+      var r = "Marcado hasta ahora: " + num(co.k) + " kcal, " + g(co.p) + " de proteína, " + g(co.c) + " de hidrato y " + g(co.f) + " de grasa. ";
+      r += "El día entero, según el plan: " + num(t.k) + " kcal (objetivo " + num(c.obj.k) + "), " + g(t.c) + " de hidrato (" + num(hc) + ") y " + g(t.f) + " de grasa (" + c.obj.f + ").";
+      if (c.obj.k && t.k > c.obj.k + 150) r += " Hoy vas por encima por lo de fuera; ya he recortado lo que queda.";
+      if (/hidrato|carbo/.test(q) && c.dia) r += c.dia.gym ? " Como entrenas, el hidrato se carga en el desayuno y el post." : " Sin gym, el hidrato se reparte entre comida y cena.";
+      return { cara: "atenta", t: r };
+    } },
+    { id: "manana", si: /./, test: function (q) { return esManana(q); }, r: function (c, q) {
+      var m = dia(1);
+      if (!m.cd) return { cara: "atenta", t: "Mañana aún no está planificado. Elige tu turno de la semana que viene y te lo monto.", chips: ["¿Cómo voy esta semana?"] };
+      var k = slotDe(q), T = TURNOS[m.cd.dia.t];
+      if (k) { var x = null; m.cd.lista.forEach(function (y) { if (y.key === k) x = y; }); if (x) return { cara: "atenta", t: "Mañana · " + infoComida(x, m.cd.dia) }; }
+      var t = "Mañana, " + DIAS[m.i].toLowerCase() + ": " + (m.cd.dia.t === "l" ? "día libre" : "turno de " + T.n.toLowerCase()) + (m.cd.dia.gym ? ", gym a las " + esc(m.cd.gymHora) : ", sin gym") + ".<br>";
+      t += m.cd.lista.map(function (x) { return esc(x.hora) + " · " + esc(x.ref.n); }).join("<br>");
+      var pm = paraManana(c.d); if (pm.length) t += "<br><br>Esta noche: " + pm.map(esc).join(" ");
+      return { cara: m.cd.dia.t === "n" ? "dormida" : "atenta", t: t };
+    } },
+    { id: "slot", si: /(desayun|post|merienda|comida|cena|ceno|ceno|como hoy|que como)/, r: function (c, q) {
+      if (!c.cd) return null;
+      var k = slotDe(q) || (c.sig && c.sig.key), x = null;
+      c.cd.lista.forEach(function (y) { if (y.key === k) x = y; });
+      if (!x) return null;
+      return { cara: "atenta", t: infoComida(x, c.dia), chips: ["¿Qué hay mañana?", "¿Cuánta proteína me falta?"] };
+    } },
+    { id: "ahora", si: /(toca|ahora|siguiente|proxima|que hago|que me toca)/, r: function (c) {
+      if (!c.cd) return null;
+      if (c.atrasadas.length) return { cara: "avisa", t: "Antes: tienes " + lista(c.atrasadas.map(function (x) { return SLOT[x.key]; })) + " sin marcar. " + (c.sig ? "Lo siguiente: " + infoComida(c.sig, c.dia) : ""), chips: ["Me he saltado una comida"] };
+      if (!c.sig) return { cara: "feliz", t: "Nada más por hoy. " + (c.hechas === 4 ? "Día cerrado." : "Lo que falta ya pasó de hora.") };
+      return { cara: "atenta", t: infoComida(c.sig, c.dia) };
+    } },
+    { id: "semana", si: /(semana|como voy|resumen|que tal voy|progreso|balance)/, r: function (c) {
+      if (!c.h7.length) return { cara: "atenta", t: "Todavía no tengo días anteriores que leer. Marca lo que comas y en unos días te hago el resumen." };
+      var t = "En tus últimos " + c.h7.length + " días: <b>" + c.completos7 + " con el plan hecho</b>";
+      if (c.vacios7) t += ", " + c.vacios7 + " sin nada marcado";
+      t += ". ";
+      if (c.protMedia != null) t += (c.llenos7 === 1 ? "Proteína de " + g(c.protMedia) + " en el único día que registraste entero" : "Proteína media de " + g(c.protMedia) + " en los " + c.llenos7 + " días registrados enteros") + " (objetivo " + c.obj.p + "). ";
+      if (c.fuera7) t += "Comiste fuera " + veces(c.fuera7) + ". ";
+      if (c.masSaltada && c.saltos[c.masSaltada] >= 2) t += "La que más se te escapa es " + SLOT[c.masSaltada] + " (" + veces(c.saltos[c.masSaltada]) + "). ";
+      t += c.racha ? "Racha actual: " + c.racha + (c.racha === 1 ? " día." : " días.") : "Sin racha ahora mismo: empieza hoy.";
+      var top = evaluar(c).filter(function (r) { return r.p >= 46 && r.p <= 58; })[0];
+      if (top) t += "<br><br><b>" + top.titulo + ".</b> " + top.texto;
+      return { cara: c.completos7 >= 5 ? "feliz" : "atenta", t: t };
+    } },
+    { id: "racha", si: /(racha|seguidos|constancia)/, r: function (c) {
+      var b = mejorRacha();
+      return { cara: c.racha >= 3 ? "feliz" : "atenta", t: (c.racha ? "Llevas <b>" + (c.racha === 1 ? "1 día" : c.racha + " días seguidos") + "</b>." : "Ahora mismo no tienes racha.") + (b > c.racha ? " Tu mejor marca de los últimos meses: " + (b === 1 ? "1 día" : b + " días") + "." : c.racha ? " Es tu mejor marca de los últimos meses." : "") + " Cuenta un día cuando marcas 3 de las 4 comidas." };
+    } },
+    { id: "compra", si: /(compra|super|mercadona|lista|comprar)/, r: function (c) {
+      var L = c.L, sig = sumaDias(L, 7), out = [];
+      [sig, L].forEach(function (w) {
+        if (!S.semanas[w]) return;
+        var inf = infoCompra(w), lc = listaCompra(w) || [], q = lc.filter(function (x) { return !x.desp && !x.ok && x.compra > 0; });
+        if (inf.compra < c.hoy && !q.length) return;
+        out.push((w === L ? "Esta semana" : "La semana que viene") + ": compra el " + DIAS[idxDia(deIso(inf.compra))].toLowerCase() + " " + fechaCorta(inf.compra) + (inf.compraHora ? " · " + esc(inf.compraHora) : "") + ". " + (q.length ? q.length + " productos sin marcar: " + q.slice(0, 6).map(function (x) { return esc(x.a.n).toLowerCase(); }).join(", ") + (q.length > 6 ? "…" : ".") : "Lista marcada entera."));
+      });
+      return { cara: "atenta", t: out.length ? out.join("<br><br>") : "No tienes compra pendiente." };
+    } },
+    { id: "tanda", si: /(tanda|cocinar|batch|preparar|cocino)/, r: function (c) {
+      var tn = c.sem ? tandaSemana(c.L) : null;
+      if (!tn || !tn.lotes.length) return { cara: "atenta", t: "Esta semana no hay tanda." };
+      var st = S.tanda[c.L] || {}, pend = tn.lotes.filter(function (l) { return !st[l.p.id]; });
+      return { cara: pend.length ? "avisa" : "feliz", t: "Tanda del " + fechaCorta(tn.info.prep) + ": " + tn.lotes.map(function (l) { return esc(l.p.n) + " (" + l.raciones.length + ")"; }).join(", ") + ". " + (pend.length ? pend.length + " sin hacer todavía." : "Hecha entera.") };
+    } },
+    { id: "taper", si: /(taper|tupper|nevera|congelador|sobras)/, r: function (c) {
+      var t = c.tapers.length ? "Tienes " + c.tapers.map(function (tp) { return esc(tp.p.n) + " (" + (tp.dias === 0 ? "de hoy" : tp.dias === 1 ? "de ayer" : "de hace " + tp.dias + " días") + ")"; }).join(", ") + "." + (c.taperViejo ? " El de " + c.taperViejo.dias + " días, " + (c.taperViejo.dias >= 4 ? "mejor tíralo." : "gástalo hoy.") : "") : "No tienes tápers guardados.";
+      var sc = sacarCongelador(c.d); if (sc.length) t += " Esta noche pasa a la nevera: " + sc.map(function (x) { return esc(x.p.n).toLowerCase(); }).join(", ") + ".";
+      return { cara: c.taperViejo ? "avisa" : "atenta", t: t };
+    } },
+    { id: "gym", si: /(gym|gimnasio|entreno|entrenar|entrenamiento|pesas)/, r: function (c) {
+      if (!c.dia) return null;
+      if (!c.dia.gym) return { cara: "atenta", t: "Hoy no entrenas. El hidrato baja un poco y se reparte entre comida y cena; la proteína se queda igual." };
+      var t = "Hoy entrenas a las <b>" + esc(c.cd.gymHora) + "</b>. ";
+      if (c.nm < c.gymM) t += "Antes va " + SLOT[c.cd.lista[0].key] + ", con más hidrato para rendir. Después, el post-entreno: " + (c.post ? esc(c.post.ref.n).toLowerCase() + ", " + g(c.post.mac.p) + " de proteína." : "");
+      else if (!c.post || c.post.hecho) t += "Post-entreno hecho. Bien.";
+      else if (c.nm > c.gymM + 75) t += "El post-entreno (" + esc(c.post.ref.n).toLowerCase() + ") no lo veo marcado. Si lo tomaste, márcalo.";
+      else t += "Ahora toca el post-entreno: " + esc(c.post.ref.n).toLowerCase() + ", " + g(c.post.mac.p) + " de proteína.";
+      return { cara: "atenta", t: t };
+    } },
+    { id: "turno", si: /(turno|horario|trabajo|noche|dormir|sueno)/, r: function (c) {
+      if (!c.dia) return null;
+      var T = TURNOS[c.t], H = horario(c.cd.ht);
+      var t = (c.t === "l" ? "Hoy libras" : "Hoy turno de " + T.n.toLowerCase()) + ". Horario de comidas: " + c.cd.lista.map(function (x) { return SLOT[x.key].replace(/^(el|la) /, "") + " " + esc(x.hora); }).join(", ") + ".";
+      if (c.t === "n") t += " La fuerte es antes de entrar; la de madrugada, ligera.";
+      if (c.man && c.man.t !== c.t) t += " Mañana cambias a " + (c.man.t === "l" ? "libre" : TURNOS[c.man.t].n.toLowerCase()) + ".";
+      return { cara: c.t === "n" ? "dormida" : "atenta", t: t };
+    } },
+    { id: "gracias", si: /(gracias|genial|perfecto|vale|ok\b|guay|crack)/, r: function () { return { cara: "feliz", t: "Para eso estoy. 🔥" }; } }
+  ];
+
+  function responder(texto) {
+    var q = norm(texto), c = leer();
+    if (!q) return null;
+    /* «Hola, ¿qué ceno?» responde a la pregunta; «hola» a secas, saluda */
+    var resto = q.replace(/^(hola|buenas( tardes| noches)?|buenos dias|hey|ey|que tal)\b\s*/, "");
+    if (resto && resto !== q) q = resto;
+    for (var n = 0; n < INTENCIONES.length; n++) {
+      var it = INTENCIONES[n];
+      if (it.test ? !it.test(q) : !it.si.test(q)) continue;
+      try { var r = it.r(c, q); if (r) { r.id = it.id; return r; } } catch (e) { if (window.console) console.warn("Brasa · " + it.id, e); }
+    }
+    if (!c.cd) return { cara: "atenta", t: "Aún no tienes la semana montada. Elige tu turno en Hoy y empiezo a leerte.", id: "nada" };
+    return { cara: "atenta", id: "nada", t: "Eso no lo sé leer todavía. Pregúntame por tu día, la proteína, lo que te toca, mañana, la compra, la tanda, los tápers o cómo va tu semana.", chips: SUGE.slice(0, 4) };
+  }
+
+  return { enviar: enviar, responder: responder, sugerencias: SUGE, norm: norm, svg: svg, leer: leer, evaluar: evaluar, tarjeta: tarjeta, hoja: hoja, reglas: REGLAS, noche: noche };
 })();
