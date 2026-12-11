@@ -1,253 +1,367 @@
 /* La Brasa de compañía: vive encima de las tarjetas, en todas las pestañas.
-   Se sienta en el borde de una tarjeta visible y se mueve con ella al hacer scroll.
-   Cuando su tarjeta se va de la pantalla, baja trepando por el lateral o salta a otra.
-   Quieta, pasea, mira a los lados y da algún bote. Tocarla abre el chat. */
+
+   Anclaje: va dentro de la página (posición absoluta en coordenadas del documento), así que al hacer scroll
+   se mueve con el propio scroll del sistema, clavada a su tarjeta, sin tirones. Solo se recoloca si su tarjeta
+   se mueve por su cuenta (animaciones, desplegables) o cuando decide cambiar de sitio, y eso solo cuando
+   el scroll va despacio: con scroll rápido se queda agarrada.
+
+   Físicas: muelles amortiguados para aplastarse, estirarse e inclinarse; saltos balísticos con gravedad
+   (la duración sale de la altura); al hacer scroll el cuerpo tiene inercia y rebota, con los pies quietos.
+
+   Movimiento: si su tarjeta se va, baja o sube trepando por el lateral hasta la de al lado, o salta a otra.
+   Si una tarjeta ocupa toda la pantalla, se agarra a su lateral y va escalando según bajas.
+   Quieta: pasea, se asoma al borde, mira, bota, baila, bosteza. Cuánto y cómo depende de su energía,
+   que sale de lo que has dormido o, sin datos de Salud, de las horas que llevas despierto por tu turno. */
 var COMPA = (function () {
-  var SEL = ".hero, .aviso, .consejo, .card, .lista, details.aj, .meal";
-  var TAM = 62;               /* lado del dibujo; el cuerpo mide la mitad */
-  var el, fig, cara = "", noche = null, rm = false;
-  var S0 = {
-    modo: "oculta",           /* oculta | sentada | anda | salta | trepa | colgada */
-    perch: null, fx: .78,     /* tarjeta y posición a lo largo de su borde (0-1) */
-    x: -99, y: -99, rot: 0, dir: -1,
-    t0: 0, dur: 0, de: null, a: null, fxA: 0, ruta: null,
-    sq: 0, vs: 0, ultY: 0, ultT: 0, quietaDesde: 0, prox: 0
-  };
-  var st = S0, raf = 0, vivo = false;
+  var SEL = [".hero", ".aviso", ".consejo", ".card", ".lista", "details.aj", ".meal"];
+  var SELV = SEL.map(function (s) { return "#view " + s; }).join(", "), SELP = SEL.join(", ");
+  var T = 62, PIE = 15.5;
+  var capa, el, pop, fig, rm = false, vivo = false, raf = 0, prox = 0, sondeo = 0;
+  var an = { cara: "atenta", pal: "", vel: 1, en: 0.6 }, cara = null, pal = null, tmp = null, tmpHasta = 0;
+  var st = { modo: "oculta", perch: null, fx: 0.8, lado: 1, off: 0, x: -400, y: -400, rot: 0, segs: [], seg: null, t0: 0, dest: null, alFinal: null };
+  var sq = { x: 0, v: 0, o: 0 }, inc = { x: 0, v: 0, o: 0 }, alto = { x: 0, v: 0, o: 0 };
+  var scr = { y: 0, v: 0, mov: -1e9 }, ojo = { x: 0, y: 0, px: null, py: null }, tPrev = 0;
 
-  function ahoraMs() { return performance.now(); }
-  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-  function ease(t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+  function now() { return performance.now(); }
+  function cl(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function eio(u) { return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+  function grav() { return 0.0042 * an.vel * an.vel; }
 
-  /* La franja donde puede estar: bajo el borde de arriba y encima de las pestañas */
+  /* ---------- Geometría ---------- */
+  function dr(e) { var r = e.getBoundingClientRect(); return { l: r.left + scrollX, r: r.right + scrollX, t: r.top + scrollY, b: r.bottom + scrollY, w: r.width, vt: r.top, vb: r.bottom }; }
   function banda() {
-    var tabs = document.querySelector(".tabs"), abajo = tabs ? tabs.getBoundingClientRect().top - 10 : innerHeight - 90;
-    var br = document.getElementById("barra"), arriba = br && br.classList.contains("on") ? br.getBoundingClientRect().bottom : 12;
-    return { arr: arriba, aba: abajo };
+    var tabs = document.querySelector(".tabs"), br = document.getElementById("barra");
+    return { arr: br && br.classList.contains("on") ? br.getBoundingClientRect().bottom : 12, aba: tabs ? tabs.getBoundingClientRect().top - 10 : innerHeight - 90 };
   }
-  function visible(r, b) { return r.top > b.arr + 34 && r.top < b.aba - 24 && r.width > 120; }
+  function enBanda(vt, b) { return vt > b.arr + 40 && vt < b.aba - 24; }
+  function anidada(e) { return e.parentElement && e.parentElement.closest(SELP); }
+  function todas() { return Array.prototype.filter.call(document.querySelectorAll(SELV), function (e) { return !anidada(e) && e.getBoundingClientRect().width > 120; }); }
+  function candidatos(b) { return todas().map(function (e) { return { e: e, d: dr(e) }; }).filter(function (o) { return enBanda(o.d.vt, b); }); }
+  function contenedor(b) { var k = null; todas().forEach(function (e) { var r = e.getBoundingClientRect(); if (!k && r.top < b.arr + 60 && r.bottom > b.aba - 40) k = e; }); return k; }
+  function margen(d) { return Math.min(26, d.w * 0.1); }
+  /* Punto (centro del dibujo) para estar de pie sobre el borde de arriba, a la altura fx (0-1; fuera de eso, hasta las esquinas) */
+  function arriba(e, fx) { var d = dr(e), m = margen(d); return { x: d.l + m + (d.w - 2 * m) * fx, y: d.t - PIE + 1.5 }; }
+  function fxDeX(e, x) { var d = dr(e), m = margen(d); return (x - d.l - m) / (d.w - 2 * m); }
+  function fxEsquina(e, lado) { var d = dr(e), m = margen(d); return lado > 0 ? (d.w - m) / (d.w - 2 * m) : -m / (d.w - 2 * m); }
+  function esqX(e, lado) { var d = dr(e); return lado > 0 ? d.r : d.l; }
+  /* Agarrada al lateral: el cuerpo pisa el borde (los márgenes de la pantalla no dan para ir por fuera) */
+  function ladoX(e, lado) { return esqX(e, lado) - lado * 2; }
 
-  function candidatos() {
-    var b = banda(), out = [];
-    document.querySelectorAll("#view " + SEL.split(", ").join(", #view ")).forEach(function (e) {
-      if (e.parentElement && e.parentElement.closest(SEL)) return;    /* nada de tarjetas dentro de tarjetas */
-      var r = e.getBoundingClientRect();
-      if (visible(r, b)) out.push({ e: e, r: r });
-    });
-    return out;
+  /* ---------- Pintar ---------- */
+  function mirar(x, y) { ojo.x = x; ojo.y = y; }
+  function pinta() {
+    el.style.transform = "translate3d(" + (st.x - T / 2).toFixed(2) + "px," + (st.y - T / 2).toFixed(2) + "px,0) rotate(" + st.rot.toFixed(2) + "deg)";
+    var s = cl(sq.x, -0.35, 0.4);
+    fig.style.transform = "translateY(" + alto.x.toFixed(2) + "px) rotate(" + inc.x.toFixed(2) + "deg) scale(" + (1 + s * 0.8).toFixed(3) + "," + (1 - s).toFixed(3) + ")";
+    if (ojo.x !== ojo.px || ojo.y !== ojo.py) { ojo.px = ojo.x; ojo.py = ojo.y; el.style.setProperty("--mx", ojo.x * 2.4 + "px"); el.style.setProperty("--my", ojo.y * 2.4 + "px"); }
   }
-
-  /* Punto donde se apoya: el centro del cuerpo, justo encima del borde de la tarjeta */
-  function puntoEn(e, fx) {
-    var r = e.getBoundingClientRect(), m = Math.min(28, r.width * .12);
-    return { x: r.left + m + (r.width - 2 * m) * fx, y: r.top - TAM * .22, r: r };
+  function ponerCara() {
+    var c = tmp && now() < tmpHasta ? tmp : an.cara;
+    if (c !== cara || an.pal !== pal) { cara = c; pal = an.pal; fig.innerHTML = BRASA.svg(c, pal); }
   }
+  function caraUnRato(c, ms) { tmp = c; tmpHasta = now() + ms; ponerCara(); setTimeout(ponerCara, ms + 30); }
 
-  function colocar(x, y, rot, sx, sy) {
-    st.x = x; st.y = y;
-    el.style.transform = "translate3d(" + (x - TAM / 2).toFixed(1) + "px," + (y - TAM / 2).toFixed(1) + "px,0) rotate(" + (rot || 0).toFixed(1) + "deg)";
-    fig.style.transform = "scale(" + (sx || 1).toFixed(3) + "," + (sy || 1).toFixed(3) + ")";
-  }
+  /* ---------- Muelles ---------- */
+  function muelle(m, w, z, dt) { var a = -w * w * (m.x - m.o) - 2 * z * w * m.v; m.v += a * dt; m.x += m.v * dt; }
+  function quietos() { return [sq, inc, alto].every(function (m) { return Math.abs(m.x - m.o) < 0.003 && Math.abs(m.v) < 0.0003; }); }
 
-  function mirar(dx, dy) { el.style.setProperty("--mx", dx * 2.4 + "px"); el.style.setProperty("--my", (dy || 0) * 2.4 + "px"); }
-
-  /* ---------- Decidir a dónde va ---------- */
-  function elegir(desdeY) {
-    var c = candidatos(); if (!c.length) return null;
-    var b = banda(), centro = (b.arr + b.aba) * .42;
-    c.forEach(function (o) { o.d = Math.abs(o.r.top - (desdeY == null ? centro : desdeY)) + Math.random() * 60 - (o.e.classList.contains("brasa-c") ? 220 : 0); });
-    c.sort(function (a, z) { return a.d - z.d; });
-    return c[0];
-  }
-
-  function irA(dest, fx) {
-    var de = { x: st.x, y: st.y }, pr = st.perch;
-    st.perch = dest.e; st.fxA = fx;
-    var a = puntoEn(dest.e, fx), dy = a.y - de.y, dx = a.x - de.x;
-    st.dir = dx > 0 ? 1 : -1;
-    /* Si la nueva está justo encima o debajo de la suya, trepa por el lateral; si no, salta */
-    var vecina = pr && pr.isConnected && Math.abs(dy) < innerHeight * .55 && Math.abs(dy) > 30 && Math.random() < .75;
-    if (vecina && !rm) {
-      var rp = pr.getBoundingClientRect(), lado = (de.x > rp.left + rp.width / 2) ? 1 : -1;
-      st.modo = "trepa"; st.lado = lado; st.de = de; st.t0 = ahoraMs();
-      st.dur = 260 + Math.abs(dy) * 1.6; st.ruta = { pr: pr };
-    } else {
-      st.modo = "salta"; st.de = de; st.t0 = ahoraMs();
-      st.dur = rm ? 1 : clamp(420 + Math.hypot(dx, dy) * .5, 450, 820);
+  /* ---------- Movimientos (segmentos que se encadenan) ---------- */
+  function mover(segs, dest, alFinal) { st.segs = segs; st.seg = null; st.dest = dest || null; st.alFinal = alFinal || null; st.modo = "mueve"; despierta(); }
+  function parar() { st.segs = []; st.seg = null; st.dest = null; st.alFinal = null; sq.o = 0; inc.o = 0; alto.o = 0; }
+  function correSegs(t, dt) {
+    if (st.dest && !st.dest.isConnected) { parar(); st.modo = "sentada"; st.perch = null; return; }
+    if (!st.seg) {
+      st.seg = st.segs.shift();
+      if (!st.seg) { var f = st.alFinal; st.alFinal = null; st.dest = null; if (st.modo === "mueve") st.modo = "sentada"; if (f) f(); return; }
+      st.t0 = t; if (st.seg.ini) st.seg.ini();
     }
-    despierta();
+    var s = st.seg, u = rm || !(s.dur > 0) ? 1 : cl((t - st.t0) / s.dur, 0, 1);
+    s.paso(u, dt);
+    if (u >= 1) { if (s.fin) s.fin(); st.seg = null; }
+  }
+  function quieto(ms, alIni) { return { dur: ms, ini: alIni, paso: function () {} }; }
+  function caminar(e, fxB, rapido) {
+    var fxA, dir;
+    return {
+      ini: function () {
+        fxA = fxDeX(e, st.x); var d = dr(e);
+        this.dur = Math.max(140, Math.abs(fxB - fxA) * (d.w - 2 * margen(d)) / ((rapido ? 0.2 : 0.085) * an.vel));
+        dir = fxB > fxA ? 1 : -1; mirar(dir * 3, 0); inc.o = dir * (rapido ? 9 : 6);
+      },
+      paso: function (u) {
+        var fx = lerp(fxA, fxB, eio(u)), p = arriba(e, fx), n = Math.max(1, Math.round(this.dur / 170));
+        st.x = p.x; st.y = p.y; st.rot = 0; st.fx = fx;
+        alto.x = -Math.abs(Math.sin(u * Math.PI * n)) * 3.2; alto.v = 0;
+      },
+      fin: function () { inc.o = 0; alto.o = 0; mirar(0, 0); }
+    };
+  }
+  function agacharse(ms) { return { dur: ms, ini: function () { sq.o = 0.2; }, paso: function () {}, fin: function () { sq.o = 0; sq.v -= 0.006; } }; }
+  /* Salto balístico: aceleración constante, el punto más alto unos píxeles por encima del más alto de los dos extremos.
+     destFn da el destino en vivo (si la tarjeta se mueve mientras vuela, la sigue) */
+  function vuelo(destFn, rotDest, alAterrizar) {
+    var P0, H;
+    return {
+      ini: function () {
+        var vy0 = st.y - scrollY; if (vy0 < -T) st.y = scrollY - T; if (vy0 > innerHeight + T) st.y = scrollY + innerHeight + T;
+        P0 = { x: st.x, y: st.y, r: st.rot }; var p1 = destFn(), D = p1.y - P0.y;
+        var h = (40 + Math.min(60, Math.abs(p1.x - P0.x) * 0.15)) * an.vel, A = P0.y - Math.min(P0.y, p1.y) + h, B = 8 * D + 16 * A;
+        H = (B + Math.sqrt(Math.max(0, B * B - 64 * D * D))) / 32;
+        this.dur = Math.sqrt(8 * H / grav());
+        if (H > 120 && an.cara !== "dormida" && an.cara !== "cansada") caraUnRato("sorpresa", this.dur * 0.6);
+      },
+      paso: function (u) {
+        var p1 = destFn(), D = p1.y - P0.y;
+        st.x = lerp(P0.x, p1.x, u); st.y = P0.y + D * u - 4 * H * u + 4 * H * u * u; st.rot = lerp(P0.r, rotDest, eio(u));
+        var vy = (D - 4 * H + 8 * H * u) / this.dur, vx = (p1.x - P0.x) / this.dur;
+        sq.o = -cl(Math.sqrt(vx * vx + vy * vy) * 0.12, 0, 0.22); inc.o = cl(vx * 30, -22, 22);
+        mirar(cl(vx * 8, -3, 3), cl(vy * 4, -3, 3)); this.vy = vy;
+      },
+      fin: function () {
+        sq.o = 0; inc.o = 0; mirar(0, 0);
+        sq.v += Math.min(0.008, 0.002 + Math.max(0, this.vy) * 0.005);
+        if (alAterrizar) alAterrizar();
+      }
+    };
+  }
+  function salto(destFn, rotDest, alAterrizar) { return [agacharse(130 / Math.sqrt(an.vel)), vuelo(destFn, rotDest, alAterrizar)]; }
+  /* Doblar una esquina: de estar de pie arriba a agarrada al lateral, o al revés */
+  function esquina(de, a, rotA, rotB) {
+    var A, B;
+    return {
+      dur: 300 / an.vel,
+      ini: function () { A = de(); B = a(); },
+      paso: function (u) {
+        var s = eio(u), b = a(); B = b;
+        st.x = lerp(A.x, B.x, s) + ((rotA || rotB) > 0 ? 1 : -1) * Math.sin(s * Math.PI) * 5;   /* se abre hacia fuera al doblar */
+        st.y = lerp(A.y, B.y, s) - Math.sin(s * Math.PI) * 4;
+        st.rot = lerp(rotA, rotB, s);
+      }
+    };
+  }
+  /* Trepar por el lateral, a tirones de manos (el avance va a pulsos) */
+  function trepa(xFn, y0Fn, y1Fn, lado) {
+    var y0, y1, n;
+    return {
+      ini: function () { y0 = y0Fn(); y1 = y1Fn(); var dist = Math.abs(y1 - y0); n = Math.max(2, Math.round(dist / 26)); this.dur = 160 + dist / (0.28 * an.vel); mirar(lado * (y1 > y0 ? 3 : -3), 0); },
+      paso: function (u) {
+        y1 = y1Fn(); var p = u - Math.sin(2 * Math.PI * n * u) / (2 * Math.PI * n);
+        st.x = xFn(u); st.y = lerp(y0, y1, p); st.rot = lado * 90;
+        sq.o = -0.07 * Math.sin(2 * Math.PI * n * u); alto.o = -1.5 * Math.abs(Math.sin(Math.PI * n * u));
+      },
+      fin: function () { sq.o = 0; alto.o = 0; mirar(0, 0); }
+    };
+  }
+
+  /* ---------- Ir a otro sitio ---------- */
+  function ladoPreferido(e) { var d = dr(e); return st.x > d.l + d.w / 2 ? 1 : -1; }
+  function aterriza(dest, fx) { return function () { st.perch = dest; st.fx = fx; st.modo = "sentada"; }; }
+  function irA(dest, fx, extra) {
+    var lado = st.perch && st.perch.isConnected ? ladoPreferido(st.perch) : 1;
+    var fin = function () { aterriza(dest, fx)(); if (extra) extra(); };
+    if (puedeTrepar(dest, lado)) return mover(caminoTrepando(dest, fx, lado), dest, fin);
+    mover(salto(function () { return arriba(dest, fx); }, 0), dest, fin);
+  }
+  function puedeTrepar(dest, lado) {
+    if (rm || !st.perch || !st.perch.isConnected || st.perch === dest || Math.random() > 0.72) return false;
+    if (st.modo !== "sentada" && st.modo !== "colgada") return false;
+    var a = dr(st.perch), b = dr(dest);
+    return Math.abs(esqX(st.perch, lado) - esqX(dest, lado)) < 40 && Math.abs(b.t - a.t) < innerHeight * 0.85;
+  }
+  function caminoTrepando(dest, fx, lado) {
+    var e = st.perch, segs = [], baja = dr(dest).t > dr(e).t, ySide;
+    if (st.modo === "sentada") {
+      segs.push(caminar(e, fxEsquina(e, lado), true));
+      if (baja) {
+        segs.push(esquina(function () { return arriba(e, fxEsquina(e, lado)); }, function () { return { x: ladoX(e, lado), y: dr(e).t + 8 }; }, 0, lado * 90));
+        ySide = function () { return dr(e).t + 8; };
+      } else {
+        segs.push(esquina(function () { return arriba(e, fxEsquina(e, lado)); }, function () { return { x: ladoX(dest, lado), y: dr(e).t - PIE - 8 }; }, 0, lado * 90));
+        ySide = function () { return dr(e).t - PIE - 8; };
+      }
+    } else { var y = st.y; ySide = function () { return y; }; }
+    var x0 = st.modo === "sentada" ? null : st.x;
+    segs.push(trepa(function (u) { return lerp(x0 != null ? x0 : ladoX(e, lado), ladoX(dest, lado), u); }, ySide, function () { return dr(dest).t + 8; }, lado));
+    segs.push(esquina(function () { return { x: ladoX(dest, lado), y: dr(dest).t + 8 }; }, function () { return arriba(dest, fxEsquina(dest, lado)); }, lado * 90, 0));
+    segs.push(caminar(dest, fx));
+    return segs;
+  }
+  /* Agarrarse al lateral de una tarjeta que ocupa toda la pantalla, a media altura de lo que se ve */
+  function colgarse(k) {
+    var b = banda(), d = dr(k), lado = st.perch === k ? st.lado || ladoPreferido(k) : (st.x > innerWidth / 2 ? 1 : -1);
+    var yObj = function () { var dd = dr(k); return cl(scrollY + (b.arr + b.aba) / 2, dd.t + 30, dd.b - 30); };
+    var fin = function () { st.perch = k; st.lado = lado; st.off = st.y - dr(k).t; st.modo = "colgada"; };
+    if (st.perch === k && st.perch.isConnected && st.modo === "colgada") {
+      var y0 = st.y; return mover([trepa(function () { return ladoX(k, lado); }, function () { return y0; }, yObj, lado)], k, fin);
+    }
+    if (st.perch === k && st.modo === "sentada" && Math.abs(yObj() - d.t) < innerHeight * 1.3 && !rm) {
+      return mover([caminar(k, fxEsquina(k, lado), true),
+        esquina(function () { return arriba(k, fxEsquina(k, lado)); }, function () { return { x: ladoX(k, lado), y: dr(k).t + 8 }; }, 0, lado * 90),
+        trepa(function () { return ladoX(k, lado); }, function () { return dr(k).t + 8; }, yObj, lado)], k, fin);
+    }
+    mover(salto(function () { return { x: ladoX(k, lado), y: yObj() }; }, lado * 90), k, fin);
+  }
+
+  /* ¿Hace falta cambiar de sitio? Solo con el scroll despacio: con scroll rápido se queda agarrada */
+  function decidir(t) {
+    if (Math.abs(scr.v) > 0.3 || t - scr.mov < 90) return;
+    var b = banda();
+    if (st.modo === "sentada" && st.perch && st.perch.isConnected && enBanda(st.perch.getBoundingClientRect().top, b)) return;
+    if (st.modo === "colgada" && st.perch && st.perch.isConnected) {
+      var vy = st.y - scrollY, c0 = candidatos(b);
+      if (vy > b.arr + 50 && vy < b.aba - 50 && !c0.some(function (o) { return o.d.vt > b.arr + 80 && o.d.vt < b.aba - 80; })) return;
+    }
+    var c = candidatos(b);
+    if (c.length) {
+      var ref = cl(st.y - scrollY, b.arr + 60, b.aba - 60);
+      c.forEach(function (o) { o.p = Math.abs(o.d.vt - ref) + Math.random() * 40; });
+      c.sort(function (a, z) { return a.p - z.p; });
+      var dest = c[0].e, fx = 0.62 + Math.random() * 0.3;
+      if (st.modo === "oculta") return aparecer(dest, fx);
+      return irA(dest, fx);
+    }
+    var k = contenedor(b);
+    if (k) { if (st.modo === "oculta") { st.x = ladoX(k, 1); st.y = scrollY + (b.arr + b.aba) / 2; capa.classList.remove("fuera"); } return colgarse(k); }
+  }
+  function aparecer(dest, fx) {
+    st.perch = dest; st.fx = fx; st.modo = "sentada"; var p = arriba(dest, fx); st.x = p.x; st.y = p.y; st.rot = 0;
+    capa.classList.remove("fuera"); pinta();
+    if (!rm) pop.animate([{ opacity: 0, transform: "translateY(16px) scale(.3)" }, { opacity: 1, transform: "none" }], { duration: 520, easing: "cubic-bezier(.3,1.5,.5,1)" });
   }
 
   /* ---------- El bucle ---------- */
-  function paso() {
-    raf = 0;
-    if (!vivo) return;
-    var t = ahoraMs(), b = banda();
-    var oculta = document.getElementById("intro") || document.body.classList.contains("con-hoja");
-    el.classList.toggle("fuera", !!oculta);
-    if (oculta) { setTimeout(despierta, 400); return; }
+  function oculta() { return !!document.getElementById("intro") || document.body.classList.contains("con-hoja"); }
+  function paso(t) {
+    raf = 0; if (!vivo) return;
+    if (oculta() || document.hidden) { capa.classList.add("fuera"); clearTimeout(sondeo); sondeo = setTimeout(despierta, 400); tPrev = 0; return; }
+    if (st.modo !== "oculta") capa.classList.remove("fuera");
+    var dt = tPrev ? cl(t - tPrev, 1, 40) : 16; tPrev = t;
+    var dy = scrollY - scr.y; scr.y = scrollY;
+    scr.v += (dy / dt - scr.v) * 0.3; if (dy !== 0) scr.mov = t;
 
-    /* Velocidad del scroll para aplastarla un poco al frenar */
-    var vy = (scrollY - st.ultY) / Math.max(1, t - st.ultT);
-    st.ultY = scrollY; st.ultT = t;
-    st.vs += (clamp(vy, -3, 3) - st.vs) * .25;
-    if (Math.abs(vy) > .02) st.quietaDesde = t;
-
-    var seguir = true;
-    if (st.modo === "salta") seguir = pasoSalto(t);
-    else if (st.modo === "trepa") seguir = pasoTrepa(t, b);
-    else seguir = pasoQuieta(t, b);
-
-    if (seguir || t - st.quietaDesde < 900) raf = requestAnimationFrame(paso);
-    else { clearTimeout(st.prox); st.prox = setTimeout(capricho, 2500 + Math.random() * 5000); }
-  }
-
-  function pasoQuieta(t, b) {
-    var p = st.perch;
-    if (!p || !p.isConnected) { var n = elegir(st.y); if (n) { if (st.modo === "oculta") aparecer(n); else irA(n, .55 + Math.random() * .35); } else colgarse(b); return true; }
-    var r = p.getBoundingClientRect();
-    if (!visible(r, b)) {
-      /* Su tarjeta se va: si la tarjeta ocupa toda la pantalla, se agarra a su lateral; si no, cambia */
-      var n2 = elegir(r.top < b.arr ? b.arr + 80 : b.aba - 80);
-      if (n2 && n2.e !== p) { irA(n2, st.fx); return true; }
-      return colgarse(b, p);
+    if (st.modo === "mueve") correSegs(t, dt);
+    else {
+      if (st.modo === "sentada" && st.perch && st.perch.isConnected) {
+        var p = arriba(st.perch, st.fx);
+        if (Math.abs(p.x - st.x) > 0.3 || Math.abs(p.y - st.y) > 0.3) { st.x = p.x; st.y = p.y; }
+        st.rot = 0;
+        /* Inercia: al empezar a bajar, el borde la empuja hacia arriba y se aplasta; al subir, se estira. Los pies no se mueven */
+        sq.o = cl(scr.v * 0.07, -0.16, 0.16); mirar(0, cl(scr.v * 2, -3, 3));
+      } else if (st.modo === "colgada" && st.perch && st.perch.isConnected) {
+        var d = dr(st.perch); st.x = ladoX(st.perch, st.lado); st.y = d.t + st.off; st.rot = st.lado * 90;
+        inc.o = cl(-scr.v * 6, -14, 14) * st.lado;
+      }
+      decidir(t);
     }
-    if (st.modo === "colgada") { st.modo = "sentada"; }
-    if (st.modo === "anda") {
-      var u = clamp((t - st.t0) / st.dur, 0, 1), e = ease(u);
-      st.fx = st.de.fx + (st.fxA - st.de.fx) * e;
-      var q = puntoEn(p, st.fx), bote = Math.abs(Math.sin(u * Math.PI * Math.max(2, Math.round(st.dur / 170)))) * 4;
-      colocar(q.x, q.y - bote, Math.sin(u * Math.PI * 6) * 6, 1, 1);
-      if (u >= 1) { st.modo = "sentada"; mirar(0, 0); }
-      return true;
-    }
-    var q2 = puntoEn(p, st.fx), sq = clamp(st.vs * .08, -.12, .12);
-    colocar(q2.x, q2.y, 0, 1 + Math.abs(sq), 1 - Math.abs(sq));
-    return Math.abs(st.vs) > .01;
+    muelle(sq, 0.024, 0.2, dt); muelle(inc, 0.016, 0.3, dt); muelle(alto, 0.03, 0.5, dt);
+    ponerCara(); pinta();
+    if (st.modo === "mueve" || t - scr.mov < 700 || !quietos() || st.modo === "oculta" && t - scr.mov < 3000) raf = requestAnimationFrame(paso);
+    else tPrev = 0;
   }
-
-  /* Ninguna tarjeta con el borde a la vista: trepa por el lateral de la que ocupa la pantalla */
-  function colgarse(b, p) {
-    var cont = p && p.isConnected ? p : null;
-    if (!cont) document.querySelectorAll("#view " + SEL.split(", ").join(", #view ")).forEach(function (e) {
-      var r = e.getBoundingClientRect(); if (!cont && r.top < b.aba && r.bottom > b.arr + 60) cont = e;
-    });
-    if (!cont) { el.classList.add("fuera"); return false; }
-    var r = cont.getBoundingClientRect(), y = clamp(b.arr + (b.aba - b.arr) * .55, r.top + 20, r.bottom - 20);
-    if (r.bottom < b.arr + 40 || r.top > b.aba) { el.classList.add("fuera"); st.perch = null; return false; }
-    el.classList.remove("fuera");
-    st.modo = "colgada"; st.perch = cont;
-    colocar(r.right + 3, y, 90, 1, 1);
-    mirar(0, 2);
-    return Math.abs(st.vs) > .01;
-  }
-
-  function pasoSalto(t) {
-    if (!st.perch || !st.perch.isConnected) { st.modo = "sentada"; st.perch = null; return true; }
-    var u = clamp((t - st.t0) / st.dur, 0, 1), a = puntoEn(st.perch, st.fxA);
-    var e = u < .12 ? 0 : (u - .12) / .88, h = Math.max(60, Math.abs(a.y - st.de.y) * .35 + 50);
-    var x = st.de.x + (a.x - st.de.x) * e, y = st.de.y + (a.y - st.de.y) * e - Math.sin(e * Math.PI) * h;
-    var sx = 1, sy = 1;
-    if (u < .12) { sy = 1 - u / .12 * .28; sx = 1 + u / .12 * .2; }            /* se agacha */
-    else if (e < .3) { sy = 1.14; sx = .9; }                                     /* sale estirada */
-    colocar(x, y, (a.x - st.de.x) * .04 * Math.sin(e * Math.PI), sx, sy);
-    mirar(st.dir * 2, e < .5 ? -1 : 2);
-    if (u >= 1) { st.fx = st.fxA; st.modo = "sentada"; aterriza(); }
-    return true;
-  }
-
-  function pasoTrepa(t, b) {
-    if (!st.perch || !st.perch.isConnected) { st.modo = "sentada"; st.perch = null; return true; }
-    var pr = st.ruta.pr;
-    if (!pr.isConnected) { st.modo = "salta"; st.t0 = t; st.dur = 500; return true; }
-    var a = puntoEn(st.perch, st.fxA), u = clamp((t - st.t0) / st.dur, 0, 1);
-    var rp = pr.getBoundingClientRect(), rn = a.r, lado = st.lado;
-    var borde = lado > 0 ? Math.max(rp.right, rn.right) + 3 : Math.min(rp.left, rn.left) - 3;
-    var x, y, rot = 0, f1 = .18, f2 = .82;
-    if (u < f1) {            /* va hasta la esquina */
-      var k = ease(u / f1); x = st.de.x + (borde - st.de.x) * k; y = st.de.y + TAM * .3 * k; rot = lado * 90 * k;
-    } else if (u < f2) {     /* baja o sube por el lateral, a pasitos */
-      var k2 = (u - f1) / (f2 - f1), ya = st.de.y + TAM * .3, yb = a.y + TAM * .3;
-      x = borde + Math.sin(k2 * Math.PI * 8) * 1.5; y = ya + (yb - ya) * ease(k2); rot = lado * 90;
-    } else {                 /* se sube a la nueva */
-      var k3 = ease((u - f2) / (1 - f2)); x = borde + (a.x - borde) * k3; y = a.y - Math.sin(k3 * Math.PI) * 14; rot = lado * 90 * (1 - k3);
-    }
-    st.dir = u < f2 ? lado : (a.x > borde ? 1 : -1);
-    colocar(x, y, rot, 1, 1);
-    mirar(0, a.y > st.de.y ? 2 : -2);
-    if (u >= 1) { st.fx = st.fxA; st.modo = "sentada"; aterriza(); }
-    return true;
-  }
-
-  function aterriza() {
-    mirar(0, 0);
-    if (rm) return;
-    fig.animate([{ transform: fig.style.transform.replace(/scale\([^)]*\)/, "scale(" + (-st.dir * 1.18) + ",.8)") }, { transform: fig.style.transform }], { duration: 260, easing: "cubic-bezier(.3,1.6,.5,1)" });
-  }
-
-  function aparecer(n) {
-    st.perch = n.e; st.fx = .7 + Math.random() * .2; st.modo = "sentada";
-    var q = puntoEn(n.e, st.fx); colocar(q.x, q.y, 0, 1, 1);
-    el.classList.remove("fuera");
-    if (!rm) el.animate([{ opacity: 0, translate: "0 18px", scale: ".4" }, { opacity: 1, translate: "0 0", scale: "1" }], { duration: 520, easing: "cubic-bezier(.3,1.5,.5,1)" });
-  }
-
-  /* ---------- Vida cuando nadie la mira ---------- */
-  function capricho() {
-    if (!vivo || rm || st.modo !== "sentada" || !st.perch || document.hidden) { st.prox = setTimeout(capricho, 4000); return; }
-    var r = Math.random();
-    if (r < .42) {                          /* pasea por el borde */
-      var a = clamp(st.fx + (Math.random() < .5 ? -1 : 1) * (.18 + Math.random() * .35), .05, .95);
-      st.dir = a > st.fx ? 1 : -1; mirar(st.dir * 2.5, 0);
-      st.modo = "anda"; st.de = { fx: st.fx }; st.fxA = a; st.t0 = ahoraMs();
-      st.dur = Math.abs(a - st.fx) * st.perch.getBoundingClientRect().width * 9 + 300;
-      despierta();
-    } else if (r < .62) {                   /* mira a un lado y a otro */
-      var lado = Math.random() < .5 ? -1 : 1; mirar(lado * 3, 0);
-      setTimeout(function () { mirar(-lado * 3, 1); }, 900);
-      setTimeout(function () { mirar(0, 0); }, 1800);
-    } else if (r < .78) {                   /* un bote */
-      fig.animate([{ transform: fig.style.transform }, { transform: fig.style.transform + " translateY(-14px) scaleY(1.08)", offset: .4 }, { transform: fig.style.transform + " scaleY(.86)", offset: .75 }, { transform: fig.style.transform }], { duration: 620, easing: "ease-out" });
-    } else if (r < .9) {                    /* cambia de tarjeta porque sí */
-      var n = elegir(st.y + (Math.random() < .5 ? -1 : 1) * 160); if (n && n.e !== st.perch) irA(n, .2 + Math.random() * .7);
-    }
-    st.prox = setTimeout(capricho, 3500 + Math.random() * 5500);
-  }
-
   function despierta() { if (!raf && vivo) raf = requestAnimationFrame(paso); }
 
-  /* ---------- Cara y arranque ---------- */
-  function refrescar() {
-    if (!el) return;
-    var c, r, top, nc;
-    try { c = BRASA.leer(); r = c.cd ? BRASA.evaluar(c) : []; top = r[0] || { cara: "atenta" }; nc = top.cara === "dormida" || BRASA.noche(c); }
-    catch (e) { top = { cara: "atenta" }; nc = false; }
-    if (top.cara !== cara || nc !== noche) {
-      cara = top.cara; noche = nc;
-      fig.innerHTML = BRASA.svg(cara, noche);
-    }
-    el.setAttribute("aria-label", "Hablar con la Brasa" + (r && r.length ? " · " + r.length + (r.length === 1 ? " cosa" : " cosas") : ""));
-    /* Tras cambiar de pestaña su tarjeta ya no existe: que busque otra */
-    despierta();
+  /* ---------- Vida cuando nadie la mira ---------- */
+  function sentadaLibre() { return vivo && !rm && !document.hidden && !oculta() && st.modo === "sentada" && st.perch && st.perch.isConnected && now() - scr.mov > 1500; }
+  function bote(h) {
+    var g = grav();
+    return { dur: Math.sqrt(8 * h / g), paso: function (u) { alto.x = -4 * h * u * (1 - u); alto.v = 0; alto.o = 0; sq.o = -0.12 * Math.sin(Math.PI * u); },
+      fin: function () { alto.x = 0; sq.o = 0; sq.v += 0.005; } };
+  }
+  function pasear(max) {
+    var a = cl(st.fx + (Math.random() < 0.5 ? -1 : 1) * (0.12 + Math.random() * max), 0.05, 0.95);
+    mover([caminar(st.perch, a)], st.perch);
+  }
+  function mirarAlrededor() {
+    var l = Math.random() < 0.5 ? -1 : 1; mirar(l * 3, 0); despierta();
+    setTimeout(function () { mirar(-l * 3, 1); despierta(); }, 800);
+    setTimeout(function () { mirar(0, 0); despierta(); }, 1700);
+  }
+  function asomarse() {
+    var l = st.fx > 0.5 ? 1 : -1, vuelta = st.fx;
+    mover([caminar(st.perch, l > 0 ? 0.99 : 0.01),
+      { dur: 1300, ini: function () { inc.o = l * 20; mirar(l * 3, 3); }, paso: function () {}, fin: function () { inc.o = 0; mirar(0, 0); } },
+      caminar(st.perch, cl(vuelta, 0.1, 0.9))], st.perch);
+  }
+  function baile() {
+    mover([{ dur: 1300, paso: function (u) { inc.x = 14 * Math.sin(4 * Math.PI * u); inc.v = 0; inc.o = 0; alto.x = -3.5 * Math.abs(Math.sin(4 * Math.PI * u)); alto.v = 0; } }, bote(18)], st.perch);
+    caraUnRato("feliz", 1800);
+  }
+  function estirarse(dormir) {
+    mover([{ dur: 1500, ini: function () { if (dormir) caraUnRato("dormida", 2600); }, paso: function (u) { sq.o = u < 0.55 ? -0.2 : 0.06; inc.o = u < 0.55 ? 0 : 4 * Math.sin(u * 12); }, fin: function () { sq.o = 0; inc.o = 0; } }], st.perch);
+  }
+  function otraTarjeta() {
+    var b = banda(), c = candidatos(b).filter(function (o) { return o.e !== st.perch; });
+    if (!c.length) return pasear(0.3);
+    var o = c[Math.floor(Math.random() * c.length)]; irA(o.e, 0.15 + Math.random() * 0.75);
+  }
+  function capricho() {
+    clearTimeout(prox); prox = setTimeout(capricho, (2600 + Math.random() * 4800) / an.vel);
+    if (!sentadaLibre()) return;
+    var r = Math.random(), c = an.cara;
+    if (c === "dormida" || c === "cansada") { if (r < 0.4) estirarse(true); else if (r < 0.7) pasear(0.12); else mirarAlrededor(); return; }
+    if (r < 0.28) pasear(0.4);
+    else if (r < 0.42) mirarAlrededor();
+    else if (r < 0.56) mover(an.en > 0.7 ? [agacharse(110), bote(16), agacharse(90), bote(26)] : [agacharse(120), bote(14)], st.perch);
+    else if (r < 0.66) asomarse();
+    else if (r < 0.76 && (c === "feliz" || c === "chispa")) baile();
+    else if (r < 0.88) otraTarjeta();
+    else estirarse(false);
   }
 
+  /* ---------- API ---------- */
+  function medir() {
+    var a = document.getElementById("app"); if (!a || !capa) return;
+    capa.style.height = Math.max(innerHeight, Math.round(a.getBoundingClientRect().bottom + scrollY)) + "px";
+  }
+  function refrescar() {
+    if (!el) return;
+    medir();
+    try { var c = BRASA.leer(), r = c.cd ? BRASA.evaluar(c) : []; an = BRASA.animo(c, r); } catch (e) { an = { cara: "atenta", pal: "", vel: 1, en: 0.6 }; }
+    el.style.setProperty("--resp", (3.6 / an.vel).toFixed(2) + "s");
+    ponerCara();
+    /* Al marcar una comida se va a esa tarjeta, contenta, y suelta chispas al llegar */
+    var rec = document.querySelector("#view .recien");
+    if (rec && st.modo !== "oculta" && !rm) {
+      var m = rec.closest(SELP) || rec; caraUnRato("feliz", 2600);
+      if (enBanda(m.getBoundingClientRect().top, banda()) && st.modo !== "mueve") {
+        irA(m, 0.84, function () { if (typeof FX !== "undefined") FX.chispas(st.x - scrollX, st.y - scrollY - 6, 12, 60); });
+      }
+    }
+    despierta();
+  }
   function iniciar() {
     if (el) return;
     rm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
-    el = document.createElement("button");
-    el.id = "compa"; el.className = "fuera"; el.type = "button";
-    el.setAttribute("data-a", "brasa");
+    capa = document.createElement("div"); capa.id = "compa-capa"; capa.className = "fuera";
+    el = document.createElement("button"); el.id = "compa"; el.type = "button"; el.setAttribute("data-a", "brasa"); el.setAttribute("aria-label", "Hablar con la Brasa");
+    pop = document.createElement("span"); pop.className = "c-pop";
     fig = document.createElement("span"); fig.className = "c-fig";
-    el.appendChild(fig); document.body.appendChild(el);
+    pop.appendChild(fig); el.appendChild(pop); capa.appendChild(el); document.body.appendChild(capa);
     document.body.classList.add("con-compa");
-    vivo = true; st.ultY = scrollY; st.ultT = ahoraMs();
+    vivo = true; scr.y = scrollY;
     addEventListener("scroll", despierta, { passive: true });
-    addEventListener("resize", despierta);
+    addEventListener("resize", function () { medir(); despierta(); });
     document.addEventListener("visibilitychange", despierta);
-    el.addEventListener("pointerdown", function () { if (!rm) fig.animate([{ transform: fig.style.transform }, { transform: fig.style.transform + " scale(1.15,.85)" }, { transform: fig.style.transform }], { duration: 240 }); });
+    if (window.ResizeObserver) new ResizeObserver(function () { medir(); despierta(); }).observe(document.getElementById("app"));
+    el.addEventListener("pointerdown", function () { if (rm) return; caraUnRato("sorpresa", 700); sq.v += 0.008; despierta(); });
     refrescar();
-    st.prox = setTimeout(capricho, 4000);
+    prox = setTimeout(capricho, 3500);
+  }
+  /* Para la intro: dónde se va a sentar, en qué punto de la pantalla está ese sitio y «ya ha llegado» */
+  function reservar() {
+    iniciar();
+    var b = banda(), c = candidatos(b);
+    if (!c.length) return null;
+    var pref = c.filter(function (o) { return o.e.classList.contains("brasa-c"); })[0] || c.filter(function (o) { return o.d.vt < innerHeight * 0.6; })[0] || c[0];
+    return { e: pref.e, fx: 0.84 };
+  }
+  function punto(res) { var p = arriba(res.e, res.fx); return { x: p.x - scrollX, y: p.y - scrollY, t: T }; }
+  function llegar(res) {
+    if (!res || !res.e.isConnected) { st.modo = "oculta"; despierta(); return; }
+    st.perch = res.e; st.fx = res.fx; st.modo = "sentada"; var p = arriba(res.e, res.fx); st.x = p.x; st.y = p.y; st.rot = 0;
+    sq.x = 0.22; sq.v = 0; scr.y = scrollY; capa.classList.remove("fuera"); ponerCara(); pinta(); despierta();
   }
 
-  return { iniciar: iniciar, refrescar: refrescar, _st: function () { return st; } };
+  return { iniciar: iniciar, refrescar: refrescar, reservar: reservar, punto: punto, llegar: llegar, animo: function () { return an; }, _st: function () { return st; }, _ir: function (e, fx) { irA(e, fx); } };
 })();

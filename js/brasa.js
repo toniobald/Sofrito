@@ -12,21 +12,31 @@ var BRASA = (function () {
   var KEYS = ["desayuno", "post", "comida", "cena"];
 
   /* ---------- La cara ---------- */
-  function ojos(cara) {
-    var c = "#3a0e04";
+  function ojos(cara, pal) {
+    var c = pal === "N" ? "#170f45" : pal === "C" ? "#2a0a04" : "#3a0e04";
     if (cara === "feliz") return '<path d="M43 62q7-8 14 0M63 62q7-8 14 0" stroke="' + c + '" stroke-width="4.5" fill="none" stroke-linecap="round"/>';
-    if (cara === "dormida") return '<path d="M43 60q7 6 14 0M63 60q7 6 14 0" stroke="#1b1248" stroke-width="4" fill="none" stroke-linecap="round"/>';
+    if (cara === "dormida") return '<path d="M43 60q7 6 14 0M63 60q7 6 14 0" stroke="' + (pal === "N" ? "#1b1248" : c) + '" stroke-width="4" fill="none" stroke-linecap="round"/>';
     if (cara === "avisa") return '<rect x="45" y="52" width="8" height="16" rx="4" fill="' + c + '"/><rect x="67" y="52" width="8" height="16" rx="4" fill="' + c + '"/>';
+    /* Cansada: párpados caídos, la mirada a media asta */
+    if (cara === "cansada") return '<path d="M44.5 60.5h9v1.8a4.5 4.5 0 0 1-9 0z" fill="' + c + '"/><path d="M66.5 60.5h9v1.8a4.5 4.5 0 0 1-9 0z" fill="' + c + '"/>' +
+      '<path d="M43.5 60.5h11M65.5 60.5h11" stroke="' + c + '" stroke-width="2.6" stroke-linecap="round"/>';
+    /* Con chispa: ojos grandes con brillo, para los días de energía */
+    if (cara === "chispa") return '<rect x="44.5" y="52.5" width="9" height="14" rx="4.5" fill="' + c + '"/><rect x="66.5" y="52.5" width="9" height="14" rx="4.5" fill="' + c + '"/>' +
+      '<circle cx="51" cy="56" r="2" fill="#fff"/><circle cx="73" cy="56" r="2" fill="#fff"/>';
+    /* Sorpresa: ojos redondos, para cuando la tocas o aterriza de golpe */
+    if (cara === "sorpresa") return '<circle cx="49" cy="59" r="5.6" fill="' + c + '"/><circle cx="71" cy="59" r="5.6" fill="' + c + '"/><circle cx="50.6" cy="57.3" r="1.6" fill="#fff"/><circle cx="72.6" cy="57.3" r="1.6" fill="#fff"/>';
     return '<rect x="45" y="55" width="8" height="11" rx="4" fill="' + c + '"/><rect x="67" y="55" width="8" height="11" rx="4" fill="' + c + '"/>';
   }
-  /* SVG de la Brasa (120×120). Los degradados viven en el <svg id="brasa-defs"> de index.html */
-  function svg(cara, noche, cls) {
-    var n = noche ? "N" : "";
-    return '<svg class="brasa ' + (cls || "") + " c-" + (cara || "atenta") + (noche ? " noche" : "") + '" viewBox="0 0 120 120" aria-hidden="true">' +
+  /* SVG de la Brasa (120×120). Los degradados viven en el <svg id="brasa-defs"> de index.html.
+     Paletas: "" naranja (normal), "N" violeta (noche), "C" brasa apagada (cansada), "E" dorada (con energía).
+     El segundo argumento acepta true/false (noche sí o no) o la letra de la paleta */
+  function svg(cara, pal, cls) {
+    var n = pal === true ? "N" : pal || "";
+    return '<svg class="brasa ' + (cls || "") + " c-" + (cara || "atenta") + (n ? " p-" + n : "") + (n === "N" ? " noche" : "") + '" viewBox="0 0 120 120" aria-hidden="true">' +
       '<circle class="b-halo" cx="60" cy="60" r="58" fill="url(#br-halo' + n + ')"/>' +
       '<g class="b-cuerpo"><circle cx="60" cy="60" r="30" fill="url(#br-orb' + n + ')"/>' +
-      '<ellipse cx="49.5" cy="46.5" rx="9" ry="5.5" fill="#fff" opacity=".55" transform="rotate(-25 49.5 46.5)"/>' +
-      '<g class="b-ojos">' + ojos(cara) + "</g></g></svg>";
+      '<ellipse class="b-brillo" cx="49.5" cy="46.5" rx="9" ry="5.5" fill="#fff" opacity="' + (n === "C" ? ".3" : ".55") + '" transform="rotate(-25 49.5 46.5)"/>' +
+      '<g class="b-ojos">' + ojos(cara, n) + "</g></g></svg>";
   }
 
   /* ---------- Lo que la Brasa sabe de ti ---------- */
@@ -54,10 +64,40 @@ var BRASA = (function () {
     return r;
   }
 
+  /* Energía (0-1): cuánto llevas despierto y, si el Atajo lo ha mandado, cuánto has dormido.
+     Sin datos de Salud se calcula la hora de levantarte por el turno: mañana 05:30, noche o post-noche 14:00, resto 09:00 */
+  function energia(c) {
+    var s = typeof SUENO !== "undefined" ? SUENO.ultimo() : null, min, h = null;
+    if (s) { min = s.despierto; h = s.h; }
+    else {
+      var sem = S.semanas[lunesDe(c.d)], dia = sem ? sem.dias[idxDia(c.d)] : null, t = dia ? dia.t : "l";
+      var ht = null; try { ht = sem ? comidasDia(lunesDe(c.d), idxDia(c.d)).ht : null; } catch (e) {}
+      var w = t === "m" ? 330 : (t === "n" || ht === "pn") ? 840 : 540, a = ahora(), m = a.getHours() * 60 + a.getMinutes();
+      min = m - w; if (min < 0) min += 1440;
+    }
+    var e = 1 - (min / 60 - 2) / 16;
+    /* Dormir poco pesa todo el día: con menos de 5 h no pasa de «apagada» y con menos de 6, de media */
+    if (h != null) { if (h < 5) e = Math.min(e - 0.45, 0.25); else if (h < 6) e = Math.min(e - 0.25, 0.45); else if (h < 6.5) e -= 0.12; else if (h >= 7.5) e += 0.1; }
+    return { v: Math.max(0, Math.min(1, e)), despierto: Math.round(min), h: h, real: !!s };
+  }
+  /* El ánimo de la Brasa de compañía: cara, color y ganas de moverse */
+  function animo(c, r) {
+    var top = (r && r[0]) || { cara: "atenta" }, en = c.en ? c.en.v : 0.6, nc = noche(c), a;
+    if (top.cara === "avisa") a = { cara: "avisa", pal: nc ? "N" : "" };
+    else if (nc) a = { cara: top.cara === "dormida" || en < 0.3 ? "dormida" : top.cara === "feliz" ? "feliz" : "atenta", pal: "N" };
+    else if (en < 0.3 || top.cara === "cansada") a = { cara: "cansada", pal: "C" };
+    else if (top.cara === "feliz") a = { cara: "feliz", pal: en > 0.7 ? "E" : "" };
+    else if (en > 0.82) a = { cara: "chispa", pal: "E" };
+    else a = { cara: top.cara === "dormida" ? "atenta" : top.cara, pal: "" };
+    a.en = en; a.vel = 0.55 + 0.75 * en;
+    return a;
+  }
+
   function leer() {
     var d = diaActivo(), hoy = iso(d), L = lunesDe(d), i = idxDia(d), sem = S.semanas[L];
     var c = { d: d, hoy: hoy, L: L, i: i, sem: sem, h: ahora().getHours(), obj: { p: S.cfg.prot, k: S.cfg.kcal, f: S.cfg.grasa } };
     c.nm = minActivo();
+    c.en = energia(c);
     c.racha = racha(hoy);
     c.hoyD = sem ? diaInfo(hoy) : null;
     if (c.hoyD) {
@@ -129,6 +169,8 @@ var BRASA = (function () {
       dice: function (c) { return ["Se te han pasado " + c.atrasadas.length, "Tienes " + c.atrasadas.map(function (x) { return SLOT[x.key]; }).join(" y ") + " sin marcar. Si las hiciste, márcalas para que cuadren los números. Si no, no las metas todas en la siguiente: con sumar la proteína basta."]; } },
     { id: "post-pendiente", p: 88, cara: "avisa", cuando: function (c) { return c.dia && c.dia.gym && c.post && !c.post.hecho && !c.post.fuera && c.nm > c.gymM + 75 && c.nm < c.gymM + 180; },
       dice: function (c) { return ["¿Y el post-entreno?", "Entrenaste a las " + esc(c.cd.gymHora) + " y no lo veo marcado. Es la comida que más rinde del día: " + esc(c.post.ref.n).toLowerCase() + ", " + g(c.post.mac.p) + " de proteína."]; } },
+    { id: "sueno-poco", p: 82, cara: "cansada", cuando: function (c) { return c.en && c.en.real && c.en.h < 6 && c.en.despierto < 600; },
+      dice: function (c) { return ["Has dormido " + String(c.en.h).replace(".", ",") + " h", "Con poco sueño el hambre aprieta más y tira a lo dulce. Agua, proteína en cada comida y la cena a su hora; no lo arregles picando."]; } },
     { id: "atrasada", p: 80, cara: "atenta", cuando: function (c) { return c.atrasadas && c.atrasadas.length === 1; },
       dice: function (c) { var x = c.atrasadas[0]; return ["¿Hiciste " + SLOT[x.key] + "?", "Era a las " + esc(x.hora) + " y sigue sin marcar. Si la comiste, márcala; si te la saltaste, " + (x.mac.p > 25 ? "intenta recuperar sus " + g(x.mac.p) + " de proteína en la siguiente." : "no pasa nada, sigue con el plan.")]; } },
     { id: "taper-3", p: 78, cara: "avisa", cuando: function (c) { return c.taperViejo && c.taperViejo.dias === 3; },
@@ -243,6 +285,7 @@ var BRASA = (function () {
   function contexto() {
     var c = leer(), L = [], hc = carbsObjetivo();
     L.push("Ahora: " + DIAS[idxDia(c.d)].toLowerCase() + " " + fechaCorta(c.hoy) + ", " + pad(ahora().getHours()) + ":" + pad(ahora().getMinutes()) + ".");
+    if (c.en) L.push(c.en.real ? "Sueño (de la app Salud): " + c.en.h + " h; despierto desde hace " + Math.floor(c.en.despierto / 60) + " h " + (c.en.despierto % 60) + " min." : "Sin datos de sueño; por el turno, lleva despierto unas " + Math.round(c.en.despierto / 60) + " h (estimado).");
     L.push("Objetivo diario: " + c.obj.p + " g proteína, " + (c.obj.k || "sin") + " kcal, " + Math.round(hc) + " g hidrato, " + c.obj.f + " g grasa.");
     if (c.cd) {
       L.push("Hoy: " + (c.t === "l" ? "día libre" : "turno de " + TURNOS[c.t].n.toLowerCase()) + (c.dia.gym ? ", gym a las " + c.cd.gymHora : ", sin gym") + ".");
@@ -377,6 +420,17 @@ var BRASA = (function () {
       if (c.dia && c.dia.gym && c.nm < c.gymM + 120 && c.nm > c.gymM) t += " Has entrenado hace poco: es normal tener más hambre.";
       return { cara: "atenta", t: t };
     } },
+    { id: "sueno", si: /(dormi|sueno|cansad|agotad|energia|sin fuerzas|reventad|mueve|moviendo|activa)/, r: function (c) {
+      var e = c.en; if (!e) return null;
+      var hd = Math.floor(e.despierto / 60), t;
+      if (e.real) t = "Has dormido " + String(e.h).replace(".", ",") + " h" + (e.h < 6 ? ", poco," : "") + " y llevas " + hd + " h despierto. ";
+      else t = "No tengo tu sueño (lo manda el Atajo de Salud: mira Ajustes › La Brasa · sueño). Por tu turno calculo que llevas unas " + hd + " h despierto. ";
+      t += e.real && e.h < 6 && e.v < 0.5 ? "Por eso me ves apagada. Con poco sueño el hambre engaña más: agua, proteína en cada comida y la cena a su hora; esta noche, a la cama antes." :
+        e.v < 0.3 ? "Por eso me ves apagada: hoy toca no complicarse, cenar a tu hora y a la cama sin pantallas." :
+        e.v > 0.8 ? "Por eso voy con chispa: buen día para entrenar fuerte y no saltarse nada." :
+        "Vamos bien de energía; si a media tarde te da el bajón, que sea agua y proteína, no azúcar.";
+      return { cara: e.v < 0.3 || (e.real && e.h < 6) ? "cansada" : e.v > 0.8 ? "chispa" : "atenta", t: t };
+    } },
     { id: "proteina", si: /(prote|proteina)/, r: function (c) {
       if (!c.cd) return null;
       var lleva = c.hoyD.reg.p, falta = Math.max(0, c.obj.p - lleva), queda = 0, atr = 0;
@@ -499,5 +553,5 @@ var BRASA = (function () {
     return { cara: "atenta", id: "nada", t: "Eso no lo sé leer todavía. Pregúntame por tu día, la proteína, lo que te toca, mañana, la compra, la tanda, los tápers o cómo va tu semana.", chips: SUGE.slice(0, 4) };
   }
 
-  return { contexto: contexto, enviar: enviar, responder: responder, sugerencias: SUGE, norm: norm, svg: svg, leer: leer, evaluar: evaluar, tarjeta: tarjeta, hoja: hoja, reglas: REGLAS, noche: noche };
+  return { contexto: contexto, enviar: enviar, responder: responder, sugerencias: SUGE, norm: norm, svg: svg, leer: leer, evaluar: evaluar, tarjeta: tarjeta, hoja: hoja, reglas: REGLAS, noche: noche, animo: animo, energia: energia };
 })();

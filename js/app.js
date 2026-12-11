@@ -723,6 +723,26 @@ function bloqueIA() {
   x += '<div class="fila" style="margin-top:10px"><button class="btn sec peq"' + attrs({ a: "ia-probar" }) + '>Hablar con la Brasa</button><button class="btn sec peq" style="color:var(--fuego)"' + attrs({ a: "ia-quitar" }) + ">Quitar clave</button></div>";
   return x;
 }
+/* El sueño llega de la app Salud con un Atajo de iOS que sube un archivo a tu repositorio privado */
+function bloqueSueno() {
+  var u = SUENO.ultimo(), g = SUENO.guardado(), repo = NUBE.repo(), x = "";
+  if (u) {
+    var f = u.fin;
+    x += '<div class="campo"><label>Has dormido ' + String(u.h).replace(".", ",") + " h<small>Despierto desde las " + pad(f.getHours()) + ":" + pad(f.getMinutes()) + " · lo manda el Atajo de Salud</small></label></div>";
+  } else x += '<p class="peq mut" style="margin:0 0 10px">' + (g ? "El último sueño que llegó es de hace más de 20 horas, así que ahora calculo por tu turno." : "Sin datos de Salud calculo por tu turno a qué hora te has levantado (mañana 05:30, noche 14:00, el resto 09:00).") + " Con el Atajo, la Brasa sabe cuánto has dormido de verdad: con poco sueño la verás apagada y con buen descanso, con chispa.</p>";
+  if (!repo) return x + '<p class="peq mut" style="margin:0">Para mandarlo hace falta tener conectada la Copia en GitHub.</p>';
+  x += '<details class="pasos"><summary>Cómo montar el Atajo</summary><ol class="peq">' +
+    "<li>En la app Atajos, crea uno nuevo llamado «Sueño a Lar».</li>" +
+    "<li><b>Buscar muestras de Salud</b>: tipo <i>Análisis del sueño</i>, fecha de inicio <i>en las últimas 16 horas</i>, ordenar por <i>Fecha de inicio</i>, <i>más antiguo primero</i>, límite 1. De ahí saca la <b>Fecha de inicio</b>.</li>" +
+    "<li>Otra igual, pero ordenando por <i>Fecha de finalización</i>, <i>más reciente primero</i>, límite 1. De ahí, la <b>Fecha de finalización</b>.</li>" +
+    "<li><b>Formatear fecha</b> las dos en <i>ISO 8601</i> con la hora incluida.</li>" +
+    '<li><b>Texto</b>: <code>{"inicio":"[inicio]","fin":"[fin]"}</code> con las dos fechas formateadas, y luego <b>Codificar en Base64</b> (saltos de línea: ninguno).</li>' +
+    "<li><b>Formatear fecha</b> de la fecha actual con formato personalizado <code>yyyy-MM-dd</code>.</li>" +
+    "<li><b>Obtener contenido de URL</b>: <code>https://api.github.com/repos/" + esc(repo) + "/contents/sueno/[fecha].json</code>, método <i>PUT</i>, cabecera <code>Authorization</code> = <code>Bearer</code> + tu token (el de la Copia en GitHub), cuerpo JSON con <code>message</code> = <i>sueño</i> y <code>content</code> = el texto en Base64.</li>" +
+    "<li>En Automatización: <i>Al despertarte</i> (o al parar la alarma) → este atajo, sin preguntar.</li>" +
+    "</ol><p class=\"peq mut\" style=\"margin:8px 0 0\">El token se queda en el Atajo, en tu iPhone. Si un día lo lanzas dos veces, el segundo falla sin más: ya había archivo ese día.</p></details>";
+  return x;
+}
 function grupo(titulo, contenido, abierto, extra) { return '<details class="aj"' + (abierto ? " open" : "") + "><summary>" + titulo + (extra || "") + '</summary><div class="in">' + contenido + "</div></details>"; }
 
 function vAjustes() {
@@ -804,6 +824,7 @@ function vAjustes() {
   S.veto.forEach(function (id) { x += '<div class="campo"><label>' + esc(plato(id).n) + '<small>vetado</small></label><button class="btn sec peq"' + attrs({ a: "veto", id: id }) + ">Recuperar</button></div>"; });
   G.fav = grupo("Favoritos y vetados", x);
 
+  G.sueno = grupo("La Brasa · sueño", bloqueSueno(), false, SUENO.ultimo() ? '<span class="nube-pt" style="background:var(--ok)"></span>' : "");
   G.ia = grupo("La Brasa · IA", '<div id="ia-blq">' + bloqueIA() + "</div>", false, IA.activa() ? '<span class="nube-pt" style="background:var(--ok)"></span>' : "");
   G.nube = grupo("Copia en GitHub", '<div id="nube-blq">' + bloqueNube() + "</div>", !NUBE.repo(), puntoNube());
   x = '<p class="peq mut" style="margin:0 0 10px">Un archivo con todo, por si acaso. Guárdalo en Archivos o iCloud.</p><div class="fila"><button class="btn sec peq"' + attrs({ a: "exportar" }) + '>Exportar</button><button class="btn sec peq"' + attrs({ a: "importar" }) + '>Importar</button><button class="btn sec peq" style="color:var(--fuego)"' + attrs({ a: "borrar" }) + '>Borrar todo</button></div><input type="file" id="fimp" accept="application/json" hidden>';
@@ -811,7 +832,7 @@ function vAjustes() {
   /* Tres bloques: lo que comes, cuándo, y la app */
   h += '<div class="bloque-aj">Tu objetivo y el menú</div>' + G.obj + G.plat + G.fav + G.ali;
   h += '<div class="bloque-aj">Tu rutina</div>' + G.cal + G.hor + G.dias + G.comp + G.tien;
-  h += '<div class="bloque-aj">La app y tus datos</div>' + G.son + (G.avi || "") + G.ia + G.nube + G.arch;
+  h += '<div class="bloque-aj">La app y tus datos</div>' + G.son + (G.avi || "") + G.ia + G.sueno + G.nube + G.arch;
   h += '<p class="nota" id="version">Versión ' + esc(UI.version || "…") + "</p>";
   return h;
 }
@@ -1003,6 +1024,11 @@ function actualFuera(p) {
   p.x = dx; return true;
 }
 /* Mientras haya comidas calculándose, mira cada 20 s si el resultado ya está en el repo */
+/* El sueño que manda el Atajo de Salud: si cambia, la Brasa cambia de ánimo */
+function traerSueno() {
+  var antes = JSON.stringify(SUENO.guardado());
+  SUENO.traer().then(function (s) { if (JSON.stringify(s) !== antes) render(); }, function () {});
+}
 function vigilarFuera() {
   clearTimeout(vigilarFuera.t);
   if (!NUBE.repo() || document.hidden) return;
@@ -1489,7 +1515,10 @@ function intro() {
   requestAnimationFrame(function () { requestAnimationFrame(function () { aro.querySelectorAll(".valor").forEach(function (c) { c.setAttribute("stroke-dashoffset", "0"); c.style.strokeDashoffset = "0"; }); }); });
 
   var mas = ov.querySelector(".in-mascota"), som = ov.querySelector(".in-sombra"), txt = ov.querySelector(".in-txt"), esc2 = ov.querySelector(".in-escena"), capa = ov.querySelector(".in-capa");
-  var cara = function (c) { mas.innerHTML = BRASA.svg(c, noche); };
+  /* El color de la Brasa en la intro es el mismo que tendrá luego en la app (noche, cansada, con energía…) */
+  COMPA.iniciar();
+  var palI = COMPA.animo().pal;
+  var cara = function (c) { mas.innerHTML = BRASA.svg(c, palI); };
   cara("atenta");
   var W = innerWidth, H = innerHeight, sp = "cubic-bezier(.3,0,.5,1)";
   /* 1 · Entra dando dos saltitos desde abajo a la derecha y aterriza en el aro (con aplaste) */
@@ -1515,62 +1544,59 @@ function intro() {
   luego(2250, function () { if (fase === 1) cara("atenta"); });
   luego(2900, saltar);
 
-  /* 3 · Salta hacia arriba y hacia ti hasta llenar la pantalla; 4 · cae y arrastra la intro como una cortina.
-     El salto se dibuja en un SVG a pantalla completa que se recalcula en cada fotograma: es vectorial,
-     así que por mucho que se acerque nunca se ven píxeles. El color de la luz y de la cortina es el de la Brasa
-     (naranja, o violeta de noche). La app se repinta cuando la pantalla está tapada, para que la cortina no dé tirones. */
+  /* 3 · Se va a su sitio. La Brasa da un salto hasta donde vivirá en Hoy (encogiéndose por el camino) y,
+     a la vez, la oscuridad se abre en un círculo desde donde estaba, con un borde de luz de su color:
+     como si al moverse encendiera la casa. Al llegar, la intro desaparece y ella sigue ahí, ya en la app.
+     Todo es vectorial (el dibujo encoge, nunca se agranda) y solo se animan transform, opacity y la máscara. */
   var t0 = Date.now(), fuera = false;
-  var COL = noche ? { capa: "radial-gradient(90% 70% at 50% 45%, #E7E2FF, #9C8CFF 30%, #5B4BD6 62%, #241A70)", luz: "rgba(140,120,255,.6)" }
-    : { capa: "radial-gradient(90% 70% at 50% 45%, #FFF1C8, #FFB21E 30%, #FF4A1C 62%, #9E1C0C)", luz: "rgba(255,120,40,.6)" };
-  capa.style.background = COL.capa;
+  var LUZ = { "": "255,120,40", N: "140,120,255", C: "200,90,45", E: "255,190,50" };
   function saltar() {
     if (fuera || Date.now() - t0 < 500) return; fuera = true; fase = 2;
     tos.forEach(clearTimeout);
     mas.getAnimations().forEach(function (a) { a.cancel(); });
-    var R = mas.getBoundingClientRect(), base = R.width / 120, cx = R.left + R.width / 2, cy = R.top + R.height / 2;
-    var zoom = ov.querySelector(".in-zoom"), dentro = BRASA.svg("feliz", noche).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
-    zoom.setAttribute("viewBox", "0 0 " + W + " " + H);
-    zoom.innerHTML = '<g class="zg">' + dentro + "</g>";
-    var g = zoom.querySelector(".zg");
-    zoom.style.display = "block"; mas.style.visibility = "hidden";
-    var tAg = 170, tSu = 380, tZo = 440, fin = tAg + tSu + tZo, ini = performance.now(), grande = Math.max(W, H) / 38;
-    function eo(x) { return 1 - Math.pow(1 - x, 3); }
-    function ei(x) { return x * x * x; }
-    function pinta(sx, sy, k, dy) { g.setAttribute("transform", "translate(" + cx + " " + (cy + dy) + ") scale(" + base * k * sx + " " + base * k * sy + ") translate(-60 -60)"); }
-    som.animate([{ transform: "none", opacity: 1 }, { transform: "scale(1.3)", opacity: 1 }, { transform: "scale(.4)", opacity: 0 }], { duration: tAg + tSu, fill: "forwards" });
-    setTimeout(function () {
-      txt.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-40px) scale(.94)", filter: "blur(6px)" }], { duration: tSu, easing: "ease-in", fill: "forwards" });
-      aro.animate([{ opacity: 1, transform: "rotate(-90deg)" }, { opacity: 0, transform: "rotate(30deg) scale(1.5)" }], { duration: tSu + 200, easing: "ease-in", fill: "forwards" });
-    }, tAg);
-    function marco(ahoraT) {
-      var t = ahoraT - ini;
-      if (t < tAg) { var e = eo(t / tAg); pinta(1 + .22 * e, 1 - .26 * e, 1, 12 * e); }
-      else if (t < tAg + tSu) { var e2 = eo((t - tAg) / tSu); pinta(1.22 - .22 * e2, .74 + .26 * e2, 1 + .55 * e2, 12 - (12 + H * .24) * e2); }
-      else if (t < fin) {
-        var u = (t - tAg - tSu) / tZo, e3 = ei(u);
-        pinta(1, 1, 1.55 + (grande - 1.55) * e3, -H * .24 + H * .2 * e3);
-        capa.style.opacity = Math.max(0, Math.min(1, (u - .35) / .5));
-      } else { capa.style.opacity = 1; zoom.style.display = "none"; cortina(); return; }
-      requestAnimationFrame(marco);
+    var R = mas.getBoundingClientRect(), c0 = { x: R.left + R.width / 2, y: R.top + R.height / 2 }, t1 = R.width;
+    var dest = COMPA.reservar(), an = COMPA.animo(), luz = LUZ[an.pal] || LUZ[""];
+    /* La que vuela va fuera de la intro, para que la máscara no la recorte */
+    var vu = document.createElement("div"); vu.className = "in-vuelo"; vu.innerHTML = BRASA.svg(an.cara === "dormida" ? "dormida" : "feliz", an.pal);
+    vu.style.width = vu.style.height = t1 + "px"; document.body.appendChild(vu);
+    var aura = document.createElement("div"); aura.className = "in-aura"; document.body.appendChild(aura);
+    mas.style.visibility = "hidden";
+    txt.animate([{ opacity: 1, transform: "none", filter: "blur(0)" }, { opacity: 0, transform: "translateY(-18px)", filter: "blur(8px)" }], { duration: 420, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
+    aro.animate([{ opacity: 1, transform: "rotate(-90deg)" }, { opacity: 0, transform: "rotate(-30deg) scale(1.35)" }], { duration: 560, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" });
+    som.animate([{ opacity: 1 }, { opacity: 0, transform: "scale(.4)" }], { duration: 300, fill: "forwards" });
+    var app = $("#app"), tabs = $(".tabs");
+    app.style.transformOrigin = c0.x + "px " + (c0.y + scrollY) + "px";
+    app.classList.add("aparece"); tabs.classList.add("aparece");
+    var tAg = 150, tVu = 720, tAb = 950, ini = performance.now(), diag = Math.hypot(Math.max(c0.x, W - c0.x), Math.max(c0.y, H - c0.y)) + 120;
+    var P1 = dest ? COMPA.punto(dest) : { x: W - 50, y: H * 0.3, t: 62 }, H0 = 0;
+    (function () { var D = P1.y - c0.y, A = c0.y - Math.min(c0.y, P1.y) + 70, B = 8 * D + 16 * A; H0 = (B + Math.sqrt(Math.max(0, B * B - 64 * D * D))) / 32; })();
+    function e3(u) { return u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+    function marco(t) {
+      t -= ini;
+      /* La Brasa: se agacha, sale estirada y vuela en parábola encogiendo hasta su tamaño de compañía */
+      var x = c0.x, y = c0.y, k = 1, sx = 1, sy = 1, rot = 0;
+      if (t < tAg) { var a = t / tAg; sx = 1 + .18 * a; sy = 1 - .22 * a; y += t1 * .11 * a; }
+      else {
+        var u = Math.min(1, (t - tAg) / tVu), p = dest ? COMPA.punto(dest) : P1, D = p.y - c0.y;
+        x = c0.x + (p.x - c0.x) * u; y = c0.y + D * u - 4 * H0 * u + 4 * H0 * u * u;
+        k = 1 + (p.t / t1 - 1) * e3(u);
+        var vy = D - 4 * H0 + 8 * H0 * u, st = Math.min(.2, Math.abs(vy) / 2600);
+        sx = 1 - st * .7; sy = 1 + st; rot = (p.x - c0.x) * .05 * Math.sin(Math.PI * u);
+        if (u >= 1) { sx = 1.18; sy = .8; }
+      }
+      vu.style.transform = "translate(" + (x - t1 / 2) + "px," + (y - t1 / 2) + "px) rotate(" + rot + "deg) scale(" + k * sx + "," + k * sy + ")";
+      /* La apertura: un círculo de bordes suaves que crece desde donde estaba, con su luz en el borde */
+      var v = Math.max(0, Math.min(1, (t - 90) / tAb)), r = diag * e3(v), bl = 70 + 60 * v;
+      var m = "radial-gradient(circle at " + c0.x + "px " + c0.y + "px, transparent " + r + "px, #000 " + (r + bl) + "px)";
+      ov.style.webkitMaskImage = m; ov.style.maskImage = m;
+      aura.style.background = "radial-gradient(circle at " + c0.x + "px " + c0.y + "px, rgba(" + luz + ",0) " + Math.max(0, r - 40) + "px, rgba(" + luz + "," + (.5 * (1 - v)) + ") " + (r + bl * .45) + "px, rgba(" + luz + ",0) " + (r + bl + 40) + "px)";
+      if (t < Math.max(tAg + tVu, tAb + 90)) return requestAnimationFrame(marco);
+      ov.remove(); aura.remove(); INTRO = false;
+      COMPA.llegar(dest);
+      vu.remove();
+      setTimeout(function () { app.classList.remove("aparece"); tabs.classList.remove("aparece"); app.style.transformOrigin = ""; }, 700);
     }
     requestAnimationFrame(marco);
-  }
-  function cortina() {
-    /* Pantalla tapada del color de la Brasa: aquí se repinta la app (invisible) y en el siguiente fotograma cae la cortina */
-    var app = $("#app"), tabs = $(".tabs");
-    app.classList.add("aparece"); tabs.classList.add("aparece");
-    render(true);
-    requestAnimationFrame(function () { requestAnimationFrame(function () {
-      ov.style.boxShadow = "0 -24px 70px " + COL.luz;
-      var cae = ov.animate([
-        { transform: "translateY(0)", borderRadius: "0 0 0 0 / 0 0 0 0" },
-        { transform: "translateY(" + (H * 0.18) + "px)", borderRadius: "50% 50% 0 0 / 60px 60px 0 0", offset: 0.3 },
-        { transform: "translateY(" + (H + 90) + "px)", borderRadius: "50% 50% 0 0 / 140px 140px 0 0" }
-      ], { duration: 760, easing: "cubic-bezier(.45,0,.75,.35)", fill: "forwards" });
-      cae.onfinish = function () { ov.remove(); INTRO = false; };
-      setTimeout(function () { ov.remove(); INTRO = false; }, 1300);
-      setTimeout(function () { app.classList.remove("aparece"); tabs.classList.remove("aparece"); }, 1500);
-    }); });
   }
   ov.addEventListener("click", function () { FX.s("arranque"); saltar(); });
 }
@@ -1668,7 +1694,7 @@ function iniciar() {
       var b = $("#nube-blq"); if (b) b.innerHTML = bloqueNube();
       var pt = $("summary .nube-pt"); if (pt) pt.outerHTML = puntoNube();
     }
-  }).then(function () { if (NUBE.repo()) { autoPlanificar(); render(); } vigilarFuera(); });
+  }).then(function () { if (NUBE.repo()) { autoPlanificar(); render(); } vigilarFuera(); traerSueno(); });
   /* Sin GitHub se planifica ya; con GitHub, después de traer lo de otros dispositivos */
   if (!NUBE.repo()) autoPlanificar();
   render(true);
@@ -1678,7 +1704,7 @@ function iniciar() {
     if (document.hidden) return;
     render();
     /* Primero se trae lo de otros dispositivos; luego se planifica y se mira lo de fuera */
-    NUBE.sync().then(function () { autoPlanificar(); render(); vigilarFuera(); });
+    NUBE.sync().then(function () { autoPlanificar(); render(); vigilarFuera(); traerSueno(); });
   });
   vigilarFuera();
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
