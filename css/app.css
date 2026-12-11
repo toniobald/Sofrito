@@ -488,3 +488,37 @@ details.rec .tienda-t h2 { font-size: 26px; }
 .dos-b .btn { height: 44px; font-size: 14px; justify-content: center; }
 .dos-b .btn svg { width: 17px; height: 17px; }
 .aviso .btn.sec { background: var(--card); }
+
+/* Capa háptica (iPhone): transparente, encima del botón, recibe el toque real */
+label[data-h] { position: absolute; inset: 0; z-index: 4; touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; border-radius: inherit; }
+label[data-h] input { position: absolute; width: 1px; height: 1px; margin: 0; visibility: hidden; pointer-events: none; }
+
+/* ---------- Lectura del día y consejo ---------- */
+.hero-txt .lectura { line-height: 1.35; }
+.consejo { display: flex; gap: 14px; align-items: flex-start; background: var(--card); border-radius: var(--r); padding: 16px 18px; margin-bottom: 14px; box-shadow: var(--sombra); position: relative; overflow: hidden; }
+.consejo:after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .45) 50%, transparent 70%); transform: translateX(-100%); pointer-events: none; }
+#view.entra .consejo:after { animation: barrido 1.4s .5s ease-out; }
+@media (prefers-color-scheme: dark) { .consejo:after { background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, .07) 50%, transparent 70%); } }
+.consejo .ico { flex: none; width: 38px; height: 38px; border-radius: 13px; background: var(--fuego-s); color: var(--fuego-t); display: grid; place-items: center; }
+.consejo .ico svg { width: 19px; height: 19px; }
+.consejo .kicker { margin-bottom: 6px; color: var(--fuego-t); }
+.consejo p { margin: 0; color: var(--ink2); line-height: 1.45; font-size: 15px; }
+@keyframes barrido { to { transform: translateX(100%); } }
+
+/* ---------- Microinteracciones ---------- */
+.meal:active, .item:active, .card[data-a]:active, .slot:active, .opcion:active, .dcard:active { transform: scale(.985); }
+.meal, .item, .card, .slot, .opcion, .dcard { transition: transform .35s var(--spring); }
+.check { position: relative; }
+.recien .check:after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--ok); animation: onda .7s ease-out forwards; pointer-events: none; }
+@keyframes onda { from { transform: scale(1); opacity: .9; } to { transform: scale(2.1); opacity: 0; } }
+.recien .check svg { animation: trazo .45s .05s ease-out both; }
+@keyframes trazo { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.tabs button.salta svg { animation: salta .6s var(--spring); }
+@keyframes salta { 0% { transform: scale(1); } 35% { transform: translateY(-4px) scale(1.22); } 100% { transform: translateY(-1px) scale(1.1); } }
+.velo { -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); transition: opacity .25s, backdrop-filter .35s, -webkit-backdrop-filter .35s; }
+.velo.on { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.hoja.on > :not(.asa) { animation: subir .5s var(--spring) both; }
+.hoja.on > :nth-child(3) { animation-delay: .05s; }
+.hoja.on > :nth-child(4) { animation-delay: .1s; }
+.hoja.on > :nth-child(n+5) { animation-delay: .15s; }
+.hero.completo:before { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .28) 50%, transparent 65%); transform: translateX(-100%); animation: barrido 2.2s 0.6s ease-in-out; pointer-events: none; z-index: 2; }

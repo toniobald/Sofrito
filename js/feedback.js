@@ -24,27 +24,38 @@ var FX = (function () {
     o.connect(g); g.connect(a.destination);
     o.start(t); o.stop(t + dur + 0.02);
   }
-  /* Vibración: Android usa navigator.vibrate; en iPhone (iOS 18+) se provoca el toque
-     háptico de un interruptor nativo oculto. Solo funciona dentro de un toque del usuario. */
-  var ultimo = 0;
-  function haptico() {
-    try {
-      var l = document.createElement("label"), i = document.createElement("input");
-      l.setAttribute("aria-hidden", "true"); l.style.display = "none";
-      i.type = "checkbox"; i.setAttribute("switch", ""); i.tabIndex = -1;
-      l.appendChild(i); document.head.appendChild(l); l.click(); document.head.removeChild(l);
-    } catch (e) {}
+  /* Vibración.
+     Android: navigator.vibrate.
+     iPhone: Safari no deja vibrar desde JavaScript (desde iOS 26.5 tampoco con el truco de pulsar un interruptor oculto).
+     Lo que sí vibra es un interruptor nativo <input switch> cuando lo activa el dedo de verdad. Así que cada botón lleva
+     encima una capa transparente (<label>) unida a un interruptor oculto: el toque real pasa al interruptor y iOS vibra.
+     Es lo que hace la librería ios-haptics 3.3. El evento sigue llegando al botón como siempre. */
+  var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var SELECTOR = "[data-a],[data-tab],.btn,.chip[data-a],.check,.opcion,.slot,.item[data-a],.ibtn,.turno-b,.pd button,.stepper button,.toast button";
+  function capa(el) {
+    if (el.querySelector(":scope > label[data-h]") || el.tagName === "LABEL" || el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA" || el.tagName === "SUMMARY" || el.querySelector("input,select,textarea,label:not([data-h])") || el.querySelector(SELECTOR)) return;
+    var l = document.createElement("label"), i = document.createElement("input");
+    l.setAttribute("data-h", ""); l.setAttribute("aria-hidden", "true");
+    i.type = "checkbox"; i.setAttribute("switch", ""); i.tabIndex = -1;
+    i.addEventListener("click", function (e) { e.stopPropagation(); });
+    l.appendChild(i);
+    if (getComputedStyle(el).position === "static") el.style.position = "relative";
+    el.appendChild(l);
+  }
+  /* Pone la capa a todo lo que se pulsa dentro de root (tras cada render, al abrir una hoja…) */
+  function hapticos(root) {
+    if (!IOS || !S.cfg.vibra) return;
+    (root || document).querySelectorAll(SELECTOR).forEach(capa);
   }
   function vibra(p) {
     if (!S.cfg.vibra) return;
-    if (navigator.vibrate) { try { navigator.vibrate(p || 8); } catch (e) {} return; }
-    var t = Date.now(); if (t - ultimo < 70) return; ultimo = t;
-    haptico();
-    if (Array.isArray(p) && p.length > 2) setTimeout(haptico, 140);
+    if (navigator.vibrate) { try { navigator.vibrate(p || 8); } catch (e) {} }
   }
 
   var sonidos = {
     tap: function () { nota(900, 700, 0, 0.05, 0.035, "triangle"); vibra(6); },
+    /* Cada toque: un «tic» corto y suave, como el teclado del iPhone */
+    toque: function () { nota(2200, 1500, 0, 0.022, 0.03, "sine"); nota(180, 120, 0, 0.03, 0.04, "sine"); },
     check: function () { nota(660, 990, 0, 0.09, 0.08, "triangle"); nota(1320, null, 0.05, 0.12, 0.03); vibra(12); },
     uncheck: function () { nota(520, 360, 0, 0.08, 0.05, "triangle"); vibra(8); },
     abrir: function () { nota(320, 480, 0, 0.12, 0.03); vibra(5); },
@@ -92,5 +103,5 @@ var FX = (function () {
     })(t0);
   }
 
-  return { s: function (n) { if (sonidos[n]) sonidos[n](); }, confeti: confeti, vibra: vibra };
+  return { s: function (n) { if (sonidos[n]) sonidos[n](); }, confeti: confeti, vibra: vibra, hapticos: hapticos, ios: IOS };
 })();
