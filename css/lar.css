@@ -1,0 +1,183 @@
+/* Lar · capa premium sobre app.css. Siempre Piedra: no hay modo oscuro (decisión del dueño).
+   Base «Piedra» (piedra cálida, bloque oscuro del día, cápsula de cristal), el plan de comidas como
+   «Papel» (filetes, Bodoni, ingredientes con puntos) y detalles de metal de «Noche».
+   Para volver al diseño anterior basta con quitar el <link> a este archivo en index.html. */
+
+@font-face { font-family: "Bodoni Moda"; src: url("../fonts/bodoni-moda.woff2") format("woff2"); font-weight: 400 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Bodoni Moda"; src: url("../fonts/bodoni-moda-italic.woff2") format("woff2"); font-weight: 400 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "Hanken Grotesk"; src: url("../fonts/hanken-grotesk.woff2") format("woff2"); font-weight: 300 600; font-display: swap; }
+@font-face { font-family: "DM Mono"; src: url("../fonts/dm-mono.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+
+:root {
+  --paper: #DCD5CA;
+  --paper2: rgba(36, 32, 28, .065);
+  --card: #F2EEE7;
+  --vidrio: rgba(246, 242, 236, .72);
+  --borde: rgba(255, 255, 255, .75);
+  --ink: #24201C;
+  --ink2: #4A433C;
+  --mute: #6B6259;
+  --line: rgba(36, 32, 28, .13);
+  --fuego: #E8622C;
+  --fuego-t: #B4481C;
+  --fuego-s: rgba(232, 98, 44, .12);
+  --grad: linear-gradient(160deg, #2A241F, #14110E);
+  --bloque: #17130F;
+  --bloque-t: #F2EBE2;
+  --bloque-m: #A99F94;
+  --metal: linear-gradient(135deg, #F6F1EA, #A59D95 45%, #ECE5DC 70%, #8C847D);
+  --ok: #3F7A55;
+  --r: 26px;
+  --sombra: inset 0 1px 0 rgba(255, 255, 255, .7), 0 1px 2px rgba(40, 30, 20, .05), 0 18px 38px -26px rgba(60, 40, 20, .45);
+  --serif: "Bodoni Moda", "Didot", Georgia, serif;
+  --mono: "DM Mono", ui-monospace, monospace;
+  --sans: "Hanken Grotesk", system-ui, sans-serif;
+  color-scheme: light;
+}
+
+/* ---------- Base ---------- */
+html, body { background: var(--paper); }
+body { font-family: var(--sans); font-size: 16px; letter-spacing: -.005em; }
+body:before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background: radial-gradient(60% 35% at 92% 0%, rgba(255, 140, 80, .28), transparent 70%), radial-gradient(70% 40% at 0% 55%, rgba(255, 255, 255, .5), transparent 70%), linear-gradient(180deg, #E5DFD5, #D0C7BA); }
+#fondo { opacity: .16; }
+.mono, .num { font-family: var(--mono); letter-spacing: -.01em; }
+
+/* ---------- Cabecera ---------- */
+.kicker { font: 400 11px/1 var(--mono); letter-spacing: .1em; color: var(--mute); }
+.kicker b { font-weight: 400; color: var(--ink); letter-spacing: .14em; }
+.kicker .logo { width: 20px; height: 20px; border-radius: 7px; background: #14110F; box-shadow: inset 0 0 0 1.2px #8C847D; }
+h1 { font: 400 54px/.95 var(--serif); letter-spacing: -.025em; }
+h1 em, .titulo-sec h2 em, .hoja h2 em { color: inherit; font-style: italic; }
+h2 { font-family: var(--serif); font-weight: 400; }
+#barra { font-family: var(--serif); background: var(--vidrio); -webkit-backdrop-filter: blur(20px) saturate(1.3); backdrop-filter: blur(20px) saturate(1.3); }
+#barra em { color: inherit; font-style: italic; }
+
+/* ---------- Superficies ---------- */
+.card, .lista, details.aj, .consejo, .aviso, .dcard { background: var(--card); border: 1px solid var(--borde); box-shadow: var(--sombra); border-radius: var(--r); }
+.aviso { padding: 16px; }
+.aviso:before { display: none; }
+.aviso .ico { background: var(--fuego-s); color: var(--fuego-t); box-shadow: none; border-radius: 15px; }
+.aviso h3 { font-family: var(--sans); font-weight: 600; }
+.consejo { border-radius: 28px; }
+.consejo:after { display: none; }
+.consejo .kicker { color: var(--ink); font: 600 14px var(--sans); letter-spacing: 0; text-transform: none; }
+.consejo p { color: var(--ink2); }
+details.aj > summary { font: 400 25px/1 var(--serif); }
+.dcard.hoy { border-color: var(--fuego); box-shadow: 0 0 0 1px var(--fuego), var(--sombra); }
+
+/* ---------- Bloque del día (hero): oscuro sobre la piedra ---------- */
+.hero { background: var(--bloque); color: var(--bloque-t); border-radius: 32px; padding: 22px 20px 20px; animation: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 26px 50px -26px rgba(30, 15, 5, .75); }
+.hero:after { right: -80px; top: -90px; width: 240px; height: 240px; background: radial-gradient(circle, rgba(232, 98, 44, .28), transparent 70%); animation: none; }
+.hero.completo:before { background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .1) 50%, transparent 65%); }
+.anillo circle { stroke-width: 6; }
+.anillo .fondo { stroke: rgba(255, 255, 255, .1); }
+.anillo .valor { stroke: var(--fuego); filter: drop-shadow(0 0 6px rgba(232, 98, 44, .55)); }
+.anillo .dentro { font: 400 38px/1 var(--serif); }
+.anillo .dentro small { font: 400 9.5px var(--mono); color: var(--bloque-m); opacity: 1; }
+.anillo.pulso:after { border-color: var(--fuego); }
+.hero-txt .grande { font: 400 28px/1.05 var(--serif); }
+.hero-txt .grande em { font-style: italic; }
+.hero-txt .peq { color: #CFC6BB; opacity: 1; font-size: 14.5px; }
+.racha { background: rgba(255, 255, 255, .07); font: 400 11px var(--mono); letter-spacing: .06em; color: var(--bloque-t); padding: 6px 11px 6px 8px; }
+.racha svg { color: var(--fuego); }
+.hero-mac { gap: 8px; margin-top: 18px; }
+.hm { background: rgba(255, 255, 255, .06); border-radius: 18px; padding: 11px 11px 12px; }
+.hm .l { font: 400 9.5px var(--mono); color: var(--bloque-m); opacity: 1; letter-spacing: .08em; }
+.hm .v { font: 400 22px/1.05 var(--serif); letter-spacing: -.01em; margin-top: 6px; }
+.hm.g .v { font-size: 22px; }
+.hm .v small { font: 400 10px var(--mono); color: #8D847A; opacity: 1; margin-top: 2px; }
+.hm .b { height: 3px; background: rgba(255, 255, 255, .1); margin-top: 9px; }
+.hm .b i { background: var(--bloque-t); }
+.hm.g .b i { background: var(--fuego); box-shadow: 0 0 8px rgba(232, 98, 44, .7); }
+.hero .btn.vidrio { background: rgba(255, 255, 255, .08); }
+.hero .btn.blanco { background: var(--bloque-t); color: var(--bloque); }
+.btn .luz-toque, .hero .luz-toque { background: radial-gradient(circle, rgba(255, 255, 255, .18) 0%, transparent 60%); }
+
+/* ---------- Botones y chips ---------- */
+.btn { border-radius: 99px; font-weight: 600; letter-spacing: 0; background: var(--ink); color: var(--paper); }
+.btn.fuego { background: var(--ink); color: var(--paper); box-shadow: 0 12px 24px -16px rgba(30, 15, 5, .8); }
+.btn.sec { background: rgba(255, 255, 255, .55); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(36, 32, 28, .08); }
+.aviso .btn.sec { background: rgba(255, 255, 255, .65); }
+.btn.peq { border-radius: 99px; }
+.chip { background: rgba(255, 255, 255, .5); border: 1px solid var(--borde); color: var(--ink2); font-weight: 500; font-size: 12.5px; }
+.chip.on, .chip.co { background: var(--ink); color: var(--paper); border-color: transparent; }
+.chip.fuego, .chip.esp { background: var(--fuego-s); color: var(--fuego-t); border-color: transparent; }
+.chip.capricho { background: var(--ink); color: var(--paper); }
+.chip.verde { background: color-mix(in srgb, var(--ok) 13%, transparent); color: var(--ok); border-color: transparent; }
+.chip.turno { background: rgba(255, 255, 255, .5); }
+
+/* ---------- Títulos de sección ---------- */
+.titulo-sec h2 { font: 400 30px/1 var(--serif); }
+.sec-t { font: 400 10.5px var(--mono); letter-spacing: .12em; }
+
+/* ---------- El plan: como una página impresa (filetes, Bodoni, puntos) ---------- */
+.dia-linea { border-top: 1px solid var(--ink); }
+.meal { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 18px 2px 18px 0; margin: 0; grid-template-columns: 58px 1fr 44px; overflow: visible; }
+.meal:before { display: none; }
+.meal-hora { font: 400 13px/1 var(--mono); text-align: left; padding-top: 4px; color: var(--ink2); letter-spacing: 0; }
+.meal.ahora { box-shadow: none; }
+.meal.ahora .meal-hora { display: inline-grid; place-items: center; width: 50px; height: 26px; margin-top: -2px; border-radius: 13px; background: var(--fuego); color: #fff; }
+.meal-k { font: 400 10.5px/1.2 var(--mono); letter-spacing: .1em; color: var(--mute); }
+.meal.ahora .meal-k { color: var(--fuego-t); }
+.meal-k .ya { background: none; color: var(--fuego-t); padding: 0; letter-spacing: .1em; font-weight: 400; }
+.meal-k .tag { background: transparent; border: 1px solid var(--line); border-radius: 99px; padding: 2px 7px; }
+.meal-t { font: 400 24px/1.12 var(--serif); letter-spacing: -.01em; margin: 6px 0 6px; }
+.meal-r { font: 400 11.5px var(--mono); }
+.meal-r b { font-weight: 400; color: var(--ink); }
+.meal-r .mas { color: var(--ink2); }
+.meal.hecho { opacity: .55; }
+.meal.hecho .meal-t span, .item.ok .nm span { background-size: 100% 1px; }
+.meal-det .ings { padding-top: 14px; }
+/* Ingredientes: nombre a la izquierda, cantidad a la derecha, unidos por puntos */
+.meal .ings { display: block; }
+.meal .ing { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: baseline; gap: 8px; background: none; border-radius: 0; padding: 6px 0; font-size: 14.5px; color: var(--ink2); border-bottom: 1px dotted color-mix(in srgb, var(--ink) 28%, transparent); }
+.meal .ing:last-child { border-bottom: 0; }
+.meal .ing b { font: 400 12.5px var(--mono); color: var(--ink); flex: none; }
+.meal .ing.c b { color: var(--fuego-t); }
+.meal .acciones .btn, .meal .btn { height: 44px; }
+.meal.recien.hecho:after { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--fuego) 14%, transparent) 40%, transparent 80%); }
+
+/* Checks: anillo fino; hecho, en tinta */
+.check { border: 1.5px solid color-mix(in srgb, var(--ink) 30%, transparent); background: transparent; }
+.check.on { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.meal.hecho .check.on { background: var(--ink); }
+
+/* ---------- Listas (compra, ajustes) ---------- */
+.item .nm { font-weight: 500; }
+.item .qty { font: 400 13px/1.2 var(--mono); }
+.item .qty small { font-family: var(--sans); }
+.campo label { font-weight: 500; }
+
+/* ---------- Pestañas: cápsula de cristal; la activa, en tinta ---------- */
+.tabs { background: var(--vidrio); border: 1px solid var(--borde); border-radius: 34px; -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 18px 40px -20px rgba(40, 25, 10, .45); }
+.tabs .ind { background: var(--ink); border-radius: 26px; box-shadow: 0 8px 18px -10px rgba(20, 12, 5, .7); }
+.tabs button { font-weight: 500; font-size: 10.5px; color: var(--mute); border-radius: 26px; }
+.tabs button.on { color: var(--paper); }
+.tabs button svg { stroke-width: 1.7; }
+
+/* ---------- Hoja ---------- */
+.hoja { background: var(--card); border-radius: 36px 36px 0 0; }
+.hoja h2 { font-family: var(--serif); }
+.velo { background: rgba(40, 30, 20, .28); }
+.toast { background: var(--ink); color: var(--paper); font-family: var(--sans); }
+.toast button { background: var(--fuego); }
+
+/* ---------- La Brasa en el chat ---------- */
+.b-msg.ella { background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 1px rgba(36, 32, 28, .06); }
+.b-msg.yo { background: var(--ink); color: var(--paper); }
+.b-env { background: var(--ink); color: var(--paper); }
+.b-form { background: var(--card); }
+.b-form input { background: rgba(255, 255, 255, .7); border-color: rgba(36, 32, 28, .1); border-radius: 99px; }
+.b-sug .chip { background: rgba(255, 255, 255, .6); color: var(--ink); }
+.b-semana { background: rgba(36, 32, 28, .05); }
+.consejo .b-mas { color: var(--mute); font-weight: 500; }
+
+/* ---------- Celebración e intro: tipografía nueva ---------- */
+.in-s, .in-l span { font-family: var(--serif); }
+.in-k { font-family: var(--mono); }
+
+/* ---------- Semana: platos en grotesca (en columna estrecha la Bodoni se amontona); horas en mono ---------- */
+.slot .n, .slot.k-desayuno .n, .slot.k-post .n { font: 500 15px/1.3 var(--sans); letter-spacing: -.005em; }
+.slot .k { font: 400 9.5px var(--mono); }
+.slot .k b { font: 400 13px/1 var(--mono); margin-bottom: 4px; }

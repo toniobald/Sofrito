@@ -234,27 +234,68 @@ var BRASA = (function () {
       if (c.racha) f.push("racha de " + c.racha + (c.racha === 1 ? " día" : " días"));
     }
     if (f.length) h += '<div class="b-semana"><div class="kicker">Tus últimos 7 días</div><p>' + f.join(", ").replace(/^./, function (s) { return s.toUpperCase(); }) + ".</p></div>";
-    h += '<p class="nota" style="margin-top:14px">La Brasa lee lo que marcas: comidas hechas, saltadas y de fuera, la compra, la tanda y los tápers. Todo se calcula en tu móvil, sin internet.</p>';
+    h += '<p class="nota" style="margin-top:14px">La Brasa lee lo que marcas: comidas hechas, saltadas y de fuera, la compra, la tanda y los tápers. ' + (typeof IA !== "undefined" && IA.activa() ? "Lo que sabe leer lo calcula en tu móvil; lo demás se lo pregunta a Gemini con tu clave, con un resumen de tus datos y sin tu nombre." : "Todo se calcula en tu móvil, sin internet. Si conectas Gemini en Ajustes, también contesta a lo que no sabe leer.") + "</p>";
     return h;
   }
   /* Una pregunta: tu burbuja, la Brasa «pensando» un momento, y su respuesta con la cara que toca */
+  /* Tus datos en texto plano para la IA: sin nombre ni nada que te identifique */
+  function txt(h) { var d = document.createElement("div"); d.innerHTML = h; return d.textContent; }
+  function contexto() {
+    var c = leer(), L = [], hc = carbsObjetivo();
+    L.push("Ahora: " + DIAS[idxDia(c.d)].toLowerCase() + " " + fechaCorta(c.hoy) + ", " + pad(ahora().getHours()) + ":" + pad(ahora().getMinutes()) + ".");
+    L.push("Objetivo diario: " + c.obj.p + " g proteína, " + (c.obj.k || "sin") + " kcal, " + Math.round(hc) + " g hidrato, " + c.obj.f + " g grasa.");
+    if (c.cd) {
+      L.push("Hoy: " + (c.t === "l" ? "día libre" : "turno de " + TURNOS[c.t].n.toLowerCase()) + (c.dia.gym ? ", gym a las " + c.cd.gymHora : ", sin gym") + ".");
+      c.cd.lista.forEach(function (x) {
+        var est = x.hecho ? "hecha" : x.fuera ? (x.ext && x.ext.mac ? "fuera, calculada" : "fuera, sin calcular") : c.atrasadas.indexOf(x) >= 0 ? "pasó la hora y sin marcar" : "pendiente";
+        L.push("- " + x.hora + " " + SLOT_C[x.key] + ": " + x.ref.n + " (" + Math.round(x.mac.k) + " kcal, " + Math.round(x.mac.p) + " g prot, " + Math.round(x.mac.c) + " g HC) · " + est + ".");
+      });
+      L.push("Registrado hoy: " + Math.round(c.hoyD.reg.p) + " g proteína, " + Math.round(c.hoyD.reg.k) + " kcal. Plan del día entero: " + Math.round(c.cd.tot.p) + " g proteína, " + Math.round(c.cd.tot.k) + " kcal.");
+    } else L.push("Hoy no hay semana planificada.");
+    L.push("Últimos 7 días: " + c.completos7 + " de " + c.h7.length + " con el plan hecho; " + c.vacios7 + " sin nada marcado; comidas fuera: " + c.fuera7 + (c.protMedia != null ? "; proteína media en días completos: " + Math.round(c.protMedia) + " g" : "") + (c.masSaltada && c.saltos[c.masSaltada] >= 2 ? "; la que más se salta: " + SLOT[c.masSaltada] + " (" + c.saltos[c.masSaltada] + ")" : "") + ". Racha: " + c.racha + ".");
+    var m = dia(1);
+    if (m.cd) L.push("Mañana: " + (m.cd.dia.t === "l" ? "libre" : "turno de " + TURNOS[m.cd.dia.t].n.toLowerCase()) + (m.cd.dia.gym ? ", gym " + m.cd.gymHora : "") + ". " + m.cd.lista.map(function (x) { return x.hora + " " + x.ref.n; }).join("; ") + ".");
+    if (c.tapers.length) L.push("Tápers en nevera: " + c.tapers.map(function (tp) { return tp.p.n + " (" + tp.dias + " días)"; }).join(", ") + ".");
+    var r = evaluar(c);
+    if (r.length) L.push("Lo que la Brasa ya detecta: " + r.slice(0, 5).map(function (x) { return txt(x.titulo) + ": " + txt(x.texto); }).join(" | "));
+    return L.join("\n");
+  }
+
+  /* Una pregunta: tu burbuja, la Brasa «pensando», y su respuesta con la cara que toca.
+     Si las reglas no la entienden y hay IA conectada, contesta Gemini con tus datos como contexto */
   function enviar(texto) {
     var chat = document.getElementById("bchat"); texto = String(texto || "").trim();
     if (!chat || !texto) return;
     var inp = document.getElementById("bq"); if (inp) inp.value = "";
     chat.insertAdjacentHTML("beforeend", burbuja("yo", esc(texto)) + burbuja("ella", "<i></i><i></i><i></i>", "pensando"));
     var sug = document.getElementById("bsug"); if (sug) sug.innerHTML = "";
-    var r = responder(texto) || { cara: "atenta", t: "" };
+    var r = responder(texto) || { cara: "atenta", t: "", id: "nada" };
     var cab = document.querySelector(".b-hoja-cab .brasa");
     if (cab) cab.outerHTML = svg("atenta", noche(leer()), "grande pensando");
     chat.lastElementChild.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    setTimeout(function () {
-      var p = chat.querySelector(".pensando"); if (p) p.outerHTML = burbuja("ella", r.t, "nueva");
-      var cab2 = document.querySelector(".b-hoja-cab .brasa"); if (cab2) cab2.outerHTML = svg(r.cara, r.cara === "dormida" || noche(leer()), "grande");
-      if (sug) sug.innerHTML = chipsHtml(r.chips || SUGE.filter(function (q) { return norm(q) !== norm(texto); }).slice(0, 4));
-      if (typeof FX !== "undefined") FX.s(r.cara === "feliz" ? "check" : "toque");
+    var t0 = Date.now();
+    function mostrar(res) {
+      var p = chat.querySelector(".pensando"); if (p) p.outerHTML = burbuja("ella", res.t, "nueva" + (res.ia ? " ia" : ""));
+      var cab2 = document.querySelector(".b-hoja-cab .brasa"); if (cab2) cab2.outerHTML = svg(res.cara, res.cara === "dormida" || noche(leer()), "grande");
+      if (sug) sug.innerHTML = chipsHtml(res.chips || SUGE.filter(function (q) { return norm(q) !== norm(texto); }).slice(0, 4));
+      if (typeof FX !== "undefined") FX.s(res.cara === "feliz" ? "check" : "toque");
       var ult = chat.lastElementChild; if (ult) ult.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }, 380 + Math.min(500, r.t.length * 2));
+    }
+    if (r.id === "nada" && typeof IA !== "undefined" && IA.activa()) {
+      IA.preguntar(texto, contexto()).then(function (t) {
+        mostrar({ cara: "atenta", t: IA.html(t), ia: true });
+      }, function (e) {
+        var m = e.message === "tope" ? "Por hoy ya he usado mis " + IA.tope + " consultas a la IA. Mañana vuelvo a tener; mientras, pregúntame por tu día o tu semana."
+          : /fetch|network|Load failed/i.test(e.message) ? "No tengo conexión ahora mismo. Lo que sé de tus datos te lo puedo decir sin internet: pregúntame por tu día o tu semana."
+          : e.status === 429 ? "Gemini me ha frenado por preguntar muy seguido. Dame un minuto y vuelve a probar."
+          : e.status >= 500 ? "Gemini está saturado ahora mismo. Prueba en un rato; lo de tus datos te lo digo yo sin IA."
+          : e.status === 400 || e.status === 403 ? "Gemini no acepta la clave. Revísala en Ajustes › La Brasa · IA."
+          : "La IA no me ha contestado. " + r.t;
+        mostrar({ cara: "avisa", t: m });
+      });
+      return;
+    }
+    setTimeout(function () { mostrar(r); }, Math.max(0, 380 + Math.min(500, r.t.length * 2) - (Date.now() - t0)));
   }
   document.addEventListener("keydown", function (e) { if (e.key === "Enter" && e.target && e.target.id === "bq") { e.preventDefault(); enviar(e.target.value); } });
 
@@ -458,5 +499,5 @@ var BRASA = (function () {
     return { cara: "atenta", id: "nada", t: "Eso no lo sé leer todavía. Pregúntame por tu día, la proteína, lo que te toca, mañana, la compra, la tanda, los tápers o cómo va tu semana.", chips: SUGE.slice(0, 4) };
   }
 
-  return { enviar: enviar, responder: responder, sugerencias: SUGE, norm: norm, svg: svg, leer: leer, evaluar: evaluar, tarjeta: tarjeta, hoja: hoja, reglas: REGLAS, noche: noche };
+  return { contexto: contexto, enviar: enviar, responder: responder, sugerencias: SUGE, norm: norm, svg: svg, leer: leer, evaluar: evaluar, tarjeta: tarjeta, hoja: hoja, reglas: REGLAS, noche: noche };
 })();

@@ -84,11 +84,11 @@ function render(entra) {
     b.classList.toggle("on", b.dataset.tab === UI.tab);
     var pt = b.querySelector(".pt");
     if (pt) pt.style.display = (b.dataset.tab === "semana" && pend) ? "block" : "none";
-  });
+  });  if (window.COMPA) COMPA.refrescar();
 }
 
 function cabecera(kicker, titulo, extra) {
-  return '<header class="top"><div class="kicker"><span class="logo"></span><b>Sofrito</b> · ' + kicker + "</div><h1>" + titulo + "</h1>" + (extra || "") + "</header>";
+  return '<header class="top"><div class="kicker"><span class="logo"></span><b>Lar</b> · ' + kicker + "</div><h1>" + titulo + "</h1>" + (extra || "") + "</header>";
 }
 function tituloSec(kicker, titulo, der) {
   return '<div class="titulo-sec"><div><div class="kicker">' + kicker + "</div><h2>" + titulo + "</h2></div>" + (der || "") + "</div>";
@@ -630,7 +630,7 @@ function htmlAvisos() {
   x += '<div class="acciones" style="margin-top:4px">' + (mio
     ? '<button class="btn sec"' + attrs({ a: "avi-prueba" }) + ">Probar aviso</button>" + '<button class="btn sec"' + attrs({ a: "avi-off" }) + ">Desactivar aquí</button>"
     : '<button class="btn"' + attrs({ a: "avi-on" }) + ">Activar avisos web</button>") + "</div>";
-  x += '<p class="peq mut" id="avi-msg" role="status" style="margin:8px 0 0">' + (mio ? "Activos en este móvil." : neg ? "Permiso denegado: actívalo en Ajustes del iPhone › Notificaciones › Sofrito." : "") + "</p>";
+  x += '<p class="peq mut" id="avi-msg" role="status" style="margin:8px 0 0">' + (mio ? "Activos en este móvil." : neg ? "Permiso denegado: actívalo en Ajustes del iPhone › Notificaciones › Lar." : "") + "</p>";
   return x;
 }
 function aviMsg(t) { var m = document.getElementById("avi-msg"); if (m) m.textContent = t; }
@@ -662,7 +662,7 @@ function activarAvisos() {
     guardar(); FX.s("logro"); render(); toast("Avisos activados");
   }).catch(function (e) {
     var m = String(e && e.message);
-    aviMsg(m === "perm" ? "Sin permiso. Puedes darlo en Ajustes del iPhone › Notificaciones › Sofrito."
+    aviMsg(m === "perm" ? "Sin permiso. Puedes darlo en Ajustes del iPhone › Notificaciones › Lar."
       : m === "claves" ? "No encuentro avisos.json en tu repositorio. Lanza el workflow Avisos una vez (Actions › Avisos › Run workflow) y vuelve."
       : "No se pudo activar. Comprueba la conexión.");
   });
@@ -706,7 +706,21 @@ function bloqueNube() {
   x += '<div class="campo"><label>' + esc(r) + "<small" + (e.fase === "error" ? ' style="color:var(--fuego)"' : "") + ">" + esc(txt) + "</small></label>" + puntoNube() + "</div>";
   x += '<div class="fila" style="margin-top:10px"><button class="btn sec peq"' + attrs({ a: "nube-sync" }) + ">Sincronizar ahora</button><button class=\"btn sec peq\" style=\"color:var(--fuego)\"" + attrs({ a: "nube-salir" }) + ">Desconectar</button></div>";
   x += '<button class="btn sec peq" style="margin-top:8px"' + attrs({ a: "nube-copiar" }) + ">Copiar conexión</button>";
-  x += '<p class="peq mut" style="margin:8px 0 0">Antes de reinstalar o cambiar el icono, copia la conexión y pégala en la app nueva: cada icono de inicio guarda sus datos aparte. Lleva tu token, así que pégala solo en Sofrito.</p>';
+  x += '<p class="peq mut" style="margin:8px 0 0">Antes de reinstalar o cambiar el icono, copia la conexión y pégala en la app nueva: cada icono de inicio guarda sus datos aparte. Lleva tu token (y la clave de Gemini si la tienes), así que pégala solo en Lar.</p>';
+  return x;
+}
+function bloqueIA() {
+  var x = "";
+  if (!IA.activa()) {
+    x += '<p class="peq mut" style="margin:0 0 12px">La Brasa contesta sola todo lo que sabe leer de tus datos. Con Gemini, también lo demás: le paso un resumen de tu día y tu semana, sin tu nombre. Hace como mucho ' + IA.tope + " consultas al día.</p>";
+    x += '<label class="nube-c"><span>Clave de Gemini</span><input id="ia-clave" type="password" placeholder="AIza…" autocapitalize="none" autocorrect="off" spellcheck="false"></label>';
+    if (UI.iaErr) x += '<p class="peq" style="color:var(--fuego);margin:8px 0 0">' + esc(UI.iaErr) + "</p>";
+    x += '<button class="btn" style="margin-top:12px;width:100%"' + attrs({ a: "ia-conectar" }) + ">Conectar Gemini</button>";
+    x += '<p class="peq mut" style="margin:12px 0 0">La clave se saca gratis en Google AI Studio › Get API key. Se guarda solo en este móvil. En Google Cloud puedes limitarla a la dirección de la app para que no sirva en otro sitio.</p>';
+    return x;
+  }
+  x += '<div class="campo"><label>Gemini conectado<small>' + esc(IA.modelo()) + " · hoy " + IA.uso() + " de " + IA.tope + " consultas</small></label>" + '<span class="nube-pt" style="background:var(--ok)"></span></div>';
+  x += '<div class="fila" style="margin-top:10px"><button class="btn sec peq"' + attrs({ a: "ia-probar" }) + '>Hablar con la Brasa</button><button class="btn sec peq" style="color:var(--fuego)"' + attrs({ a: "ia-quitar" }) + ">Quitar clave</button></div>";
   return x;
 }
 function grupo(titulo, contenido, abierto, extra) { return '<details class="aj"' + (abierto ? " open" : "") + "><summary>" + titulo + (extra || "") + '</summary><div class="in">' + contenido + "</div></details>"; }
@@ -790,13 +804,14 @@ function vAjustes() {
   S.veto.forEach(function (id) { x += '<div class="campo"><label>' + esc(plato(id).n) + '<small>vetado</small></label><button class="btn sec peq"' + attrs({ a: "veto", id: id }) + ">Recuperar</button></div>"; });
   G.fav = grupo("Favoritos y vetados", x);
 
+  G.ia = grupo("La Brasa · IA", '<div id="ia-blq">' + bloqueIA() + "</div>", false, IA.activa() ? '<span class="nube-pt" style="background:var(--ok)"></span>' : "");
   G.nube = grupo("Copia en GitHub", '<div id="nube-blq">' + bloqueNube() + "</div>", !NUBE.repo(), puntoNube());
   x = '<p class="peq mut" style="margin:0 0 10px">Un archivo con todo, por si acaso. Guárdalo en Archivos o iCloud.</p><div class="fila"><button class="btn sec peq"' + attrs({ a: "exportar" }) + '>Exportar</button><button class="btn sec peq"' + attrs({ a: "importar" }) + '>Importar</button><button class="btn sec peq" style="color:var(--fuego)"' + attrs({ a: "borrar" }) + '>Borrar todo</button></div><input type="file" id="fimp" accept="application/json" hidden>';
   G.arch = grupo("Archivo de copia", x);
   /* Tres bloques: lo que comes, cuándo, y la app */
   h += '<div class="bloque-aj">Tu objetivo y el menú</div>' + G.obj + G.plat + G.fav + G.ali;
   h += '<div class="bloque-aj">Tu rutina</div>' + G.cal + G.hor + G.dias + G.comp + G.tien;
-  h += '<div class="bloque-aj">La app y tus datos</div>' + G.son + (G.avi || "") + G.nube + G.arch;
+  h += '<div class="bloque-aj">La app y tus datos</div>' + G.son + (G.avi || "") + G.ia + G.nube + G.arch;
   h += '<p class="nota" id="version">Versión ' + esc(UI.version || "…") + "</p>";
   return h;
 }
@@ -1160,7 +1175,7 @@ var ACC = {
   "avi-canal": function (e) { S.cfg.avisos = S.cfg.avisos || {}; S.cfg.avisos.canal = e.c; if (e.c === "iphone" && S.cfg.avisos.comidas === false) S.cfg.avisos.comidas = true; guardar(); FX.s("tap"); toast(e.c === "iphone" ? "Avisos desde Scriptable: abre el widget una vez para programarlos" : "Avisos web desde GitHub"); },
   "avi-off": function () { desactivarAvisos(); return false; },
   "avi-prueba": function () {
-    navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification("Comida a las 14:00", { body: "Así te llegarán los avisos de Sofrito.", icon: "icon-192.png", badge: "icon-192.png", tag: "prueba", data: { tab: "hoy" } }); })
+    navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification("Comida a las 14:00", { body: "Así te llegarán los avisos de Lar.", icon: "icon-192.png", badge: "icon-192.png", tag: "prueba", data: { tab: "hoy" } }); })
       .catch(function () { aviMsg("No se pudo mostrar. Revisa el permiso de notificaciones."); });
     return false;
   },
@@ -1387,13 +1402,23 @@ var ACC = {
   "nube-pegar": function () {
     var usar = function (txt) {
       var c = NUBE.leerClave(txt);
-      if (!c) { UI.nb = { err: "Eso no parece una conexión de Sofrito. Cópiala otra vez desde la app antigua." }; render(); return; }
+      if (!c) { UI.nb = { err: "Eso no parece una conexión de Lar. Cópiala otra vez desde la app antigua." }; render(); return; }
+      if (c.g && !IA.activa()) IA._poner(c.g, c.gm);
       UI.nb = { repo: c.repo, token: c.token }; render(); ACC["nube-conectar"]();
     };
     if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(usar, function () { var t = prompt("Pega aquí la conexión:"); if (t) usar(t); });
     else { var t = prompt("Pega aquí la conexión:"); if (t) usar(t); }
     return false;
   },
+  "ia-conectar": function () {
+    var i = $("#ia-clave"), bt = $("[data-a=ia-conectar]"), k = i && i.value;
+    if (bt) { bt.textContent = "Comprobando…"; bt.disabled = true; }
+    IA.conectar(k).then(function (m) { UI.iaErr = ""; render(); FX.s("logro"); toast("Gemini conectado · " + m); },
+      function (e) { UI.iaErr = e.message; render(); FX.s("uncheck"); });
+    return false;
+  },
+  "ia-quitar": function () { if (!confirm("¿Quitar la clave de Gemini de este móvil?")) return false; IA.quitar(); return true; },
+  "ia-probar": function () { abrirHoja(BRASA.hoja()); return false; },
   "nube-sync": function () { NUBE.sync(); return false; },
   "nube-salir": function () {
     if (!confirm("¿Desconectar? Los datos se quedan en este móvil y en GitHub, pero dejan de sincronizarse.")) return false;
@@ -1402,10 +1427,10 @@ var ACC = {
   importar: function () { $("#fimp").click(); return false; },
   borrar: function () {
     if (NUBE.repo()) {
-      if (!confirm("¿Borrar TODOS los datos de Sofrito, también la copia de GitHub?\n\nSi solo quieres dejar este móvil limpio, cancela y usa antes «Desconectar».")) return false;
+      if (!confirm("¿Borrar TODOS los datos de Lar, también la copia de GitHub?\n\nSi solo quieres dejar este móvil limpio, cancela y usa antes «Desconectar».")) return false;
       localStorage.removeItem(KEY); cargar(); guardar(); NUBE.sync();
     } else {
-      if (!confirm("¿Borrar todos los datos de Sofrito en este móvil?")) return false;
+      if (!confirm("¿Borrar todos los datos de Lar en este móvil?")) return false;
       localStorage.removeItem(KEY); cargar();
     }
     UI.tab = "hoy"; return "entra";
@@ -1490,40 +1515,62 @@ function intro() {
   luego(2250, function () { if (fase === 1) cara("atenta"); });
   luego(2900, saltar);
 
-  /* 3 · Salta hacia arriba y hacia ti hasta llenar la pantalla; 4 · cae y arrastra la intro como una cortina */
+  /* 3 · Salta hacia arriba y hacia ti hasta llenar la pantalla; 4 · cae y arrastra la intro como una cortina.
+     El salto se dibuja en un SVG a pantalla completa que se recalcula en cada fotograma: es vectorial,
+     así que por mucho que se acerque nunca se ven píxeles. El color de la luz y de la cortina es el de la Brasa
+     (naranja, o violeta de noche). La app se repinta cuando la pantalla está tapada, para que la cortina no dé tirones. */
   var t0 = Date.now(), fuera = false;
+  var COL = noche ? { capa: "radial-gradient(90% 70% at 50% 45%, #E7E2FF, #9C8CFF 30%, #5B4BD6 62%, #241A70)", luz: "rgba(140,120,255,.6)" }
+    : { capa: "radial-gradient(90% 70% at 50% 45%, #FFF1C8, #FFB21E 30%, #FF4A1C 62%, #9E1C0C)", luz: "rgba(255,120,40,.6)" };
+  capa.style.background = COL.capa;
   function saltar() {
     if (fuera || Date.now() - t0 < 500) return; fuera = true; fase = 2;
     tos.forEach(clearTimeout);
-    cara("feliz");
-    var tAg = 170, tSu = 380, tCae = 430;
-    mas.animate([{ transform: "none" }, { transform: "translateY(12px) scale(1.22,.74)" }], { duration: tAg, easing: "ease-out", fill: "forwards" });
+    mas.getAnimations().forEach(function (a) { a.cancel(); });
+    var R = mas.getBoundingClientRect(), base = R.width / 120, cx = R.left + R.width / 2, cy = R.top + R.height / 2;
+    var zoom = ov.querySelector(".in-zoom"), dentro = BRASA.svg("feliz", noche).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+    zoom.setAttribute("viewBox", "0 0 " + W + " " + H);
+    zoom.innerHTML = '<g class="zg">' + dentro + "</g>";
+    var g = zoom.querySelector(".zg");
+    zoom.style.display = "block"; mas.style.visibility = "hidden";
+    var tAg = 170, tSu = 380, tZo = 440, fin = tAg + tSu + tZo, ini = performance.now(), grande = Math.max(W, H) / 38;
+    function eo(x) { return 1 - Math.pow(1 - x, 3); }
+    function ei(x) { return x * x * x; }
+    function pinta(sx, sy, k, dy) { g.setAttribute("transform", "translate(" + cx + " " + (cy + dy) + ") scale(" + base * k * sx + " " + base * k * sy + ") translate(-60 -60)"); }
     som.animate([{ transform: "none", opacity: 1 }, { transform: "scale(1.3)", opacity: 1 }, { transform: "scale(.4)", opacity: 0 }], { duration: tAg + tSu, fill: "forwards" });
     setTimeout(function () {
-      mas.animate([{ transform: "translateY(12px) scale(1.22,.74)" }, { transform: "translateY(" + -H * 0.24 + "px) scale(1.55)" }], { duration: tSu, easing: "cubic-bezier(.15,.8,.3,1)", fill: "forwards" });
       txt.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-40px) scale(.94)", filter: "blur(6px)" }], { duration: tSu, easing: "ease-in", fill: "forwards" });
       aro.animate([{ opacity: 1, transform: "rotate(-90deg)" }, { opacity: 0, transform: "rotate(30deg) scale(1.5)" }], { duration: tSu + 200, easing: "ease-in", fill: "forwards" });
     }, tAg);
-    setTimeout(function () {
-      /* Hacia ti: crece hasta tapar la pantalla, y su luz lo llena todo */
-      mas.animate([{ transform: "translateY(" + -H * 0.24 + "px) scale(1.55)" }, { transform: "translateY(" + -H * 0.05 + "px) scale(" + Math.max(W, H) / 40 + ")" }], { duration: tCae, easing: "cubic-bezier(.55,0,.85,.4)", fill: "forwards" });
-      capa.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: tCae, fill: "forwards" });
-    }, tAg + tSu);
-    setTimeout(function () {
-      /* La cortina: la intro entera cae con el borde de arriba curvo y brillante; la app aparece por arriba */
-      var app = $("#app"), tabs = $(".tabs");
-      mas.style.visibility = "hidden";
-      app.classList.add("aparece"); tabs.classList.add("aparece");
-      render(true);
-      ov.style.boxShadow = "0 -20px 60px rgba(255,120,40,.55)";
+    function marco(ahoraT) {
+      var t = ahoraT - ini;
+      if (t < tAg) { var e = eo(t / tAg); pinta(1 + .22 * e, 1 - .26 * e, 1, 12 * e); }
+      else if (t < tAg + tSu) { var e2 = eo((t - tAg) / tSu); pinta(1.22 - .22 * e2, .74 + .26 * e2, 1 + .55 * e2, 12 - (12 + H * .24) * e2); }
+      else if (t < fin) {
+        var u = (t - tAg - tSu) / tZo, e3 = ei(u);
+        pinta(1, 1, 1.55 + (grande - 1.55) * e3, -H * .24 + H * .2 * e3);
+        capa.style.opacity = Math.max(0, Math.min(1, (u - .35) / .5));
+      } else { capa.style.opacity = 1; zoom.style.display = "none"; cortina(); return; }
+      requestAnimationFrame(marco);
+    }
+    requestAnimationFrame(marco);
+  }
+  function cortina() {
+    /* Pantalla tapada del color de la Brasa: aquí se repinta la app (invisible) y en el siguiente fotograma cae la cortina */
+    var app = $("#app"), tabs = $(".tabs");
+    app.classList.add("aparece"); tabs.classList.add("aparece");
+    render(true);
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      ov.style.boxShadow = "0 -24px 70px " + COL.luz;
       var cae = ov.animate([
         { transform: "translateY(0)", borderRadius: "0 0 0 0 / 0 0 0 0" },
-        { transform: "translateY(" + (H + 80) + "px)", borderRadius: "50% 50% 0 0 / 120px 120px 0 0" }
-      ], { duration: 720, easing: "cubic-bezier(.55,0,.7,.2)", fill: "forwards" });
+        { transform: "translateY(" + (H * 0.18) + "px)", borderRadius: "50% 50% 0 0 / 60px 60px 0 0", offset: 0.3 },
+        { transform: "translateY(" + (H + 90) + "px)", borderRadius: "50% 50% 0 0 / 140px 140px 0 0" }
+      ], { duration: 760, easing: "cubic-bezier(.45,0,.75,.35)", fill: "forwards" });
       cae.onfinish = function () { ov.remove(); INTRO = false; };
-      setTimeout(function () { ov.remove(); INTRO = false; }, 1200);
-      setTimeout(function () { app.classList.remove("aparece"); tabs.classList.remove("aparece"); }, 1400);
-    }, tAg + tSu + tCae);
+      setTimeout(function () { ov.remove(); INTRO = false; }, 1300);
+      setTimeout(function () { app.classList.remove("aparece"); tabs.classList.remove("aparece"); }, 1500);
+    }); });
   }
   ov.addEventListener("click", function () { FX.s("arranque"); saltar(); });
 }
@@ -1565,7 +1612,7 @@ function iniciar() {
       var file = el.files[0]; if (!file) return;
       file.text().then(function (t) {
         try { var d = JSON.parse(t); if (!d.cfg || !d.semanas) throw 0; localStorage.setItem(KEY, JSON.stringify(d)); cargar(); guardar(); render(true); toast("Datos importados"); }
-        catch (x) { toast("Ese archivo no es una copia de Sofrito"); }
+        catch (x) { toast("Ese archivo no es una copia de Lar"); }
       });
       return;
     }
@@ -1626,6 +1673,7 @@ function iniciar() {
   if (!NUBE.repo()) autoPlanificar();
   render(true);
   intro();
+  COMPA.iniciar();
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) return;
     render();
