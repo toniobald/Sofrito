@@ -487,3 +487,4 @@ details.rec .tienda-t h2 { font-size: 26px; }
 .dos-b { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -4px 0 16px; }
 .dos-b .btn { height: 44px; font-size: 14px; justify-content: center; }
 .dos-b .btn svg { width: 17px; height: 17px; }
+.aviso .btn.sec { background: var(--card); }

@@ -69,7 +69,7 @@ async function cargar(cx) {
     return { S: S, comidasDia: comidasDia, lunesDe: lunesDe, idxDia: idxDia, iso: iso, deIso: deIso,
       minutos: minutos, desdeDia: desdeDia, horario: horario, TURNOS: TURNOS, sumaDias: sumaDias,
       carbsObjetivo: typeof carbsObjetivo === "function" ? carbsObjetivo : null, racha: typeof racha === "function" ? racha : null,
-      sacarCongelador: sacarCongelador, tandaSemana: tandaSemana, infoCompra: infoCompra, plato: plato };
+      sacarCongelador: sacarCongelador, tandaSemana: tandaSemana, infoCompra: infoCompra, plato: plato, listaCompra: listaCompra };
   `)(datos);
   return M;
 }
@@ -144,12 +144,12 @@ function avisosExtra(M, ahora, limite) {
   if (on("compra")) for (const L of [M.lunesDe(hoy), M.sumaDias(M.lunesDe(hoy), 7)]) {
     if (!S.semanas[L]) continue;
     const info = M.infoCompra(L);
-    if (/^\d\d:\d\d$/.test(info.compraHora || "")) {
+    if (/^\d\d:\d\d$/.test(info.compraHora || "") && !compraHecha(M, L)) {
       const t = new Date(hhmm(M, M.deIso(info.compra), info.compraHora).getTime() - 3600e3);
       if (vale(t)) out.push(avisoEn("sofrito-k-" + L, t, "Hoy toca compra · " + info.compraHora, "La lista está en la pestaña Compra.", "compra"));
     }
     const tn = M.tandaSemana(L);
-    if (tn && tn.lotes.length && /^\d\d:\d\d$/.test(info.prepHora || "")) {
+    if (tn && tn.lotes.length && !tandaHecha(M, L) && /^\d\d:\d\d$/.test(info.prepHora || "")) {
       const t = new Date(hhmm(M, M.deIso(info.prep), info.prepHora).getTime() - 3600e3);
       const mins = tn.lotes.reduce((a, l) => a + (l.p.min || 0), 0);
       if (vale(t)) out.push(avisoEn("sofrito-t-" + L, t, "Hoy toca tanda · " + info.prepHora, tn.lotes.length + (tn.lotes.length === 1 ? " plato" : " platos") + ", unos " + mins + " min en total.", "cocina"));
@@ -312,6 +312,10 @@ function etiqueta(x) {
   return "";
 }
 
+/* Compra o tanda ya hechas (marcadas en la app): sin aviso */
+function compraHecha(M, L) { try { return !M.listaCompra(L).some(x => !x.desp && !x.ok && x.compra > 0); } catch (e) { return false; } }
+function tandaHecha(M, L) { const t = M.tandaSemana(L), st = (M.S.tanda || {})[L] || {}; return !t || t.lotes.every(l => st[l.p.id]); }
+
 /* Todo lo que pinta el widget, calculado una vez */
 function datosWidget(M, ahora, lista) {
   const d = diaActivo(M, ahora), cd = comidasDe(M, d), S = M.S;
@@ -331,8 +335,8 @@ function datosWidget(M, ahora, lista) {
     for (const L of [M.lunesDe(hoy), M.sumaDias(M.lunesDe(hoy), 7)]) {
       if (!S.semanas[L]) continue;
       const inf = M.infoCompra(L);
-      if (inf.compra === hoyI && !o.aviso) o.aviso = ["cart.fill", "Hoy toca compra" + (/^\d/.test(inf.compraHora) ? " · " + inf.compraHora : "")];
-      if (inf.prep === hoyI) { const t = M.tandaSemana(L); if (t && t.lotes.length) o.aviso = ["frying.pan.fill", "Hoy tanda · " + t.lotes.length + " platos" + (/^\d/.test(inf.prepHora) ? " · " + inf.prepHora : "")]; }
+      if (inf.compra === hoyI && !o.aviso && !compraHecha(M, L)) o.aviso = ["cart.fill", "Hoy toca compra" + (/^\d/.test(inf.compraHora) ? " · " + inf.compraHora : "")];
+      if (inf.prep === hoyI && !tandaHecha(M, L)) { const t = M.tandaSemana(L); if (t && t.lotes.length) o.aviso = ["frying.pan.fill", "Hoy tanda · " + t.lotes.length + " platos" + (/^\d/.test(inf.prepHora) ? " · " + inf.prepHora : "")]; }
     }
     if (!o.aviso && ahora.getHours() >= 14) {
       const sc = M.sacarCongelador(hoy);
