@@ -1,4 +1,4 @@
-/* Lar · capa premium sobre app.css
+/* Lar · capa premium sobre app.css. Siempre Piedra: no hay modo oscuro (decisión del dueño).
    Base «Piedra» (piedra cálida, bloque oscuro del día, cápsula de cristal), el plan de comidas como
    «Papel» (filetes, Bodoni, ingredientes con puntos) y detalles de metal de «Noche».
    Para volver al diseño anterior basta con quitar el <link> a este archivo en index.html. */
@@ -32,16 +32,7 @@
   --serif: "Bodoni Moda", "Didot", Georgia, serif;
   --mono: "DM Mono", ui-monospace, monospace;
   --sans: "Hanken Grotesk", system-ui, sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #100D0B; --paper2: rgba(255, 255, 255, .06); --card: #1B1714; --vidrio: rgba(30, 25, 22, .76); --borde: rgba(255, 255, 255, .07);
-    --ink: #F1E9DF; --ink2: #CFC5BA; --mute: #978C81; --line: rgba(255, 255, 255, .09);
-    --fuego: #FF7A3C; --fuego-t: #F0A57A; --fuego-s: rgba(255, 122, 60, .13);
-    --grad: linear-gradient(160deg, #F1EAE0, #BDB4AA); --bloque: #1E1916; --bloque-t: #F2EBE2; --bloque-m: #A0958A;
-    --ok: #7FB58F;
-    --sombra: inset 0 1px 0 rgba(255, 255, 255, .04), 0 20px 40px -24px rgba(0, 0, 0, .9);
-  }
+  color-scheme: light;
 }
 
 /* ---------- Base ---------- */
@@ -49,11 +40,7 @@ html, body { background: var(--paper); }
 body { font-family: var(--sans); font-size: 16px; letter-spacing: -.005em; }
 body:before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
   background: radial-gradient(60% 35% at 92% 0%, rgba(255, 140, 80, .28), transparent 70%), radial-gradient(70% 40% at 0% 55%, rgba(255, 255, 255, .5), transparent 70%), linear-gradient(180deg, #E5DFD5, #D0C7BA); }
-@media (prefers-color-scheme: dark) {
-  body:before { background: radial-gradient(60% 35% at 92% 0%, rgba(255, 110, 50, .16), transparent 70%), radial-gradient(70% 40% at 0% 60%, rgba(255, 255, 255, .03), transparent 70%), linear-gradient(180deg, #15110F, #0C0A09); }
-}
 #fondo { opacity: .16; }
-@media (prefers-color-scheme: dark) { #fondo { opacity: .1; } }
 .mono, .num { font-family: var(--mono); letter-spacing: -.01em; }
 
 /* ---------- Cabecera ---------- */
@@ -81,7 +68,6 @@ details.aj > summary { font: 400 25px/1 var(--serif); }
 
 /* ---------- Bloque del día (hero): oscuro sobre la piedra ---------- */
 .hero { background: var(--bloque); color: var(--bloque-t); border-radius: 32px; padding: 22px 20px 20px; animation: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 26px 50px -26px rgba(30, 15, 5, .75); }
-@media (prefers-color-scheme: dark) { .hero { border: 1px solid rgba(255, 255, 255, .06); } }
 .hero:after { right: -80px; top: -90px; width: 240px; height: 240px; background: radial-gradient(circle, rgba(232, 98, 44, .28), transparent 70%); animation: none; }
 .hero.completo:before { background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .1) 50%, transparent 65%); }
 .anillo circle { stroke-width: 6; }
@@ -110,22 +96,16 @@ details.aj > summary { font: 400 25px/1 var(--serif); }
 
 /* ---------- Botones y chips ---------- */
 .btn { border-radius: 99px; font-weight: 600; letter-spacing: 0; background: var(--ink); color: var(--paper); }
-@media (prefers-color-scheme: dark) { .btn { color: #17130F; } }
 .btn.fuego { background: var(--ink); color: var(--paper); box-shadow: 0 12px 24px -16px rgba(30, 15, 5, .8); }
-@media (prefers-color-scheme: dark) { .btn.fuego { background: var(--metal); color: #17130F; } }
 .btn.sec { background: rgba(255, 255, 255, .55); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(36, 32, 28, .08); }
-@media (prefers-color-scheme: dark) { .btn.sec { background: rgba(255, 255, 255, .07); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); } }
 .aviso .btn.sec { background: rgba(255, 255, 255, .65); }
-@media (prefers-color-scheme: dark) { .aviso .btn.sec { background: rgba(255, 255, 255, .07); } }
 .btn.peq { border-radius: 99px; }
 .chip { background: rgba(255, 255, 255, .5); border: 1px solid var(--borde); color: var(--ink2); font-weight: 500; font-size: 12.5px; }
-@media (prefers-color-scheme: dark) { .chip { background: rgba(255, 255, 255, .06); } }
 .chip.on, .chip.co { background: var(--ink); color: var(--paper); border-color: transparent; }
 .chip.fuego, .chip.esp { background: var(--fuego-s); color: var(--fuego-t); border-color: transparent; }
 .chip.capricho { background: var(--ink); color: var(--paper); }
 .chip.verde { background: color-mix(in srgb, var(--ok) 13%, transparent); color: var(--ok); border-color: transparent; }
 .chip.turno { background: rgba(255, 255, 255, .5); }
-@media (prefers-color-scheme: dark) { .chip.turno { background: rgba(255, 255, 255, .06); } }
 
 /* ---------- Títulos de sección ---------- */
 .titulo-sec h2 { font: 400 30px/1 var(--serif); }
@@ -171,7 +151,6 @@ details.aj > summary { font: 400 25px/1 var(--serif); }
 
 /* ---------- Pestañas: cápsula de cristal; la activa, en tinta ---------- */
 .tabs { background: var(--vidrio); border: 1px solid var(--borde); border-radius: 34px; -webkit-backdrop-filter: blur(24px) saturate(1.4); backdrop-filter: blur(24px) saturate(1.4); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 18px 40px -20px rgba(40, 25, 10, .45); }
-@media (prefers-color-scheme: dark) { .tabs { box-shadow: 0 18px 40px -18px rgba(0, 0, 0, .9); } }
 .tabs .ind { background: var(--ink); border-radius: 26px; box-shadow: 0 8px 18px -10px rgba(20, 12, 5, .7); }
 .tabs button { font-weight: 500; font-size: 10.5px; color: var(--mute); border-radius: 26px; }
 .tabs button.on { color: var(--paper); }
@@ -181,20 +160,16 @@ details.aj > summary { font: 400 25px/1 var(--serif); }
 .hoja { background: var(--card); border-radius: 36px 36px 0 0; }
 .hoja h2 { font-family: var(--serif); }
 .velo { background: rgba(40, 30, 20, .28); }
-@media (prefers-color-scheme: dark) { .velo { background: rgba(0, 0, 0, .55); } }
 .toast { background: var(--ink); color: var(--paper); font-family: var(--sans); }
 .toast button { background: var(--fuego); }
 
 /* ---------- La Brasa en el chat ---------- */
 .b-msg.ella { background: rgba(255, 255, 255, .7); box-shadow: inset 0 0 0 1px rgba(36, 32, 28, .06); }
-@media (prefers-color-scheme: dark) { .b-msg.ella { background: rgba(255, 255, 255, .06); box-shadow: none; } }
 .b-msg.yo { background: var(--ink); color: var(--paper); }
 .b-env { background: var(--ink); color: var(--paper); }
 .b-form { background: var(--card); }
 .b-form input { background: rgba(255, 255, 255, .7); border-color: rgba(36, 32, 28, .1); border-radius: 99px; }
-@media (prefers-color-scheme: dark) { .b-form input { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .08); } }
 .b-sug .chip { background: rgba(255, 255, 255, .6); color: var(--ink); }
-@media (prefers-color-scheme: dark) { .b-sug .chip { background: rgba(255, 255, 255, .07); } }
 .b-semana { background: rgba(36, 32, 28, .05); }
 .consejo .b-mas { color: var(--mute); font-weight: 500; }
 

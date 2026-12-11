@@ -137,7 +137,13 @@ var NUBE = (function () {
   function textoB64(s) { return b64e(s); }
 
   /* La conexión en un texto para copiar y pegar en otra instalación (lleva el token: solo para Sofrito) */
-  function clave() { var c = conexion(); return c ? "sofrito1:" + b64e(JSON.stringify({ repo: c.repo, token: c.token })) : null; }
+  function clave() {
+    var c = conexion(); if (!c) return null;
+    var o = { repo: c.repo, token: c.token };
+    /* Si hay clave de Gemini, viaja también: así una reinstalación lo recupera todo de un pegado */
+    try { var g = localStorage.getItem("lar-gemini"); if (g) { o.g = g; o.gm = localStorage.getItem("lar-gemini-modelo") || ""; } } catch (e) {}
+    return "sofrito1:" + b64e(JSON.stringify(o));
+  }
   function leerClave(t) {
     t = String(t || "").trim(); if (t.indexOf("sofrito1:") !== 0) return null;
     try { var c = JSON.parse(b64d(t.slice(9))); return c && c.repo && c.token ? c : null; } catch (e) { return null; }

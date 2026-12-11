@@ -1,0 +1,86 @@
+/* Lar · la IA de la Brasa (Gemini, con tu clave)
+   - La Brasa responde sola todo lo que entiende (brasa.js). Solo lo que no sabe leer pasa por aquí.
+   - La clave se guarda en este móvil, fuera de los datos: no viaja a GitHub ni en Exportar.
+   - Al conectar, se elige el Gemini Flash más reciente que tu clave pueda usar.
+   - Tope diario dentro de la app para no agotar la cuota gratuita por un despiste. */
+
+var IA = (function () {
+  var KK = "lar-gemini", KM = "lar-gemini-modelo", KU = "lar-gemini-uso", TOPE = 60;
+  var BASE = "https://generativelanguage.googleapis.com/v1beta/";
+
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
+  function clave() { return ls(KK); }
+  function modelo() { return ls(KM) || "gemini-flash-latest"; }
+  function activa() { return !!clave(); }
+  function hoy() { var d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+  function uso() { try { var u = JSON.parse(ls(KU) || "{}"); return u.f === hoy() ? u.n : 0; } catch (e) { return 0; } }
+  function sumaUso() { ls(KU, JSON.stringify({ f: hoy(), n: uso() + 1 })); }
+
+  function pedir(ruta, k, cuerpo) {
+    return fetch(BASE + ruta, { method: cuerpo ? "POST" : "GET", headers: { "Content-Type": "application/json", "x-goog-api-key": k }, body: cuerpo ? JSON.stringify(cuerpo) : undefined })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error((j.error && j.error.message) || "Error " + r.status); e.status = r.status; throw e; } return j; }); });
+  }
+  /* El Flash más nuevo de la lista: «flash-latest» si existe; si no, el de versión más alta (sin lite, preview, imagen ni voz) */
+  function elegir(modelos) {
+    var ok = modelos.filter(function (m) { return !m.supportedGenerationMethods || m.supportedGenerationMethods.indexOf("generateContent") >= 0; }).map(function (m) { return m.name.replace(/^models\//, ""); });
+    if (ok.indexOf("gemini-flash-latest") >= 0) return "gemini-flash-latest";
+    var cand = ok.filter(function (n) { return /^gemini-[\d.]+-flash$/.test(n); });
+    if (!cand.length) cand = ok.filter(function (n) { return /flash/.test(n) && !/lite|image|tts|audio|live|embed|preview|exp/.test(n); });
+    cand.sort(function (a, b) { var va = parseFloat((a.match(/[\d.]+/) || ["0"])[0]), vb = parseFloat((b.match(/[\d.]+/) || ["0"])[0]); return vb - va; });
+    return cand[0] || null;
+  }
+  function conectar(k) {
+    k = String(k || "").trim();
+    if (!k) return Promise.reject(new Error("Pega la clave de Gemini."));
+    return pedir("models?pageSize=200", k).then(function (j) {
+      var m = elegir(j.models || []);
+      if (!m) throw new Error("Tu clave no tiene ningún modelo Flash disponible.");
+      ls(KK, k); ls(KM, m);
+      return m;
+    }, function (e) { throw new Error(e.status === 400 || e.status === 403 ? "Esa clave no funciona. Cópiala otra vez de Google AI Studio." : e.message); });
+  }
+  function quitar() { ls(KK, null); ls(KM, null); }
+
+  /* La biblia en forma de instrucciones: cómo leer los datos y cómo hablar */
+  var REGLAS = [
+    "Eres la Brasa, la mascota de Lar, una app personal de comidas para alguien que trabaja a turnos (mañana 07-15, tarde 15-23, noche 23-07) y entrena en el gym.",
+    "Hablas en español de España, cercana y directa, sin relleno ni frases de cortesía. Respuestas cortas: 2 a 4 frases, menos de 70 palabras. Sin listas ni títulos; como mucho una **negrita**.",
+    "Los números (proteína, kcal, horas, platos, cantidades) salen SOLO del contexto que te paso. Si un dato no está, dilo; nunca te lo inventes.",
+    "Cómo leer los datos:",
+    "- Una comida «sin marcar» que ya pasó puede ser un olvido: pregunta antes de dar por hecho que se la saltó.",
+    "- Un día con 0 o 1 comidas marcadas casi siempre es que no abrió la app, no que no comiera.",
+    "- La racha cuenta un día cuando marca 3 de las 4 comidas.",
+    "- Si se salta una comida, no hay que meterla entera en la siguiente: basta con recuperar la proteína (skyr 150 g = 16 g; batido de whey = 25 g).",
+    "- Una comida de fuera sin calcular no cuenta en los números: pídele que la registre en Hoy (No la cocino yo) para que el día se reajuste.",
+    "- Un día puntual por encima de kcal no estropea la semana: al día siguiente, plan normal, sin compensar pasando hambre.",
+    "- Turno de noche: la comida fuerte es antes de entrar y la de madrugada, ligera. Después de la última noche, dormir sin culpa.",
+    "- Los tápers en nevera duran 3 días; a partir del cuarto, mejor tirarlos.",
+    "- La proteína es la prioridad del plan; el hidrato se ajusta según si entrena o no.",
+    "No das consejo médico: ante síntomas, enfermedades, medicación o trastornos de la conducta alimentaria, recomienda con tacto hablar con un profesional.",
+    "Si te preguntan algo que no tiene que ver con comida, entreno, descanso, turnos o la app, contesta en una frase y vuelve con gracia a lo tuyo."
+  ].join("\n");
+
+  /* Historial corto de la conversación (en memoria, no se guarda) */
+  var hist = [];
+  function preguntar(texto, contexto) {
+    if (!activa()) return Promise.reject(new Error("sin-clave"));
+    if (uso() >= TOPE) return Promise.reject(new Error("tope"));
+    var contents = hist.slice(-8).concat([{ role: "user", parts: [{ text: texto }] }]);
+    var cuerpo = { systemInstruction: { parts: [{ text: REGLAS + "\n\nDATOS DE AHORA MISMO:\n" + contexto }] }, contents: contents };
+    sumaUso();
+    return pedir("models/" + modelo() + ":generateContent", clave(), cuerpo).then(function (j) {
+      var c = j.candidates && j.candidates[0], partes = (c && c.content && c.content.parts) || [];
+      var t = partes.filter(function (p) { return p.text && !p.thought; }).map(function (p) { return p.text; }).join("").trim();
+      if (!t) throw new Error("vacía");
+      hist.push({ role: "user", parts: [{ text: texto }] }, { role: "model", parts: [{ text: t }] });
+      return t;
+    });
+  }
+  /* Texto del modelo → HTML seguro: se escapa todo y solo se permite **negrita** y saltos de línea */
+  function html(t) {
+    return String(t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; })
+      .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-*]\s+/gm, "· ").replace(/\n{2,}/g, "<br><br>").replace(/\n/g, "<br>");
+  }
+
+  return { activa: activa, conectar: conectar, quitar: quitar, preguntar: preguntar, html: html, modelo: modelo, uso: uso, tope: TOPE, clave: clave, _poner: function (k, m) { ls(KK, k); if (m) ls(KM, m); } };
+})();
