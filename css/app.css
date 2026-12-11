@@ -362,8 +362,6 @@ details.aj[open] > .in { animation: subir .4s var(--spring); }
 .in-mascota { position: relative; width: 150px; height: 150px; z-index: 2; will-change: transform; }
 .in-mascota .brasa { width: 100%; height: 100%; overflow: visible; }
 .in-sombra { position: absolute; left: 50%; bottom: 18px; width: 70px; height: 12px; margin-left: -35px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 90, 30, .45), transparent); will-change: transform, opacity; }
-.in-zoom { position: absolute; inset: 0; width: 100%; height: 100%; display: none; pointer-events: none; overflow: visible; z-index: 3; }
-.in-capa { z-index: 4; position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(90% 70% at 50% 45%, #FFF1C8, #FFB21E 30%, #FF4A1C 62%, #9E1C0C); }
 .in-txt { text-align: center; max-width: 340px; }
 .in-k { display: inline-flex; align-items: center; gap: 8px; font: 500 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: rgba(255, 255, 255, .55); animation: in-espacio .9s var(--ease) .5s both; }
 .in-k i { width: 7px; height: 7px; border-radius: 50%; background: var(--tc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tc) 25%, transparent); }
@@ -373,7 +371,10 @@ details.aj[open] > .in { animation: subir .4s var(--spring); }
 .in-l { margin-top: 14px; font-size: 17px; color: rgba(255, 255, 255, .88); animation: in-palabra .8s var(--ease) 1.4s both; }
 .in-l b { font-weight: 700; color: #fff; }
 .in-l span { display: block; margin-top: 5px; font: italic 400 21px/1.15 var(--serif); color: rgba(255, 255, 255, .55); }
-#app.aparece { animation: in-app .9s var(--ease) both; }
+#app.aparece { animation: in-app 1.05s var(--ease) both; }
+.in-vuelo { position: fixed; left: 0; top: 0; z-index: 102; pointer-events: none; will-change: transform; transform-origin: 50% 50%; }
+.in-vuelo .brasa { width: 100%; height: 100%; overflow: visible; }
+.in-aura { position: fixed; inset: 0; z-index: 101; pointer-events: none; mix-blend-mode: screen; }
 .tabs.aparece { animation: in-tabs .7s var(--ease) .35s both; }
 @keyframes in-luz { from { opacity: 0; transform: scale(1.15); } }
 @keyframes in-flota1 { to { transform: translate(14%, 10%) scale(1.1); } }
@@ -382,7 +383,7 @@ details.aj[open] > .in { animation: subir .4s var(--spring); }
 @keyframes in-fade { from { opacity: 0; } }
 @keyframes in-espacio { from { opacity: 0; letter-spacing: .5em; } }
 @keyframes in-palabra { from { opacity: 0; transform: translateY(12px); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
-@keyframes in-app { from { transform: translateY(-30px) scale(.96); filter: brightness(.7); } to { transform: none; filter: none; } }
+@keyframes in-app { from { transform: scale(.94); opacity: .4; } to { transform: none; opacity: 1; } }
 @keyframes in-tabs { from { opacity: 0; transform: translate(-50%, 40px); } to { opacity: 1; transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { #intro { display: none; } }
 
@@ -672,14 +673,22 @@ html { overflow-x: clip; }
 .b-todo { margin-top: 12px; }
 .b-todo summary { font-weight: 600; padding: 10px 0; cursor: pointer; }
 
-/* La Brasa de compañía: siempre por la pantalla, encima de las tarjetas */
-#compa { position: fixed; left: 0; top: 0; width: 62px; height: 62px; padding: 0; margin: 0; border: 0; background: none; z-index: 15; cursor: pointer;
-  -webkit-tap-highlight-color: transparent; transition: opacity .3s; will-change: transform; pointer-events: none; }
-#compa .c-fig { display: block; width: 100%; height: 100%; transform-origin: 50% 75%; }
+/* La Brasa de compañía: va dentro de la página (no fija), así el scroll del sistema la mueve clavada a su tarjeta.
+   La capa ocupa la página entera y recorta lo que se salga por los lados, para que no haya scroll horizontal */
+#compa-capa { position: absolute; left: 0; top: 0; width: 100%; height: 100vh; overflow: hidden; pointer-events: none; z-index: 15; transition: opacity .35s; }
+#compa-capa.fuera, body.con-hoja #compa-capa { opacity: 0; }
+#compa-capa.fuera .b-cuerpo, body.con-hoja #compa-capa .b-cuerpo { pointer-events: none !important; }
+#compa { position: absolute; left: 0; top: 0; width: 62px; height: 62px; padding: 0; margin: 0; border: 0; background: none; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; pointer-events: none; will-change: transform; }
+#compa .c-pop, #compa .c-fig { display: block; width: 100%; height: 100%; transform-origin: 50% 75%; }
 #compa .brasa { width: 100%; height: 100%; filter: drop-shadow(0 4px 5px rgba(60, 25, 5, .28)); }
-#compa .brasa .b-cuerpo { pointer-events: auto; }
+#compa .brasa .b-cuerpo { pointer-events: auto; animation-duration: var(--resp, 3.6s); }
 #compa .brasa .b-ojos { animation: b-parpadeo 5.2s infinite; translate: var(--mx, 0) var(--my, 0); transition: translate .35s ease; }
-#compa.fuera { opacity: 0; }
-#compa.fuera .b-cuerpo { pointer-events: none; }
+#compa .brasa.p-C .b-halo { opacity: .7; }
+#compa .brasa.p-E .b-halo { animation-duration: 2.2s; }
 body.con-compa .consejo.brasa-c .b-mini { display: none; }
-body.con-hoja #compa { opacity: 0; } body.con-hoja #compa .b-cuerpo { pointer-events: none; }
+details.pasos { margin-top: 6px; }
+details.pasos summary { cursor: pointer; font-weight: 600; font-size: 14px; color: var(--fuego-t); padding: 6px 0; list-style: none; }
+details.pasos summary::-webkit-details-marker { display: none; }
+details.pasos ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 7px; line-height: 1.45; }
+details.pasos code { font: 12px/1.3 var(--mono, monospace); background: rgba(0, 0, 0, .06); padding: 1px 5px; border-radius: 5px; word-break: break-all; }
