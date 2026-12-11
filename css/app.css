@@ -349,31 +349,66 @@ details.aj[open] > .in { animation: subir .4s var(--spring); }
 .mt { margin-top: 12px; }
 .entre { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 
-/* ---------- Intro ---------- */
-#intro { position: fixed; inset: 0; z-index: 100; background: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px; padding: 24px; cursor: pointer; transition: opacity .45s cubic-bezier(.4, 0, .2, 1); }
-#intro.fuera { pointer-events: none; }
-#intro.sale { opacity: 0; }
-.in-ola { position: absolute; left: 50%; top: 50%; width: 0; height: 0; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #FF6A2A 0%, #FF5A22 30%, #E8301C 75%); will-change: transform; z-index: 2; pointer-events: none; transition: transform .58s cubic-bezier(.66, 0, .2, 1); }
-.in-sarten { width: 112px; height: 112px; border-radius: 32px; background: var(--grad); display: grid; place-items: center; box-shadow: 0 26px 50px -22px rgba(232, 48, 28, .75); animation: in-pop .7s var(--spring) both; }
-.in-pan { position: relative; width: 66px; height: 66px; border-radius: 50%; background: #FFF4E6; box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .07); overflow: visible; }
-.in-pan:before { content: ""; position: absolute; left: 60px; top: 28px; width: 30px; height: 10px; border-radius: 6px; background: #FFF4E6; transform: rotate(-24deg); transform-origin: left center; }
-.in-pan i { position: absolute; width: 15px; height: 15px; border-radius: 50%; animation: in-cae .62s cubic-bezier(.3, 1.5, .5, 1) both; }
-.in-pan .p1 { background: #FFB21E; left: 14px; top: 18px; animation-delay: .32s; }
-.in-pan .p2 { background: #E8361F; left: 36px; top: 24px; animation-delay: .46s; }
-.in-pan .p3 { background: #7444B8; left: 22px; top: 38px; animation-delay: .6s; }
-.in-sarten, .in-txt { will-change: transform, opacity; }
+/* ---------- Intro: estilo arranque de iPhone ----------
+   Fondo de luz difusa que se mueve despacio, el icono que aparece enfocándose (sin desenfoque → nítido),
+   el aro del día que se dibuja alrededor, un destello de cristal y el saludo palabra a palabra.
+   Al salir, el icono se acerca y la app aparece detrás con un zoom suave. Solo transform, opacity y un blur pequeño. */
+#intro { position: fixed; inset: 0; z-index: 100; background: var(--paper); display: grid; place-items: center; padding: 24px; cursor: pointer; overflow: hidden; --ease: cubic-bezier(.16, 1, .3, 1); --tc: var(--fuego); }
+.in-fondo { position: absolute; inset: -20%; pointer-events: none; animation: in-luz 1.1s ease both; }
+.in-fondo i { position: absolute; border-radius: 50%; width: 70vmax; height: 70vmax; opacity: .55; }
+.in-fondo .b1 { left: -10%; top: -6%; background: radial-gradient(closest-side, rgba(255, 122, 48, .55), transparent); animation: in-flota1 9s ease-in-out infinite alternate; }
+.in-fondo .b2 { right: -14%; top: 22%; background: radial-gradient(closest-side, rgba(255, 178, 30, .42), transparent); animation: in-flota2 11s ease-in-out infinite alternate; }
+.in-fondo .b3 { left: 8%; bottom: -16%; background: radial-gradient(closest-side, color-mix(in srgb, var(--tc) 40%, transparent), transparent); animation: in-flota3 10s ease-in-out infinite alternate; }
+@media (prefers-color-scheme: dark) { .in-fondo i { opacity: .38; } }
+.in-centro { position: relative; display: flex; flex-direction: column; align-items: center; gap: 30px; transition: transform .55s var(--ease), opacity .4s ease, filter .45s ease; }
+.in-icono { position: relative; width: 168px; height: 168px; display: grid; place-items: center; }
+.in-aro { position: absolute; inset: 0; transform: rotate(-90deg); overflow: visible; }
+.in-aro circle { fill: none; stroke-width: 3; stroke-linecap: round; }
+/* Cuatro tramos, uno por comida: se encienden los que ya has hecho; el que toca, late */
+.in-aro .pista { stroke: color-mix(in srgb, var(--ink) 9%, transparent); animation: in-fade .6s ease .3s both; }
+.in-aro .valor { stroke: var(--fuego); transition: stroke-dashoffset .7s var(--ease); filter: drop-shadow(0 0 5px color-mix(in srgb, var(--fuego) 50%, transparent)); }
+.in-aro .toca { stroke: color-mix(in srgb, var(--fuego) 45%, transparent); animation: in-fade .5s ease 1s both, in-late 1.4s ease-in-out 1.5s infinite; }
+@keyframes in-late { 50% { opacity: .35; } }
+.in-app { position: relative; width: 118px; height: 118px; border-radius: 27%; background: var(--grad); display: grid; place-items: center; overflow: hidden;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 -10px 24px rgba(120, 20, 0, .18) inset, 0 30px 60px -26px rgba(232, 48, 28, .8), 0 10px 22px -12px rgba(120, 30, 10, .5);
+  animation: in-enfoca .95s var(--ease) .05s both; }
+.in-brillo { position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, .55) 50%, transparent 62%); transform: translateX(-75%); animation: in-brillo 1.1s cubic-bezier(.4, 0, .2, 1) 1.05s both; z-index: 2; pointer-events: none; }
+.in-pan { position: relative; width: 66px; height: 66px; animation: in-pan .7s var(--spring) .3s both; }
+.in-pan b { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #FFFBF4, #FFEBD3 70%); box-shadow: inset 0 -5px 0 rgba(0, 0, 0, .07), 0 4px 10px rgba(90, 20, 0, .18); }
+.in-pan b:after { content: ""; position: absolute; left: 60px; top: 28px; width: 30px; height: 10px; border-radius: 6px; background: #FFEBD3; transform: rotate(-24deg) scaleX(0); transform-origin: left center; animation: in-mango .45s var(--ease) .55s both; }
+.in-pan i { position: absolute; width: 15px; height: 15px; border-radius: 50%; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .12); animation: in-cae .7s cubic-bezier(.34, 1.4, .5, 1) both; }
+.in-pan .p1 { background: #FFB21E; left: 14px; top: 18px; animation-delay: .62s; }
+.in-pan .p2 { background: #E8361F; left: 36px; top: 24px; animation-delay: .74s; }
+.in-pan .p3 { background: #7444B8; left: 22px; top: 38px; animation-delay: .86s; }
 .in-txt { text-align: center; max-width: 340px; }
-.in-k { display: inline-flex; align-items: center; gap: 8px; font: 500 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); animation: in-sube .5s var(--spring) .7s both; }
-.in-k i { width: 8px; height: 8px; border-radius: 50%; }
-.in-s { font: 400 50px/1 var(--serif); margin-top: 12px; animation: in-sube .6s var(--spring) .8s both; }
+.in-k { display: inline-flex; align-items: center; gap: 8px; font: 500 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); animation: in-espacio .9s var(--ease) .75s both; }
+.in-k i { width: 7px; height: 7px; border-radius: 50%; background: var(--tc); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tc) 18%, transparent); }
+.in-s { font: 400 52px/1 var(--serif); margin-top: 14px; letter-spacing: -.01em; }
 .in-s em { color: var(--fuego); }
-.in-l { margin-top: 14px; font-size: 17px; color: var(--ink); animation: in-sube .6s var(--spring) .95s both; }
+.in-s .w { display: inline-block; animation: in-palabra .8s var(--ease) both; animation-delay: calc(.9s + var(--n) * .11s); }
+.in-l { margin-top: 14px; font-size: 17px; color: var(--ink); animation: in-palabra .8s var(--ease) 1.25s both; }
 .in-l b { font-weight: 700; }
-.in-l span { display: block; margin-top: 4px; font: italic 400 21px/1.15 var(--serif); color: var(--mute); }
-#intro.fuera .in-txt { opacity: 0; transition: opacity .2s ease; }
-@keyframes in-pop { from { transform: scale(.4) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes in-cae { from { transform: translateY(-110px) scale(.6); opacity: 0; } 60% { opacity: 1; } to { transform: none; opacity: 1; } }
-@keyframes in-sube { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.in-l span { display: block; margin-top: 5px; font: italic 400 21px/1.15 var(--serif); color: var(--mute); }
+/* Salida: el centro se acerca y se desenfoca; la luz se va; la app sube detrás */
+#intro.sale { pointer-events: none; transition: opacity .5s ease .12s; opacity: 0; }
+#intro.sale .in-centro { transform: scale(1.18); opacity: 0; filter: blur(10px); }
+#intro.sale .in-fondo { transition: opacity .4s ease; opacity: 0; }
+#app.aparece { animation: in-app .7s var(--ease) both; }
+.tabs.aparece { animation: in-tabs .7s var(--ease) .12s both; }
+@keyframes in-luz { from { opacity: 0; transform: scale(1.15); } }
+@keyframes in-flota1 { to { transform: translate(14%, 10%) scale(1.1); } }
+@keyframes in-flota2 { to { transform: translate(-12%, 8%) scale(.92); } }
+@keyframes in-flota3 { to { transform: translate(10%, -12%) scale(1.08); } }
+@keyframes in-fade { from { opacity: 0; } }
+@keyframes in-enfoca { from { opacity: 0; transform: scale(.72); filter: blur(14px); } 60% { filter: blur(0); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes in-brillo { to { transform: translateX(75%); } }
+@keyframes in-pan { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes in-mango { to { transform: rotate(-24deg) scaleX(1); } }
+@keyframes in-cae { 0% { transform: translateY(-90px) scale(.7); opacity: 0; } 55% { transform: translateY(2px) scale(1.18, .8); opacity: 1; } 75% { transform: translateY(-3px) scale(.94, 1.06); } to { transform: none; opacity: 1; } }
+@keyframes in-espacio { from { opacity: 0; letter-spacing: .5em; } }
+@keyframes in-palabra { from { opacity: 0; transform: translateY(12px); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes in-app { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes in-tabs { from { opacity: 0; transform: translate(-50%, 40px); } to { opacity: 1; transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { #intro { display: none; } }
 
 /* ---------- Copia en GitHub ---------- */
@@ -436,3 +471,19 @@ button.chip { min-height: 40px; }
 @media (prefers-color-scheme: dark) {
   .hero, .tabs .ind { box-shadow: none; }
 }
+
+/* Semana: botones con nombre en vez de solo icono */
+.chip.boton { gap: 6px; font-weight: 700; }
+.chip.boton svg { width: 16px; height: 16px; }
+/* Cocina: recetario */
+.busca { width: 100%; height: 46px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); padding: 0 16px; font: 16px "DM Sans", sans-serif; margin-bottom: 4px; -webkit-appearance: none; appearance: none; }
+.busca:focus { outline: none; border-color: var(--fuego); }
+details.rec .tienda-t { margin-top: 18px; }
+details.rec .tienda-t h2 { font-size: 26px; }
+.item.vetado { opacity: .5; }
+.estrella { display: inline-grid; width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; color: var(--c-desayuno); }
+.estrella svg { width: 15px; height: 15px; fill: currentColor; }
+.in-k { white-space: nowrap; }
+.dos-b { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -4px 0 16px; }
+.dos-b .btn { height: 44px; font-size: 14px; justify-content: center; }
+.dos-b .btn svg { width: 17px; height: 17px; }

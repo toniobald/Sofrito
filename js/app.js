@@ -53,6 +53,7 @@ function render(entra) {
   if (!entra && abiertos.length) document.querySelectorAll("#view details").forEach(function (d, i) { if (i < abiertos.length) d.open = abiertos[i]; });
   if (entra) { view.classList.remove("entra"); void view.offsetWidth; view.classList.add("entra"); clearTimeout(render.t); render.t = setTimeout(function () { view.classList.remove("entra"); }, 900); }
   UI.flash = null;
+  if (UI.recQ && $("#rec-q")) filtrarRecetario();
   var idx = TABS.indexOf(UI.tab), pend = proximaPendiente(ahora());
   $(".tabs .ind").style.transform = "translateX(" + (idx * 100) + "%)";
   document.querySelectorAll(".tabs button").forEach(function (b) {
@@ -257,7 +258,7 @@ function vSemana() {
   var tp = turnoPrincipal(sem);
   h += '<div class="entre" style="margin:0 2px 14px"><div class="fila">' + (tp ? '<span class="chip turno t' + tp + '"><span class="dot" style="background:var(--tc)"></span>Turno de ' + TURNOS[tp].n.toLowerCase() + "</span>" : "") +
     '<span class="chip verde">' + I.gym + sem.dias.filter(function (d) { return d.gym; }).length + " días</span></div>" +
-    '<div class="fila"><button class="ibtn"' + attrs({ a: "editar-plan", l: w }) + ' aria-label="Cambiar turnos">' + I.semana + '</button><button class="ibtn"' + attrs({ a: "rehacer", l: w }) + ' aria-label="Rehacer menú">' + I.cambiar + "</button></div></div>";
+    "</div>" + '<div class="dos-b"><button class="btn sec"' + attrs({ a: "editar-plan", l: w }) + ">" + I.semana + 'Cambiar turnos</button><button class="btn sec"' + attrs({ a: "rehacer", l: w }) + ">" + I.cambiar + "Rehacer menú</button></div>";
 
   sem.dias.forEach(function (d, i) {
     var f = sumaDias(w, i), cd = comidasDia(w, i), porKey = {};
@@ -431,7 +432,37 @@ function vCocina() {
     return '<div class="item"><div class="txt"><div class="nm">' + esc(plato(tp.rec).n) + '</div><div class="dt">guardado el ' + fechaCorta(tp.fecha) + '</div></div><button class="btn sec peq"' + attrs({ a: "taper-quitar", n: n }) + ">Ya no está</button></div>";
   }).join("") + "</div>";
   h += '<p class="nota">A mitad de semana, repón patata, verdura o fruta si se ha acabado. Arroz al micro cuando toque; latas y botes son tu comodín.</p>';
+  h += recetario();
   return h;
+}
+
+/* Recetario: todos los platos por proteína, con buscador (por nombre o ingrediente) */
+function recetario() {
+  var fav = {}, veto = {}; S.fav.forEach(function (x) { fav[x] = 1; }); S.veto.forEach(function (x) { veto[x] = 1; });
+  var h = tituloSec("Todos los platos · " + PLATOS.length, "El <em>recetario</em>");
+  h += '<input id="rec-q" class="busca" type="search" placeholder="Busca un plato o ingrediente" autocomplete="off" autocorrect="off" value="' + esc(UI.recQ || "") + '">';
+  h += '<p class="peq mut" id="rec-nada" style="display:none;margin:10px 4px">Nada con eso.</p>';
+  for (var cat in CATEGORIAS) {
+    var ps = PLATOS.filter(function (p) { return p.cat === cat; }).sort(function (a, b) { return (fav[b.id] || 0) - (fav[a.id] || 0) || (veto[a.id] || 0) - (veto[b.id] || 0) || a.n.localeCompare(b.n, "es"); });
+    if (!ps.length) continue;
+    h += '<details class="desp rec"><summary><div class="tienda-t"><h2><span class="dot" style="background:' + COLORES_CAT[cat] + ';margin-right:10px;vertical-align:middle"></span>' + esc(CATEGORIAS[cat].n) + "</h2><span>" + ps.length + "</span></div></summary>";
+    h += '<div class="lista">' + ps.map(function (p) {
+      var txt = (p.n + " " + p.ing.map(function (it) { return alimento(it[0]).n; }).join(" ")).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      return '<button class="item' + (veto[p.id] ? " vetado" : "") + '"' + attrs({ a: "receta-id", id: p.id, txt: txt }) + '><div class="txt"><div class="nm">' + (fav[p.id] ? '<span class="estrella">' + I.star + "</span>" : "") + esc(p.n) + '</div><div class="dt">' +
+        [p.batch ? "tanda" : "al momento", p.fake ? "capricho" : "", p.co || "", veto[p.id] ? "vetado" : ""].filter(Boolean).join(" · ") + '</div></div><div class="qty">' + p.min + " min</div></button>";
+    }).join("") + "</div></details>";
+  }
+  return h;
+}
+function filtrarRecetario() {
+  var q = (UI.recQ || "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), hay = 0;
+  document.querySelectorAll("details.rec").forEach(function (d) {
+    var n = 0;
+    d.querySelectorAll(".item").forEach(function (it) { var si = !q || it.dataset.txt.indexOf(q) >= 0; it.style.display = si ? "" : "none"; if (si) n++; });
+    d.style.display = n ? "" : "none"; hay += n;
+    if (q) d.open = n > 0;
+  });
+  var nada = $("#rec-nada"); if (nada) nada.style.display = hay ? "none" : "";
 }
 
 /* ---------- AJUSTES ---------- */
@@ -1084,7 +1115,8 @@ function autoPlanificar() {
   if (pend && S.cal[pend]) { crearSemana(pend, S.cal[pend]); toast("Semana del " + fechaCorta(pend) + " planificada"); }
 }
 
-/* ---------- Intro: la sartén, los tres puntos y el saludo ---------- */
+/* ---------- Intro: icono, aro del día y saludo (una vez al día) ---------- */
+var INTRO = false;
 function intro() {
   var ov = document.getElementById("intro"); if (!ov) return;
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -1093,44 +1125,46 @@ function intro() {
   /* Solo la primera vez que abres la app cada día: luego, directo a lo que toca */
   var hoyI = iso(new Date());
   try { if (localStorage.getItem("sofrito-intro") === hoyI) { ov.remove(); return; } localStorage.setItem("sofrito-intro", hoyI); } catch (e) {}
+  INTRO = true;
   var d = diaActivo(), hr = ahora().getHours(), L = lunesDe(d), i = idxDia(d), sem = S.semanas[L];
-  var saludo = hr >= 6 && hr < 14 ? "Buenos <em>días</em>" : hr >= 14 && hr < 21 ? "Buenas <em>tardes</em>" : "Buenas <em>noches</em>";
-  var k = DIAS[i].toLowerCase() + " " + d.getDate(), linea, tc = "var(--fuego)";
+  var saludo = hr >= 6 && hr < 14 ? ["Buenos", "<em>días</em>"] : hr >= 14 && hr < 21 ? ["Buenas", "<em>tardes</em>"] : ["Buenas", "<em>noches</em>"];
+  var k = DIAS[i].toLowerCase() + " " + d.getDate(), linea, hechas = 0;
   if (!sem) linea = "Vamos a montar <b>tu semana</b>";
   else {
     var cd = comidasDia(L, i), T = TURNOS[cd.dia.t], sig = null;
     k = (cd.dia.t === "l" ? "Día libre" : "Turno de " + T.n.toLowerCase()) + " · " + k;
-    tc = "var(--t-" + cd.dia.t + ")";
+    ov.style.setProperty("--tc", "var(--t-" + cd.dia.t + ")");
+    hechas = cd.lista.filter(function (x) { return x.hecho; }).length;
     cd.lista.forEach(function (x) { if (!sig && !x.hecho && !x.fuera) sig = x; });
     var nm = ahora().getHours() * 60 + ahora().getMinutes(); if (nm < 360) nm += 1440;
     var sm = sig ? minutos(sig.hora) : 0; if (sm < 360) sm += 1440;
     linea = sig ? (sm + 30 < nm ? "Tienes pendiente <b>" + etiquetaComida(sig, cd.dia)[0].toLowerCase() + "</b> de las <b>" : "Te toca <b>" + etiquetaComida(sig, cd.dia)[0].toLowerCase() + "</b> a las <b>") + esc(sig.hora) + "</b><span>" + esc(sig.ref.n) + "</span>"
       : "Día <b>completo</b>. A descansar.";
   }
-  ov.querySelector(".in-k").innerHTML = '<i style="background:' + tc + '"></i>' + esc(k);
-  ov.querySelector(".in-s").innerHTML = saludo;
+  ov.querySelector(".in-k").innerHTML = "<i></i>" + esc(k);
+  ov.querySelector(".in-s").innerHTML = saludo.map(function (w, n) { return '<span class="w" style="--n:' + n + '">' + w + "</span>"; }).join(" ");
   ov.querySelector(".in-l").innerHTML = linea;
-  var hecho = false;
+  /* El aro: cuatro tramos, uno por comida del día. Se encienden uno tras otro los hechos; el siguiente, late */
+  var C = 2 * Math.PI * 78, gap = 12, seg = C / 4 - gap, svg = "", grados = gap / 2 / C * 360;
+  for (var n = 0; n < 4; n++) {
+    var rot = "rotate(" + (n * 90 + grados) + " 84 84)";
+    svg += '<circle class="pista" cx="84" cy="84" r="78" stroke-dasharray="' + seg.toFixed(1) + " " + (C - seg).toFixed(1) + '" transform="' + rot + '"/>';
+    if (n < hechas) svg += '<circle class="valor" cx="84" cy="84" r="78" stroke-dasharray="' + seg.toFixed(1) + " " + C.toFixed(1) + '" stroke-dashoffset="' + seg.toFixed(1) + '" transform="' + rot + '" style="transition-delay:' + (0.45 + n * 0.16) + 's"/>';
+    else if (n === hechas && sem) svg += '<circle class="toca" cx="84" cy="84" r="78" stroke-dasharray="' + seg.toFixed(1) + " " + (C - seg).toFixed(1) + '" transform="' + rot + '"/>';
+  }
+  var aro = ov.querySelector(".in-aro"); aro.innerHTML = svg;
+  requestAnimationFrame(function () { requestAnimationFrame(function () { aro.querySelectorAll(".valor").forEach(function (c) { c.setAttribute("stroke-dashoffset", "0"); c.style.strokeDashoffset = "0"; }); }); });
+  var hecho = false, t0 = Date.now();
   function salir() {
-    if (hecho) return; hecho = true;
-    /* Un círculo a pantalla completa, encogido sobre la sartén, que crece solo con transform:
-       se rasteriza una vez a tamaño real y la GPU lo escala sin saltos */
-    var ola = ov.querySelector(".in-ola"), r = ov.querySelector(".in-sarten").getBoundingClientRect();
-    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    var radio = Math.hypot(Math.max(cx, innerWidth - cx), Math.max(cy, innerHeight - cy)) + 4;
-    ola.style.cssText = "left:" + (cx - radio) + "px;top:" + (cy - radio) + "px;width:" + radio * 2 + "px;height:" + radio * 2 + "px;transition:none;transform:scale(" + (r.width * 0.5 / radio).toFixed(4) + ")";
-    ola.getBoundingClientRect();
-    ov.classList.add("fuera");
-    requestAnimationFrame(function () { ola.style.transition = ""; ola.style.transform = "scale(1)"; });
-    /* Hoy se pinta cuando la pantalla ya está entera en naranja, no durante el crecimiento */
-    setTimeout(function () {
-      scrollTo(0, 0); render(true);
-      requestAnimationFrame(function () { ov.classList.add("sale"); });
-    }, 600);
-    setTimeout(function () { ov.remove(); }, 1150);
+    if (hecho || Date.now() - t0 < 350) return; hecho = true;
+    var app = $("#app"), tabs = $(".tabs");
+    ov.classList.add("sale");
+    app.classList.add("aparece"); tabs.classList.add("aparece");
+    setTimeout(function () { ov.remove(); INTRO = false; }, 720);
+    setTimeout(function () { app.classList.remove("aparece"); tabs.classList.remove("aparece"); }, 900);
   }
   ov.addEventListener("click", salir);
-  setTimeout(salir, 2300);
+  setTimeout(salir, 2700);
 }
 
 /* ---------- Arranque ---------- */
@@ -1150,6 +1184,7 @@ function iniciar() {
     var r = f(el.dataset, el);
     if (r !== false) render(r === "entra");
   });
+  document.addEventListener("input", function (ev) { if (ev.target.id === "rec-q") { UI.recQ = ev.target.value; filtrarRecetario(); } });
   document.addEventListener("change", function (ev) {
     var el = ev.target;
     if (el.id === "fu-foto") {
@@ -1224,7 +1259,8 @@ function iniciar() {
       document.addEventListener("visibilitychange", function () { if (!document.hidden) reg.update(); });
     }).catch(function () {});
     navigator.serviceWorker.addEventListener("controllerchange", function () {
-      if (tenia && !recargada) { recargada = true; location.reload(); }
+      /* Durante la intro no se recarga (la cortaría): la app ya se ha cargado de la red, así que es la versión nueva */
+      if (tenia && !recargada && !INTRO) { recargada = true; location.reload(); }
     });
     navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.tab && UI.tab !== e.data.tab) { UI.tab = e.data.tab; scrollTo(0, 0); render(true); } });
     navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.version) { UI.version = e.data.version; var v = $("#version"); if (v) v.textContent = "Versión " + UI.version; } });
