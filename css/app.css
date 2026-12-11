@@ -321,7 +321,7 @@ details.aj[open] > .in { animation: subir .4s var(--spring); }
 
 /* ---------- Barra inferior ---------- */
 .tabs { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--safe-b) + 14px); width: min(528px, calc(100% - 24px)); display: grid; grid-template-columns: repeat(5, 1fr); background: color-mix(in srgb, var(--card) 82%, transparent); backdrop-filter: blur(20px) saturate(1.6); -webkit-backdrop-filter: blur(20px) saturate(1.6); border: 1px solid var(--line); border-radius: 26px; padding: 6px; box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .35); z-index: 20; }
-.tabs .ind { position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 5); border-radius: 20px; background: var(--grad); transition: transform .5s var(--spring); box-shadow: 0 8px 18px -8px rgba(232, 48, 28, .8); }
+.tabs .ind { position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 5); border-radius: 20px; background: var(--grad); will-change: transform, width; box-shadow: 0 8px 18px -8px rgba(232, 48, 28, .8); }
 .tabs button { display: flex; flex-direction: column; align-items: center; gap: 3px; height: 56px; justify-content: center; border-radius: 20px; color: var(--mute); font-size: 11px; font-weight: 700; position: relative; z-index: 1; transition: color .3s; text-align: center; }
 .tabs button svg { width: 22px; height: 22px; transition: transform .4s var(--spring); }
 .tabs button.on { color: #fff; }
@@ -553,7 +553,19 @@ html { background: var(--paper); }
 .revela { opacity: 0; transform: translateY(26px) scale(.98); }
 .revela.visto { opacity: 1; transform: none; transition: opacity .6s ease, transform .7s var(--spring); }
 
-/* ---------- Indicador de pestañas elástico ---------- */
-.tabs .ind.estira { animation: estira .5s var(--spring); }
-@keyframes estira { 40% { scale: 1.18 .9; } }
 .sw-nativo { accent-color: var(--fuego); transform: scale(1.15); }
+
+/* ---------- Odómetro: los dígitos ruedan ---------- */
+.odo-c { display: inline-block; height: 1em; line-height: 1; overflow: hidden; vertical-align: top; font-variant-numeric: tabular-nums; }
+.odo-s { display: block; line-height: 1; transition: transform .8s var(--spring); }
+.odo-x { display: inline-block; line-height: 1; vertical-align: top; }
+[data-n] { display: inline-block; line-height: 1; }
+
+/* ---------- Chispas al marcar ---------- */
+.chispa { position: fixed; z-index: 80; border-radius: 2px; pointer-events: none; }
+
+/* ---------- Con una hoja abierta, la app se echa hacia atrás como en iOS ---------- */
+#app { transition: transform .55s var(--spring), border-radius .55s, filter .4s; transform-origin: 50% 0; }
+body.con-hoja #app { transform: scale(.94); border-radius: 28px; overflow: hidden; filter: brightness(.96); }
+body.con-hoja .tabs { transform: translate(-50%, 30px); opacity: 0; pointer-events: none; }
+.tabs { transition: transform .45s var(--spring), opacity .3s; }

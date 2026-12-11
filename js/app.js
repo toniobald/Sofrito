@@ -55,18 +55,20 @@ function render(entra) {
   UI.flash = null;
   FX.hapticos(view); FX.hapticos($(".tabs"));
   if (entra) animarEntrada(view);
+  rodarNumeros(view, entra);
+  var rec = view.querySelector(".recien .check.on");
+  if (rec) { var rr = rec.getBoundingClientRect(); FX.chispas(rr.left + rr.width / 2, rr.top + rr.height / 2, 16, 80); }
   fondoTurno();
   if (render.tab !== UI.tab) {
     var tb = $('.tabs [data-tab="' + UI.tab + '"]'), ind = $(".tabs .ind");
     if (render.tab) {
       tb.classList.remove("salta"); void tb.offsetWidth; tb.classList.add("salta");
-      ind.classList.remove("estira"); void ind.offsetWidth; ind.classList.add("estira");
     }
     render.tab = UI.tab;
   }
   if (UI.recQ && $("#rec-q")) filtrarRecetario();
   var idx = TABS.indexOf(UI.tab), pend = proximaPendiente(ahora());
-  $(".tabs .ind").style.transform = "translateX(" + (idx * 100) + "%)";
+  moverIndicador(idx);
   document.querySelectorAll(".tabs button").forEach(function (b) {
     b.classList.toggle("on", b.dataset.tab === UI.tab);
     var pt = b.querySelector(".pt");
@@ -176,6 +178,64 @@ function consejoDia(cd, d, rch) {
   return '<div class="consejo"><div class="ico">' + I.llama + '</div><div><div class="kicker">' + c[0] + "</div><p>" + c[1] + "</p></div></div>";
 }
 
+/* Odómetro (de la primera Sofrito): cada dígito es una columna 0-9 que se desplaza.
+   Los números parten del último valor visto en esa posición y ruedan hasta el actual; al entrar, desde cero */
+var ULT = {};
+function rodarNumeros(view, entra) {
+  var rm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  view.querySelectorAll("[data-n]").forEach(function (n, i) {
+    var txt = n.textContent, clave = UI.tab + i, antes = entra ? null : ULT[clave];
+    ULT[clave] = txt;
+    if (rm || antes === txt) return;
+    if (antes == null || antes.length !== txt.length) antes = txt.replace(/\d/g, "0");
+    var h = "";
+    for (var k = 0; k < txt.length; k++) {
+      var c = txt.charAt(k), d = antes.charAt(k);
+      if (c >= "0" && c <= "9") h += '<span class="odo-c"><span class="odo-s" data-d="' + c + '" style="transform:translateY(-' + d + 'em)">0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9</span></span>';
+      else h += '<span class="odo-x">' + c + "</span>";
+    }
+    n.setAttribute("aria-label", txt); n.innerHTML = h;
+    var cols = n.querySelectorAll(".odo-s"), delay = entra ? 150 : 0;
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      for (var k = cols.length - 1; k >= 0; k--) {
+        var s2 = cols[k], to = s2.dataset.d;
+        if (s2.style.transform !== "translateY(-" + to + "em)") { s2.style.transitionDelay = delay + "ms"; s2.style.transform = "translateY(-" + to + "em)"; delay += 45; }
+      }
+    }); });
+  });
+}
+/* Muelle con la física de iOS (amortiguación y respuesta), de la primera Sofrito */
+function Muelle(v, amort, resp, on) { var w = 2 * Math.PI / resp; this.v = v; this.t = v; this.vel = 0; this.k = w * w; this.c = 2 * amort * w; this.on = on; this.raf = 0; }
+Muelle.prototype.ajusta = function (amort, resp) { var w = 2 * Math.PI / resp; this.k = w * w; this.c = 2 * amort * w; };
+Muelle.prototype.set = function (v) { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.v = this.t = v; this.vel = 0; this.on(v); };
+Muelle.prototype.a = function (t) {
+  var s = this; s.t = t; if (s.raf) return;
+  var u = performance.now();
+  function paso(now) {
+    var dt = Math.min((now - u) / 1000, 1 / 30), n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; u = now;
+    for (var i = 0; i < n; i++) { var ac = -s.k * (s.v - s.t) - s.c * s.vel; s.vel += ac * h; s.v += s.vel * h; }
+    if (Math.abs(s.v - s.t) < .05 && Math.abs(s.vel) < 2) { s.v = s.t; s.vel = 0; s.raf = 0; s.on(s.v); return; }
+    s.on(s.v); s.raf = requestAnimationFrame(paso);
+  }
+  s.raf = requestAnimationFrame(paso);
+};
+/* Indicador de pestañas de dos fases: el borde que va delante corre, el de atrás lo alcanza y rebota al llegar */
+var IND = null;
+function moverIndicador(idx) {
+  var ind = $(".tabs .ind"), b = document.querySelectorAll(".tabs button")[idx]; if (!b) return;
+  var x = b.offsetLeft, w = b.offsetWidth;
+  if (!IND) {
+    var st = { l: x, r: x + w };
+    var pon = function () { ind.style.transform = "translateX(" + (st.l - 6) + "px)"; ind.style.width = Math.max(0, st.r - st.l) + "px"; };
+    IND = { l: new Muelle(x, .8, .4, function (v) { st.l = v; pon(); }), r: new Muelle(x + w, .8, .4, function (v) { st.r = v; pon(); }) };
+    pon(); return;
+  }
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { IND.l.set(x); IND.r.set(x + w); return; }
+  var dx = x - IND.l.t, del = dx >= 0 ? "r" : "l", tra = dx >= 0 ? "l" : "r";
+  if (Math.abs(dx) > 1) { IND[del].ajusta(1, .22); IND[tra].ajusta(.62, .46); }
+  IND.l.a(x); IND.r.a(x + w);
+}
+addEventListener("resize", function () { IND = null; moverIndicador(TABS.indexOf(UI.tab)); });
 /* El fondo respira con el color del turno de hoy: ámbar de mañana, fuego de tarde, violeta de noche */
 function fondoTurno() {
   var f = $("#fondo"); if (!f) return;
@@ -194,17 +254,6 @@ function animarEntrada(view) {
     view.querySelectorAll(".card, .meal, .consejo, .aviso, .item, .dcard, details, .gym-fila").forEach(function (el) {
       if (el.getBoundingClientRect().top > alto) { el.classList.add("revela"); revelador.observe(el); }
     });
-  }
-  var nums = view.querySelectorAll("[data-n]");
-  if (nums.length) {
-    var t0 = performance.now(), dur = 900;
-    var paso = function (t) {
-      var k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-      nums.forEach(function (n) { n.textContent = num(Math.round(+n.dataset.n * e)); });
-      if (k < 1) requestAnimationFrame(paso);
-    };
-    nums.forEach(function (n) { n.textContent = "0"; });
-    requestAnimationFrame(paso);
   }
   view.querySelectorAll(".anillo .valor").forEach(function (c) {
     var fin = c.getAttribute("stroke-dashoffset");
@@ -674,8 +723,7 @@ function vAjustes() {
     '<p class="peq mut" style="margin:8px 0 0">Caseína: opcional, mezclada con el yogur o como toma aparte. No se suma.</p>';
   G.obj = grupo("Objetivo", x, true);
 
-  x = campoSw("Sonidos", "Al marcar comidas, compra y logros", "sonido", c.sonido) +
-    campoSw("Sonar aunque esté en silencio", "Con el interruptor lateral en silencio, el iPhone calla los sonidos de las webs. Activándolo suenan igual, pero pausan la música que tengas puesta", "sonidoSilencio", c.sonidoSilencio) +
+  x = campoSw("Sonidos", "Con el iPhone en silencio no suenan, solo vibra. No cortan tu música", "sonido", c.sonido) +
     campoSw("Vibración", "Al tocar. En iPhone necesita Ajustes › Sonidos y vibraciones › Vibración del sistema", "vibra", c.vibra) +
     '<div class="campo"><label>Comprobar<small>Si el interruptor nativo no vibra, la vibración del sistema está apagada en el iPhone</small></label><div class="fila" style="gap:10px"><button class="chip"' + attrs({ a: "probar-sonido" }) + '>Sonido</button><input type="checkbox" switch class="sw-nativo" aria-label="Prueba de vibración"></div></div>';
   G.son = grupo("Sonido y vibración", x);
@@ -757,12 +805,13 @@ function abrirHoja(html) {
   $("#hoja").innerHTML = '<div class="asa"></div>' + html;
   $("#hoja").scrollTop = 0;
   FX.hapticos($("#hoja"));
-  $("#velo").classList.add("on"); $("#hoja").classList.add("on");
+  $("#velo").classList.add("on"); $("#hoja").classList.add("on"); $("#app").style.transformOrigin = "50% " + (scrollY + innerHeight / 2) + "px"; document.body.classList.add("con-hoja");
   FX.s("abrir");
 }
 function cerrarHoja(silencio) {
   if (!$("#hoja").classList.contains("on")) return;
-  $("#velo").classList.remove("on"); $("#hoja").classList.remove("on");
+  $("#velo").classList.remove("on"); $("#hoja").classList.remove("on"); document.body.classList.remove("con-hoja");
+  var ap = $("#app"); ap.style.transform = ""; ap.style.transition = "";
   if (!silencio) FX.s("cerrar");
 }
 
@@ -1016,10 +1065,10 @@ var ACC = {
     var a = FX.audio();
     if (!a) { toast("Los sonidos están apagados. Actívalos arriba"); return false; }
     FX.s("logro");
-    setTimeout(function () { toast(a.state === "running" ? "¿No lo oyes? Mira el interruptor de silencio y el volumen" : "El iPhone no deja sonar ahora (" + a.state + ")"); }, 700);
+    setTimeout(function () { toast(a.state === "running" ? "¿No lo oyes? Con el interruptor en silencio no suena; sube el volumen" : "El iPhone no deja sonar ahora (" + a.state + ")"); }, 700);
     return false;
   },
-  ir: function (e) { UI.tab = e.tab; UI.sem = e.l === lunesDe(diaActivo()) ? "act" : "sig"; scrollTo(0, 0); FX.s("tab"); return "entra"; },
+  ir: function (e) { UI.tab = e.tab; UI.sem = e.l === lunesDe(diaActivo()) ? "act" : "sig"; scrollTo(0, 0); FX.s("tab", TABS.indexOf(UI.tab)); return "entra"; },
   "ir-plan": function (e) { UI.tab = "semana"; UI.sem = e.l === lunesDe(diaActivo()) ? "act" : "sig"; UI.plan = null; scrollTo(0, 0); FX.s("tab"); return "entra"; },
   sem: function (e) { UI.sem = e.s; UI.plan = null; FX.s("tap"); return "entra"; },
   gen: function (e) { crearSemana(e.l, e.t); FX.s("logro"); toast("Listo: menú, compra y tanda"); return "entra"; },
@@ -1300,7 +1349,7 @@ function intro() {
     setTimeout(function () { ov.remove(); INTRO = false; }, 720);
     setTimeout(function () { app.classList.remove("aparece"); tabs.classList.remove("aparece"); }, 900);
   }
-  ov.addEventListener("click", salir);
+  ov.addEventListener("click", function () { FX.s("arranque"); salir(); });
   setTimeout(salir, 2700);
 }
 
@@ -1312,10 +1361,10 @@ function iniciar() {
     if (!el || el.closest("head")) return;
     if (el.matches("label[data-h]")) el = el.parentElement.closest("[data-a],[data-tab],button,summary,a") || el;
     FX.vibra(8);
-    if (!el.matches("label.sw, label:not([data-h])")) FX.s("toque");
+    if (!el.matches("label.sw, label:not([data-h])")) FX.toque();
     if (!el.dataset.a && !el.dataset.tab) return;
     if (el.dataset.tab && !el.dataset.a) {
-      if (UI.tab !== el.dataset.tab) { UI.tab = el.dataset.tab; UI.plan = null; UI.sem = null; scrollTo(0, 0); FX.s("tab"); render(true); }
+      if (UI.tab !== el.dataset.tab) { UI.tab = el.dataset.tab; UI.plan = null; UI.sem = null; scrollTo(0, 0); FX.s("tab", TABS.indexOf(UI.tab)); render(true); }
       return;
     }
     var f = ACC[el.dataset.a]; if (!f) return;
@@ -1364,6 +1413,7 @@ function iniciar() {
       if (y0 === null) return;
       var v = dy / Math.max(1, Date.now() - t0);
       hj.style.transition = ""; hj.style.transform = ""; velo.style.transition = ""; velo.style.opacity = "";
+      $("#app").style.transition = ""; $("#app").style.transform = "";
       if (arrastra && !cancelado && (dy > 110 || (dy > 30 && v > 0.5))) { FX.vibra(10); cerrarHoja(); }
       y0 = null; dy = 0; arrastra = false;
     }
@@ -1385,6 +1435,7 @@ function iniciar() {
       hj.style.transition = "none"; velo.style.transition = "none";
       hj.style.transform = "translate(-50%," + dy + "px)";
       velo.style.opacity = String(Math.max(0, 1 - dy / 500));
+      var ap = $("#app"), p = Math.min(1, dy / 400); ap.style.transition = "none"; ap.style.transform = "scale(" + (.94 + .06 * p) + ")";
     }, { passive: false });
     hj.addEventListener("touchend", function () { soltar(false); });
     hj.addEventListener("touchcancel", function () { soltar(true); });
