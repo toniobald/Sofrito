@@ -54,6 +54,16 @@ function render(entra) {
   if (entra) { view.classList.remove("entra"); void view.offsetWidth; view.classList.add("entra"); clearTimeout(render.t); render.t = setTimeout(function () { view.classList.remove("entra"); }, 900); }
   UI.flash = null;
   FX.hapticos(view); FX.hapticos($(".tabs"));
+  if (entra) animarEntrada(view);
+  fondoTurno();
+  if (render.tab !== UI.tab) {
+    var tb = $('.tabs [data-tab="' + UI.tab + '"]'), ind = $(".tabs .ind");
+    if (render.tab) {
+      tb.classList.remove("salta"); void tb.offsetWidth; tb.classList.add("salta");
+      ind.classList.remove("estira"); void ind.offsetWidth; ind.classList.add("estira");
+    }
+    render.tab = UI.tab;
+  }
   if (UI.recQ && $("#rec-q")) filtrarRecetario();
   var idx = TABS.indexOf(UI.tab), pend = proximaPendiente(ahora());
   $(".tabs .ind").style.transform = "translateX(" + (idx * 100) + "%)";
@@ -92,7 +102,7 @@ function vHoy() {
   var hechas = hechasDia(hoyIso), rch = racha(hoyIso), R = 38, C = 2 * Math.PI * R;
   var frase = hechas === 0 ? "Hoy toca <em>arrancar</em>" : hechas === 4 ? "Día <em>completo</em>" : hechas >= 2 ? "Vas por la <em>mitad</em>" : "Buen <em>comienzo</em>";
   var hc = carbsObjetivo(), t = cd.tot, lectura = lecturaDia(cd, hechas);
-  h += '<section class="hero"><div class="hero-top"><div class="anillo"><svg viewBox="0 0 86 86"><circle class="fondo" cx="43" cy="43" r="' + R + '"/><circle class="valor" cx="43" cy="43" r="' + R + '" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - hechas / 4)).toFixed(1) + '"/></svg><div class="dentro"><span data-n="' + hechas + '">' + hechas + "</span><small>DE 4</small></div></div>" +
+  h += '<section class="hero' + (hechas === 4 ? " completo" : "") + '"><div class="hero-top"><div class="anillo"><svg viewBox="0 0 86 86"><circle class="fondo" cx="43" cy="43" r="' + R + '"/><circle class="valor" cx="43" cy="43" r="' + R + '" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - hechas / 4)).toFixed(1) + '"/></svg><div class="dentro"><span data-n="' + hechas + '">' + hechas + "</span><small>DE 4</small></div></div>" +
     '<div class="hero-txt"><div class="grande">' + frase + '</div><div class="peq lectura">' + lectura + "</div>" +
     '<span class="racha' + (rch ? " viva" : "") + '">' + I.llama + (rch ? rch + (rch === 1 ? " día seguido" : " días seguidos") : "Hoy empieza tu racha") + "</span></div></div>";
   /* Las barras cuentan lo ya comido (lo marcado), no lo planificado */
@@ -166,6 +176,48 @@ function consejoDia(cd, d, rch) {
   return '<div class="consejo"><div class="ico">' + I.llama + '</div><div><div class="kicker">' + c[0] + "</div><p>" + c[1] + "</p></div></div>";
 }
 
+/* El fondo respira con el color del turno de hoy: ámbar de mañana, fuego de tarde, violeta de noche */
+function fondoTurno() {
+  var f = $("#fondo"); if (!f) return;
+  var sem = S.semanas[lunesDe(diaActivo())], t = sem ? sem.dias[idxDia(diaActivo())].t : "t";
+  if (f.dataset.t !== t) f.dataset.t = t;
+}
+/* Las tarjetas que quedan por debajo de la pantalla aparecen al llegar a ellas */
+var revelador = "IntersectionObserver" in window ? new IntersectionObserver(function (es) {
+  es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("visto"); revelador.unobserve(e.target); } });
+}, { rootMargin: "0px 0px -8% 0px" }) : null;
+/* Al entrar en una pestaña: los números cuentan desde 0, el anillo se dibuja y lo de abajo aparece al hacer scroll */
+function animarEntrada(view) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (revelador) {
+    var alto = innerHeight;
+    view.querySelectorAll(".card, .meal, .consejo, .aviso, .item, .dcard, details, .gym-fila").forEach(function (el) {
+      if (el.getBoundingClientRect().top > alto) { el.classList.add("revela"); revelador.observe(el); }
+    });
+  }
+  var nums = view.querySelectorAll("[data-n]");
+  if (nums.length) {
+    var t0 = performance.now(), dur = 900;
+    var paso = function (t) {
+      var k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      nums.forEach(function (n) { n.textContent = num(Math.round(+n.dataset.n * e)); });
+      if (k < 1) requestAnimationFrame(paso);
+    };
+    nums.forEach(function (n) { n.textContent = "0"; });
+    requestAnimationFrame(paso);
+  }
+  view.querySelectorAll(".anillo .valor").forEach(function (c) {
+    var fin = c.getAttribute("stroke-dashoffset");
+    c.style.transition = "none"; c.style.strokeDashoffset = c.getAttribute("stroke-dasharray");
+    void c.getBoundingClientRect();
+    c.style.transition = "stroke-dashoffset 1.2s var(--spring) .15s"; c.style.strokeDashoffset = fin;
+    setTimeout(function () { c.style.transition = ""; c.style.strokeDashoffset = ""; }, 1500);
+  });
+  view.querySelectorAll(".hm .b i, .barra-b i").forEach(function (b) {
+    var w = b.style.width; b.style.transition = "none"; b.style.width = "0";
+    void b.offsetWidth; b.style.transition = "width 1s var(--spring) .2s"; b.style.width = w;
+  });
+}
 function hm(l, v, obj, grande) {
   var pct = obj ? Math.min(100, v / obj * 100) : 0;
   return '<div class="hm' + (grande ? " g" : "") + '"><div class="l">' + l + '</div><div class="v"><span data-n="' + Math.round(v) + '">' + num(v) + "</span><small>" + (obj ? "/ " + num(obj) : "pendiente") + '</small></div><div class="b"><i style="width:' + pct + '%"></i></div></div>';
@@ -578,7 +630,7 @@ function campoNum(label, sub, path, val, unidad) {
   return '<div class="campo"><label>' + label + (sub ? "<small>" + sub + "</small>" : "") + '</label><div class="fila"><input class="inp" inputmode="numeric" type="number" value="' + esc(val == null ? "" : val) + '"' + attrs({ cfg: path }) + ">" + (unidad ? '<span class="peq mut">' + unidad + "</span>" : "") + "</div></div>";
 }
 function campoSw(label, sub, path, val) {
-  return '<div class="campo"><label>' + label + (sub ? "<small>" + sub + "</small>" : "") + '</label><label class="sw"><input type="checkbox"' + (val ? " checked" : "") + attrs({ cfg: path, tipo: "bool" }) + "><span></span></label></div>";
+  return '<div class="campo"><label>' + label + (sub ? "<small>" + sub + "</small>" : "") + '</label><label class="sw"><input type="checkbox" switch' + (val ? " checked" : "") + attrs({ cfg: path, tipo: "bool" }) + "><span></span></label></div>";
 }
 function selDia(path, val) {
   return '<select class="sel"' + attrs({ cfg: path, tipo: "int" }) + ">" + DIAS.map(function (d, i) { return '<option value="' + i + '"' + (i === val ? " selected" : "") + ">" + d + "</option>"; }).join("") + "</select>";
@@ -623,7 +675,9 @@ function vAjustes() {
   G.obj = grupo("Objetivo", x, true);
 
   x = campoSw("Sonidos", "Al marcar comidas, compra y logros", "sonido", c.sonido) +
-    campoSw("Vibración", "Al tocar. En iPhone, toque háptico (iOS 18 o más)", "vibra", c.vibra);
+    campoSw("Sonar aunque esté en silencio", "Con el interruptor lateral en silencio, el iPhone calla los sonidos de las webs. Activándolo suenan igual, pero pausan la música que tengas puesta", "sonidoSilencio", c.sonidoSilencio) +
+    campoSw("Vibración", "Al tocar. En iPhone necesita Ajustes › Sonidos y vibraciones › Vibración del sistema", "vibra", c.vibra) +
+    '<div class="campo"><label>Comprobar<small>Si el interruptor nativo no vibra, la vibración del sistema está apagada en el iPhone</small></label><div class="fila" style="gap:10px"><button class="chip"' + attrs({ a: "probar-sonido" }) + '>Sonido</button><input type="checkbox" switch class="sw-nativo" aria-label="Prueba de vibración"></div></div>';
   G.son = grupo("Sonido y vibración", x);
   G.avi = grupo("Avisos", htmlAvisos());
 
@@ -958,6 +1012,13 @@ var ACC = {
       .catch(function () { aviMsg("No se pudo mostrar. Revisa el permiso de notificaciones."); });
     return false;
   },
+  "probar-sonido": function () {
+    var a = FX.audio();
+    if (!a) { toast("Los sonidos están apagados. Actívalos arriba"); return false; }
+    FX.s("logro");
+    setTimeout(function () { toast(a.state === "running" ? "¿No lo oyes? Mira el interruptor de silencio y el volumen" : "El iPhone no deja sonar ahora (" + a.state + ")"); }, 700);
+    return false;
+  },
   ir: function (e) { UI.tab = e.tab; UI.sem = e.l === lunesDe(diaActivo()) ? "act" : "sig"; scrollTo(0, 0); FX.s("tab"); return "entra"; },
   "ir-plan": function (e) { UI.tab = "semana"; UI.sem = e.l === lunesDe(diaActivo()) ? "act" : "sig"; UI.plan = null; scrollTo(0, 0); FX.s("tab"); return "entra"; },
   sem: function (e) { UI.sem = e.s; UI.plan = null; FX.s("tap"); return "entra"; },
@@ -1234,6 +1295,8 @@ function intro() {
     var app = $("#app"), tabs = $(".tabs");
     ov.classList.add("sale");
     app.classList.add("aparece"); tabs.classList.add("aparece");
+    /* Lo que se pintó debajo de la intro se anima ahora, al quedar a la vista */
+    setTimeout(function () { render(true); }, 150);
     setTimeout(function () { ov.remove(); INTRO = false; }, 720);
     setTimeout(function () { app.classList.remove("aparece"); tabs.classList.remove("aparece"); }, 900);
   }
@@ -1292,21 +1355,39 @@ function iniciar() {
     render();
   });
   $("#velo").addEventListener("click", function () { cerrarHoja(); });
-  /* La hoja se cierra arrastrándola hacia abajo, como en iOS */
+  /* La hoja se cierra arrastrándola hacia abajo, como en iOS.
+     touchmove no es pasivo: cuando la hoja está arriba del todo y el dedo baja, se cancela el scroll nativo
+     (si no, el rebote de iOS se come el gesto y la hoja no se mueve). Se cierra si baja 110 px o si el gesto es rápido */
   (function () {
-    var hj = $("#hoja"), y0 = null, dy = 0;
-    hj.addEventListener("touchstart", function (ev) { y0 = hj.scrollTop <= 0 ? ev.touches[0].clientY : null; dy = 0; }, { passive: true });
+    var hj = $("#hoja"), velo = $("#velo"), y0 = null, dy = 0, t0 = 0, arrastra = false;
+    function soltar(cancelado) {
+      if (y0 === null) return;
+      var v = dy / Math.max(1, Date.now() - t0);
+      hj.style.transition = ""; hj.style.transform = ""; velo.style.transition = ""; velo.style.opacity = "";
+      if (arrastra && !cancelado && (dy > 110 || (dy > 30 && v > 0.5))) { FX.vibra(10); cerrarHoja(); }
+      y0 = null; dy = 0; arrastra = false;
+    }
+    hj.addEventListener("touchstart", function (ev) {
+      if (ev.touches.length !== 1) return;
+      y0 = ev.touches[0].clientY; t0 = Date.now(); dy = 0; arrastra = false;
+    }, { passive: true });
     hj.addEventListener("touchmove", function (ev) {
       if (y0 === null) return;
-      dy = ev.touches[0].clientY - y0;
-      if (dy > 0) { hj.style.transition = "none"; hj.style.transform = "translate(-50%," + dy + "px)"; } else y0 = null;
-    }, { passive: true });
-    hj.addEventListener("touchend", function () {
-      if (y0 === null && !dy) return;
-      hj.style.transition = ""; hj.style.transform = "";
-      if (dy > 90) cerrarHoja();
-      y0 = null; dy = 0;
-    });
+      var d = ev.touches[0].clientY - y0;
+      if (!arrastra) {
+        /* Solo empieza a arrastrar si la hoja está arriba del todo y el dedo va hacia abajo */
+        if (d > 4 && hj.scrollTop <= 0) { arrastra = true; y0 = ev.touches[0].clientY; t0 = Date.now(); d = 0; }
+        else if (d < -4 || hj.scrollTop > 0) { y0 = null; return; }
+        else return;
+      }
+      ev.preventDefault();
+      dy = Math.max(0, d);
+      hj.style.transition = "none"; velo.style.transition = "none";
+      hj.style.transform = "translate(-50%," + dy + "px)";
+      velo.style.opacity = String(Math.max(0, 1 - dy / 500));
+    }, { passive: false });
+    hj.addEventListener("touchend", function () { soltar(false); });
+    hj.addEventListener("touchcancel", function () { soltar(true); });
   })();
   NUBE.iniciar(function (cambiaronDatos) {
     if (cambiaronDatos) render();

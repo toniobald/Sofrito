@@ -5,8 +5,11 @@ var FX = (function () {
   function audio() {
     if (!S.cfg.sonido) return null;
     try {
+      /* iPhone: «playback» suena aunque esté el interruptor de silencio (pero pausa la música); «ambient» respeta el silencio */
+      if (navigator.audioSession) { try { navigator.audioSession.type = S.cfg.sonidoSilencio ? "playback" : "ambient"; } catch (e) {} }
       if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-      if (ctx.state === "suspended") ctx.resume();
+      /* Tras volver de segundo plano iOS lo deja «interrupted», no «suspended»: se reanuda en cualquier estado que no sea running */
+      if (ctx.state !== "running") ctx.resume();
       return ctx;
     } catch (e) { return null; }
   }
@@ -23,6 +26,19 @@ var FX = (function () {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(a.destination);
     o.start(t); o.stop(t + dur + 0.02);
+  }
+  /* Un «tic» de verdad: ruido blanco muy corto pasado por un filtro, como el teclado del iPhone */
+  var ruido = null;
+  function tic(frec, vol, dur) {
+    var a = audio(); if (!a) return;
+    if (!ruido) {
+      ruido = a.createBuffer(1, Math.floor(a.sampleRate * 0.05), a.sampleRate);
+      var d = ruido.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    var t = a.currentTime, src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    src.buffer = ruido; f.type = "bandpass"; f.frequency.value = frec; f.Q.value = 1.2;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(a.destination); src.start(t); src.stop(t + dur + 0.01);
   }
   /* Vibración.
      Android: navigator.vibrate.
@@ -53,18 +69,18 @@ var FX = (function () {
   }
 
   var sonidos = {
-    tap: function () { nota(900, 700, 0, 0.05, 0.035, "triangle"); vibra(6); },
-    /* Cada toque: un «tic» corto y suave, como el teclado del iPhone */
-    toque: function () { nota(2200, 1500, 0, 0.022, 0.03, "sine"); nota(180, 120, 0, 0.03, 0.04, "sine"); },
-    check: function () { nota(660, 990, 0, 0.09, 0.08, "triangle"); nota(1320, null, 0.05, 0.12, 0.03); vibra(12); },
-    uncheck: function () { nota(520, 360, 0, 0.08, 0.05, "triangle"); vibra(8); },
-    abrir: function () { nota(320, 480, 0, 0.12, 0.03); vibra(5); },
-    cerrar: function () { nota(480, 320, 0, 0.1, 0.025); },
-    tab: function () { nota(560, 620, 0, 0.05, 0.03, "triangle"); vibra(4); },
-    cambio: function () { nota(440, null, 0, 0.07, 0.05, "triangle"); nota(660, null, 0.06, 0.1, 0.05, "triangle"); vibra(10); },
+    tap: function () { tic(2400, 0.4, 0.03); nota(900, 700, 0, 0.05, 0.09, "triangle"); vibra(6); },
+    /* Cada toque: un «tic» corto, como el teclado del iPhone */
+    toque: function () { tic(3200, 0.55, 0.03); nota(260, 140, 0, 0.035, 0.12, "sine"); },
+    check: function () { nota(660, 990, 0, 0.09, 0.2, "triangle"); nota(1320, null, 0.05, 0.12, 0.08); vibra(12); },
+    uncheck: function () { nota(520, 360, 0, 0.08, 0.14, "triangle"); vibra(8); },
+    abrir: function () { nota(320, 480, 0, 0.12, 0.09); vibra(5); },
+    cerrar: function () { nota(480, 320, 0, 0.1, 0.07); },
+    tab: function () { tic(2600, 0.35, 0.025); nota(560, 620, 0, 0.05, 0.08, "triangle"); vibra(4); },
+    cambio: function () { nota(440, null, 0, 0.07, 0.13, "triangle"); nota(660, null, 0.06, 0.1, 0.13, "triangle"); vibra(10); },
     logro: function () {
-      [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { nota(f, null, i * 0.085, 0.32, 0.07, "triangle"); });
-      nota(1567.98, null, 0.36, 0.5, 0.025);
+      [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { nota(f, null, i * 0.085, 0.32, 0.16, "triangle"); });
+      nota(1567.98, null, 0.36, 0.5, 0.06);
       vibra([18, 50, 18, 50, 40]);
     }
   };
@@ -103,5 +119,5 @@ var FX = (function () {
     })(t0);
   }
 
-  return { s: function (n) { if (sonidos[n]) sonidos[n](); }, confeti: confeti, vibra: vibra, hapticos: hapticos, ios: IOS };
+  return { s: function (n) { if (sonidos[n]) sonidos[n](); }, confeti: confeti, vibra: vibra, hapticos: hapticos, ios: IOS, audio: audio };
 })();

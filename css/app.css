@@ -522,3 +522,38 @@ label[data-h] input { position: absolute; width: 1px; height: 1px; margin: 0; vi
 .hoja.on > :nth-child(4) { animation-delay: .1s; }
 .hoja.on > :nth-child(n+5) { animation-delay: .15s; }
 .hero.completo:before { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .28) 50%, transparent 65%); transform: translateX(-100%); animation: barrido 2.2s 0.6s ease-in-out; pointer-events: none; z-index: 2; }
+
+/* ---------- Fondo vivo: tres manchas de luz que se mueven despacio, con el color del turno de hoy ---------- */
+#fondo { position: fixed; inset: -20%; z-index: -1; pointer-events: none; overflow: hidden; filter: blur(60px) saturate(1.2); opacity: .5; transition: opacity 1s; --f1: #FFB21E; --f2: #FF7A3D; --f3: #FF4A1C; }
+#fondo[data-t="m"] { --f1: #FFD36B; --f2: #FFB21E; --f3: #FF8A3D; }
+#fondo[data-t="t"] { --f1: #FFB21E; --f2: #FF6A3D; --f3: #E8361F; }
+#fondo[data-t="n"] { --f1: #8C7FF2; --f2: #5B4BD6; --f3: #FF6A3D; }
+#fondo[data-t="l"] { --f1: #7FD1A8; --f2: #FFB21E; --f3: #FF7657; }
+#fondo i { position: absolute; border-radius: 50%; width: 55vmax; height: 55vmax; opacity: .55; transition: background 1.2s; }
+#fondo i:nth-child(1) { background: radial-gradient(circle, var(--f1), transparent 65%); left: -10%; top: -15%; animation: deriva1 22s ease-in-out infinite alternate; }
+#fondo i:nth-child(2) { background: radial-gradient(circle, var(--f2), transparent 65%); right: -15%; top: 20%; animation: deriva2 27s ease-in-out infinite alternate; }
+#fondo i:nth-child(3) { background: radial-gradient(circle, var(--f3), transparent 65%); left: 10%; bottom: -25%; animation: deriva3 31s ease-in-out infinite alternate; opacity: .35; }
+@keyframes deriva1 { to { transform: translate(18vw, 14vh) scale(1.15); } }
+@keyframes deriva2 { to { transform: translate(-16vw, 10vh) scale(.9); } }
+@keyframes deriva3 { to { transform: translate(12vw, -18vh) scale(1.1); } }
+@media (prefers-color-scheme: dark) { #fondo { opacity: .28; } }
+/* Grano fino encima de todo: le quita lo plano a los degradados */
+body:after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 90; opacity: .05; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+html, body { background: transparent; }
+html { background: var(--paper); }
+
+/* ---------- Hero vivo: el degradado se mueve y una luz gira detrás ---------- */
+.hero { background-size: 220% 220%; animation: brasa 14s ease-in-out infinite alternate; }
+@keyframes brasa { from { background-position: 0% 30%; } to { background-position: 100% 70%; } }
+.hero:after { animation: halo 9s ease-in-out infinite alternate; }
+@keyframes halo { to { transform: translate(-110px, 140px) scale(1.4); opacity: .7; } }
+
+/* ---------- Aparecer al hacer scroll ---------- */
+.revela { opacity: 0; transform: translateY(26px) scale(.98); }
+.revela.visto { opacity: 1; transform: none; transition: opacity .6s ease, transform .7s var(--spring); }
+
+/* ---------- Indicador de pestañas elástico ---------- */
+.tabs .ind.estira { animation: estira .5s var(--spring); }
+@keyframes estira { 40% { scale: 1.18 .9; } }
+.sw-nativo { accent-color: var(--fuego); transform: scale(1.15); }
