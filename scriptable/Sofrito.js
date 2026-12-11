@@ -222,7 +222,17 @@ else {
     avisos = await programarAvisos(lista, ahora);
   } catch (e) { err = "No pude leer tu plan: " + (e.message || e); }
 }
-const modoSalud = typeof args !== "undefined" && args.shortcutParameter === "salud";
+/* «salud» puede llegar como parámetro, como texto de entrada o en la URL, según la versión de Scriptable/Atajos */
+function pideSalud() {
+  if (typeof args === "undefined" || !args) return false;
+  const v = [];
+  try { v.push(args.shortcutParameter); } catch (e) {}
+  try { (args.plainTexts || []).forEach(x => v.push(x)); } catch (e) {}
+  try { v.push(args.queryParameters && args.queryParameters.modo); } catch (e) {}
+  try { v.push(args.widgetParameter); } catch (e) {}
+  return v.some(x => x != null && String(typeof x === "object" ? JSON.stringify(x) : x).toLowerCase().indexOf("salud") >= 0);
+}
+const modoSalud = pideSalud();
 if (modoSalud) {
   const comidas = M ? pendientesSalud(M, ahora) : [];
   Script.setShortcutOutput({ comidas: comidas, total: comidas.length, error: err || "" });
