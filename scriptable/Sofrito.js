@@ -121,7 +121,9 @@ async function programarAvisos(lista, ahora) {
    con su hora, y las recuerda para no apuntarlas dos veces. */
 function pendientesSalud(M, ahora) {
   const f = cache("salud.json");
-  let hechas = {}; try { hechas = JSON.parse(fm.readString(f)); } catch (e) {}
+  let hechas = {};
+  try { if (fm.fileExists(f)) hechas = JSON.parse(fm.readString(f)); } catch (e) {}
+  if (!hechas || typeof hechas !== "object") hechas = {};
   const out = [], hoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
   for (const off of [-2, -1, 0]) {
     const d = new Date(hoy); d.setDate(d.getDate() + off);
