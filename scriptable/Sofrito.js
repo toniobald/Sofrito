@@ -115,6 +115,35 @@ async function programarAvisos(lista, ahora) {
   return n;
 }
 
+/* ---------- Salud (vía Atajos) ----------
+   El atajo «Sofrito Salud» ejecuta este script con el parámetro "salud".
+   Devuelve las comidas marcadas como hechas (hoy y ayer) que aún no se han apuntado,
+   con su hora, y las recuerda para no apuntarlas dos veces. */
+function pendientesSalud(M, ahora) {
+  const f = cache("salud.json");
+  let hechas = {}; try { hechas = JSON.parse(fm.readString(f)); } catch (e) {}
+  const out = [], hoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+  for (const off of [-2, -1, 0]) {
+    const d = new Date(hoy); d.setDate(d.getDate() + off);
+    const cd = comidasDe(M, d); if (!cd) continue;
+    for (const x of cd.lista) {
+      const id = M.iso(d) + "-" + x.key;
+      if (!x.hecho || hechas[id] || (x.fuera && !(x.ext && x.ext.mac))) continue;
+      let t = fechaHora(M, d, x.hora); if (t > ahora) t = ahora;
+      const p2 = n => (n < 10 ? "0" : "") + n;
+      out.push({ id, nombre: NOMBRE[x.key] + ": " + (x.fuera ? (x.ext.plato || "comida de fuera") : x.ref.n),
+        fecha: t.getFullYear() + "-" + p2(t.getMonth() + 1) + "-" + p2(t.getDate()) + " " + p2(t.getHours()) + ":" + p2(t.getMinutes()),
+        kcal: Math.round(x.mac.k), prot: Math.round(x.mac.p), hc: Math.round(x.mac.c), grasa: Math.round(x.mac.f) });
+      hechas[id] = M.iso(d);
+    }
+  }
+  /* Olvida lo de hace más de una semana */
+  const corte = new Date(hoy); corte.setDate(corte.getDate() - 7);
+  for (const k in hechas) if (M.deIso(hechas[k]) < corte) delete hechas[k];
+  fm.writeString(f, JSON.stringify(hechas));
+  return out;
+}
+
 /* ---------- Widget ---------- */
 function fondo(w) {
   const g = new LinearGradient(); g.colors = [new Color("#F2782A"), C.fuego, C.fuego2]; g.locations = [0, 0.55, 1];
@@ -193,9 +222,13 @@ else {
     avisos = await programarAvisos(lista, ahora);
   } catch (e) { err = "No pude leer tu plan: " + (e.message || e); }
 }
-const w = widget(M, ahora, lista, err);
-if (config.runsInWidget) Script.setWidget(w);
+const modoSalud = typeof args !== "undefined" && args.shortcutParameter === "salud";
+if (modoSalud) {
+  const comidas = M ? pendientesSalud(M, ahora) : [];
+  Script.setShortcutOutput({ comidas: comidas, total: comidas.length, error: err || "" });
+} else if (config.runsInWidget) Script.setWidget(widget(M, ahora, lista, err));
 else {
+  const w = widget(M, ahora, lista, err);
   await w.presentMedium();
   const a = new Alert();
   a.title = err ? "Algo falla" : "Sofrito listo";
