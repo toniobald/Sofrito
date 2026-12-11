@@ -136,5 +136,11 @@ var NUBE = (function () {
   }
   function textoB64(s) { return b64e(s); }
 
-  return { iniciar: iniciar, sync: sync, marcar: marcar, conectar: conectar, desconectar: desconectar, estado: function () { return est; }, antigua: antigua, repo: repo, subirArchivo: subirArchivo, leerArchivo: leerArchivo, borrarArchivo: borrarArchivo, textoB64: textoB64, pendiente: function () { return ls(KP) === "1"; } };
+  /* La conexión en un texto para copiar y pegar en otra instalación (lleva el token: solo para Sofrito) */
+  function clave() { var c = conexion(); return c ? "sofrito1:" + b64e(JSON.stringify({ repo: c.repo, token: c.token })) : null; }
+  function leerClave(t) {
+    t = String(t || "").trim(); if (t.indexOf("sofrito1:") !== 0) return null;
+    try { var c = JSON.parse(b64d(t.slice(9))); return c && c.repo && c.token ? c : null; } catch (e) { return null; }
+  }
+  return { clave: clave, leerClave: leerClave, iniciar: iniciar, sync: sync, marcar: marcar, conectar: conectar, desconectar: desconectar, estado: function () { return est; }, antigua: antigua, repo: repo, subirArchivo: subirArchivo, leerArchivo: leerArchivo, borrarArchivo: borrarArchivo, textoB64: textoB64, pendiente: function () { return ls(KP) === "1"; } };
 })();

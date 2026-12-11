@@ -123,7 +123,7 @@ function vHoy() {
   h += "</section>";
 
   h += avisosHoy(d);
-  h += consejoDia(cd, d, rch);
+  h += BRASA.tarjeta();
 
   h += tituloSec("Tu día · " + cd.lista.length + " comidas", "El <em>plan</em>");
   /* Se abre sola la comida que toca por la hora; las que ya pasaron sin marcar se pueden marcar de golpe */
@@ -167,21 +167,6 @@ function lecturaDia(cd, hechas) {
   return "Llevas " + num(co.p) + " g de proteína. Te faltan " + num(falta) + " y la siguiente es a las " + esc(sig.hora) + ".";
 }
 
-/* Consejo del día (estilo Oura): una idea útil según cómo es hoy. Uno solo, el que más importa */
-function consejoDia(cd, d, rch) {
-  var dia = cd.dia, ht = cd.ht, c = null, nm = ahora().getHours() * 60 + ahora().getMinutes();
-  var hechas = cd.lista.filter(function (x) { return x.hecho; }).length;
-  if (ht === "pn") c = ["Día de recuperar", "Vienes de la última noche. Duerme por la mañana sin culpa: hoy las comidas empiezan tarde a propósito. Esta noche, a la cama a una hora normal."];
-  else if (dia.t === "n") c = ["Noche de trabajo", "La comida fuerte es la de las " + esc(horario("n").comida) + ", antes de entrar. La de las " + esc(horario("n").cena) + " es más ligera para que al salir duermas mejor."];
-  else if (cd.pendiente) c = ["Falta un dato", "Hay una comida de fuera sin calcular. Cuéntale a Claude qué comiste y el resto del día se reajusta solo."];
-  else if (rch >= 3 && hechas === 4) c = [rch + " días seguidos", "La constancia pesa más que cualquier día perfecto. Mañana, lo mismo."];
-  else if (hechas === 4) c = ["Día cerrado", "Las cuatro comidas marcadas. Lo difícil no es un día así, es repetirlo: mañana, el mismo plan."];
-  else if (dia.gym && nm < minutos(cd.gymHora) + 60 && minutos(cd.gymHora) >= 360) c = ["Hoy entrenas", "El desayuno lleva más hidrato para que rindas a las " + esc(cd.gymHora) + ". Después, el post-entreno repone y aporta proteína rápida."];
-  else if (!dia.gym) c = ["Día de descanso", "Sin gym, el hidrato se reparte entre comida y cena. La proteína no baja: es la que mantiene el músculo cuando no entrenas."];
-  else if (TURNOS[dia.t] && TURNOS[dia.t].nota && nm < 720) c = ["Para hoy", esc(TURNOS[dia.t].nota)];
-  if (!c) return "";
-  return '<div class="consejo"><div class="ico">' + I.llama + '</div><div><div class="kicker">' + c[0] + "</div><p>" + c[1] + "</p></div></div>";
-}
 
 /* Odómetro (de la primera Sofrito): cada dígito es una columna 0-9 que se desplaza.
    Los números parten del último valor visto en esa posición y ruedan hasta el actual; al entrar, desde cero */
@@ -707,12 +692,15 @@ function bloqueNube() {
     x += '<label class="nube-c"><span>Token de acceso</span><input id="nb-token" type="password" placeholder="github_pat_…" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(UI.nb.token || "") + '"></label>';
     if (UI.nb.err) x += '<p class="peq" style="color:var(--fuego);margin:8px 0 0">' + esc(UI.nb.err) + "</p>";
     x += '<button class="btn" style="margin-top:12px;width:100%"' + attrs({ a: "nube-conectar" }) + ">Conectar</button>";
+    x += '<button class="btn sec" style="margin-top:8px;width:100%"' + attrs({ a: "nube-pegar" }) + ">Pegar conexión copiada</button>";
     x += '<p class="peq mut" style="margin:12px 0 0">Token: GitHub › Settings › Developer settings › Fine-grained tokens. Acceso solo a ese repositorio, permiso <b>Contents: Read and write</b>. Se guarda solo en este móvil.</p>';
     return x;
   }
   var txt = e.fase === "subiendo" ? "Sincronizando…" : e.fase === "error" ? e.msg : e.fase === "offline" ? "Sin conexión: se subirá al volver" : NUBE.pendiente() ? "Cambios por subir" : e.hora ? "Al día · " + pad(e.hora.getHours()) + ":" + pad(e.hora.getMinutes()) : "Conectado";
   x += '<div class="campo"><label>' + esc(r) + "<small" + (e.fase === "error" ? ' style="color:var(--fuego)"' : "") + ">" + esc(txt) + "</small></label>" + puntoNube() + "</div>";
   x += '<div class="fila" style="margin-top:10px"><button class="btn sec peq"' + attrs({ a: "nube-sync" }) + ">Sincronizar ahora</button><button class=\"btn sec peq\" style=\"color:var(--fuego)\"" + attrs({ a: "nube-salir" }) + ">Desconectar</button></div>";
+  x += '<button class="btn sec peq" style="margin-top:8px"' + attrs({ a: "nube-copiar" }) + ">Copiar conexión</button>";
+  x += '<p class="peq mut" style="margin:8px 0 0">Antes de reinstalar o cambiar el icono, copia la conexión y pégala en la app nueva: cada icono de inicio guarda sus datos aparte. Lleva tu token, así que pégala solo en Sofrito.</p>';
   return x;
 }
 function grupo(titulo, contenido, abierto, extra) { return '<details class="aj"' + (abierto ? " open" : "") + "><summary>" + titulo + (extra || "") + '</summary><div class="in">' + contenido + "</div></details>"; }
@@ -1380,6 +1368,24 @@ var ACC = {
     }, function (e) { UI.nb.err = e.message; render(); FX.s("uncheck"); });
     return false;
   },
+  brasa: function () { abrirHoja(BRASA.hoja()); return false; },
+  "nube-copiar": function () {
+    var t = NUBE.clave(); if (!t) return false;
+    var ok = function () { FX.s("check"); toast("Conexión copiada. Pégala en la app nueva"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { prompt("Copia esto:", t); });
+    else prompt("Copia esto:", t);
+    return false;
+  },
+  "nube-pegar": function () {
+    var usar = function (txt) {
+      var c = NUBE.leerClave(txt);
+      if (!c) { UI.nb = { err: "Eso no parece una conexión de Sofrito. Cópiala otra vez desde la app antigua." }; render(); return; }
+      UI.nb = { repo: c.repo, token: c.token }; render(); ACC["nube-conectar"]();
+    };
+    if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(usar, function () { var t = prompt("Pega aquí la conexión:"); if (t) usar(t); });
+    else { var t = prompt("Pega aquí la conexión:"); if (t) usar(t); }
+    return false;
+  },
   "nube-sync": function () { NUBE.sync(); return false; },
   "nube-salir": function () {
     if (!confirm("¿Desconectar? Los datos se quedan en este móvil y en GitHub, pero dejan de sincronizarse.")) return false;
@@ -1409,7 +1415,7 @@ function autoPlanificar() {
   if (pend && S.cal[pend]) { crearSemana(pend, S.cal[pend]); toast("Semana del " + fechaCorta(pend) + " planificada"); }
 }
 
-/* ---------- Intro: icono, aro del día y saludo (una vez al día) ---------- */
+/* ---------- Intro: la Brasa entra, saluda y salta hacia ti; al caer, la app aparece desde arriba ---------- */
 var INTRO = false;
 function intro() {
   var ov = document.getElementById("intro"); if (!ov) return;
@@ -1421,10 +1427,11 @@ function intro() {
   INTRO = true;
   var d = diaActivo(), hr = ahora().getHours(), L = lunesDe(d), i = idxDia(d), sem = S.semanas[L];
   var saludo = hr >= 6 && hr < 14 ? ["Buenos", "<em>días</em>"] : hr >= 14 && hr < 21 ? ["Buenas", "<em>tardes</em>"] : ["Buenas", "<em>noches</em>"];
-  var k = DIAS[i].toLowerCase() + " " + d.getDate(), linea, hechas = 0;
+  var k = DIAS[i].toLowerCase() + " " + d.getDate(), linea, hechas = 0, noche = hr >= 23 || hr < 5;
   if (!sem) linea = "Vamos a montar <b>tu semana</b>";
   else {
     var cd = comidasDia(L, i), T = TURNOS[cd.dia.t], sig = null;
+    if (cd.dia.t === "n" || cd.ht === "pn") noche = true;
     k = (cd.dia.t === "l" ? "Día libre" : "Turno de " + T.n.toLowerCase()) + " · " + k;
     ov.style.setProperty("--tc", "var(--t-" + cd.dia.t + ")");
     hechas = cd.lista.filter(function (x) { return x.hecho; }).length;
@@ -1437,29 +1444,80 @@ function intro() {
   ov.querySelector(".in-k").innerHTML = "<i></i>" + esc(k);
   ov.querySelector(".in-s").innerHTML = saludo.map(function (w, n) { return '<span class="w" style="--n:' + n + '">' + w + "</span>"; }).join(" ");
   ov.querySelector(".in-l").innerHTML = linea;
-  /* El aro: cuatro tramos, uno por comida del día. Se encienden uno tras otro los hechos; el siguiente, late */
+  /* El aro: cuatro tramos de metal, uno por comida. Se encienden uno tras otro los hechos; el siguiente, late */
   var C = 2 * Math.PI * 78, gap = 12, seg = C / 4 - gap, svg = "", grados = gap / 2 / C * 360;
   for (var n = 0; n < 4; n++) {
     var rot = "rotate(" + (n * 90 + grados) + " 84 84)";
     svg += '<circle class="pista" cx="84" cy="84" r="78" stroke-dasharray="' + seg.toFixed(1) + " " + (C - seg).toFixed(1) + '" transform="' + rot + '"/>';
-    if (n < hechas) svg += '<circle class="valor" cx="84" cy="84" r="78" stroke-dasharray="' + seg.toFixed(1) + " " + C.toFixed(1) + '" stroke-dashoffset="' + seg.toFixed(1) + '" transform="' + rot + '" style="transition-delay:' + (0.45 + n * 0.16) + 's"/>';
+    if (n < hechas) svg += '<circle class="valor" cx="84" cy="84" r="78" stroke-dasharray="' + seg.toFixed(1) + " " + C.toFixed(1) + '" stroke-dashoffset="' + seg.toFixed(1) + '" transform="' + rot + '" style="transition-delay:' + (1.0 + n * 0.16) + 's"/>';
     else if (n === hechas && sem) svg += '<circle class="toca" cx="84" cy="84" r="78" stroke-dasharray="' + seg.toFixed(1) + " " + (C - seg).toFixed(1) + '" transform="' + rot + '"/>';
   }
   var aro = ov.querySelector(".in-aro"); aro.innerHTML = svg;
   requestAnimationFrame(function () { requestAnimationFrame(function () { aro.querySelectorAll(".valor").forEach(function (c) { c.setAttribute("stroke-dashoffset", "0"); c.style.strokeDashoffset = "0"; }); }); });
-  var hecho = false, t0 = Date.now();
-  function salir() {
-    if (hecho || Date.now() - t0 < 350) return; hecho = true;
-    var app = $("#app"), tabs = $(".tabs");
-    ov.classList.add("sale");
-    app.classList.add("aparece"); tabs.classList.add("aparece");
-    /* Lo que se pintó debajo de la intro se anima ahora, al quedar a la vista */
-    setTimeout(function () { render(true); }, 150);
-    setTimeout(function () { ov.remove(); INTRO = false; }, 720);
-    setTimeout(function () { app.classList.remove("aparece"); tabs.classList.remove("aparece"); }, 900);
+
+  var mas = ov.querySelector(".in-mascota"), som = ov.querySelector(".in-sombra"), txt = ov.querySelector(".in-txt"), esc2 = ov.querySelector(".in-escena"), capa = ov.querySelector(".in-capa");
+  var cara = function (c) { mas.innerHTML = BRASA.svg(c, noche); };
+  cara("atenta");
+  var W = innerWidth, H = innerHeight, sp = "cubic-bezier(.3,0,.5,1)";
+  /* 1 · Entra dando dos saltitos desde abajo a la derecha y aterriza en el aro (con aplaste) */
+  mas.animate([
+    { transform: "translate(" + W * 0.6 + "px," + H * 0.45 + "px) scale(.45)", offset: 0, easing: "cubic-bezier(.2,.6,.4,1)" },
+    { transform: "translate(" + W * 0.38 + "px," + H * 0.08 + "px) scale(.6)", offset: 0.22, easing: "cubic-bezier(.6,0,.8,.4)" },
+    { transform: "translate(" + W * 0.26 + "px," + H * 0.2 + "px) scale(.66,.56)", offset: 0.36, easing: "cubic-bezier(.2,.6,.4,1)" },
+    { transform: "translate(" + W * 0.1 + "px," + -H * 0.12 + "px) scale(.85)", offset: 0.62, easing: "cubic-bezier(.6,0,.8,.4)" },
+    { transform: "translate(0,8px) scale(1.18,.8)", offset: 0.8, easing: "ease-out" },
+    { transform: "translate(0,-6px) scale(.95,1.06)", offset: 0.9, easing: "ease-in-out" },
+    { transform: "none", offset: 1 }
+  ], { duration: 1050, fill: "backwards" });
+  som.animate([{ opacity: 0, transform: "scale(.3)" }, { opacity: 0, transform: "scale(.3)", offset: 0.7 }, { opacity: 1, transform: "scale(1.2)", offset: 0.82 }, { opacity: 1, transform: "none" }], { duration: 1050, fill: "backwards" });
+  var tos = [], fase = 0;
+  function luego(ms, fn) { tos.push(setTimeout(fn, ms)); }
+  /* 2 · Saluda: se pone contenta y se balancea de lado a lado, con chispas */
+  luego(1150, function () {
+    if (fase) return; fase = 1;
+    cara("feliz");
+    mas.animate([{ transform: "none" }, { transform: "rotate(-16deg) translateX(-6px)" }, { transform: "rotate(14deg) translateX(6px)" }, { transform: "rotate(-11deg) translateX(-4px)" }, { transform: "rotate(7deg) translateX(2px)" }, { transform: "none" }], { duration: 1000, easing: "ease-in-out" });
+    var r = mas.getBoundingClientRect(); FX.chispas(r.left + r.width / 2, r.top + r.height * 0.35, 10, 60);
+  });
+  luego(2250, function () { if (fase === 1) cara("atenta"); });
+  luego(2900, saltar);
+
+  /* 3 · Salta hacia arriba y hacia ti hasta llenar la pantalla; 4 · cae y arrastra la intro como una cortina */
+  var t0 = Date.now(), fuera = false;
+  function saltar() {
+    if (fuera || Date.now() - t0 < 500) return; fuera = true; fase = 2;
+    tos.forEach(clearTimeout);
+    cara("feliz");
+    var tAg = 170, tSu = 380, tCae = 430;
+    mas.animate([{ transform: "none" }, { transform: "translateY(12px) scale(1.22,.74)" }], { duration: tAg, easing: "ease-out", fill: "forwards" });
+    som.animate([{ transform: "none", opacity: 1 }, { transform: "scale(1.3)", opacity: 1 }, { transform: "scale(.4)", opacity: 0 }], { duration: tAg + tSu, fill: "forwards" });
+    setTimeout(function () {
+      mas.animate([{ transform: "translateY(12px) scale(1.22,.74)" }, { transform: "translateY(" + -H * 0.24 + "px) scale(1.55)" }], { duration: tSu, easing: "cubic-bezier(.15,.8,.3,1)", fill: "forwards" });
+      txt.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-40px) scale(.94)", filter: "blur(6px)" }], { duration: tSu, easing: "ease-in", fill: "forwards" });
+      aro.animate([{ opacity: 1, transform: "rotate(-90deg)" }, { opacity: 0, transform: "rotate(30deg) scale(1.5)" }], { duration: tSu + 200, easing: "ease-in", fill: "forwards" });
+    }, tAg);
+    setTimeout(function () {
+      /* Hacia ti: crece hasta tapar la pantalla, y su luz lo llena todo */
+      mas.animate([{ transform: "translateY(" + -H * 0.24 + "px) scale(1.55)" }, { transform: "translateY(" + -H * 0.05 + "px) scale(" + Math.max(W, H) / 40 + ")" }], { duration: tCae, easing: "cubic-bezier(.55,0,.85,.4)", fill: "forwards" });
+      capa.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: tCae, fill: "forwards" });
+    }, tAg + tSu);
+    setTimeout(function () {
+      /* La cortina: la intro entera cae con el borde de arriba curvo y brillante; la app aparece por arriba */
+      var app = $("#app"), tabs = $(".tabs");
+      mas.style.visibility = "hidden";
+      app.classList.add("aparece"); tabs.classList.add("aparece");
+      render(true);
+      ov.style.boxShadow = "0 -20px 60px rgba(255,120,40,.55)";
+      var cae = ov.animate([
+        { transform: "translateY(0)", borderRadius: "0 0 0 0 / 0 0 0 0" },
+        { transform: "translateY(" + (H + 80) + "px)", borderRadius: "50% 50% 0 0 / 120px 120px 0 0" }
+      ], { duration: 720, easing: "cubic-bezier(.55,0,.7,.2)", fill: "forwards" });
+      cae.onfinish = function () { ov.remove(); INTRO = false; };
+      setTimeout(function () { ov.remove(); INTRO = false; }, 1200);
+      setTimeout(function () { app.classList.remove("aparece"); tabs.classList.remove("aparece"); }, 1400);
+    }, tAg + tSu + tCae);
   }
-  ov.addEventListener("click", function () { FX.s("arranque"); salir(); });
-  setTimeout(salir, 2700);
+  ov.addEventListener("click", function () { FX.s("arranque"); saltar(); });
 }
 
 /* ---------- Arranque ---------- */
