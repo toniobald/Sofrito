@@ -859,3 +859,166 @@ var POSTS = [
     esp: ["canela"],
     pasos: ["Todo a la batidora con 100 ml de agua o leche y canela. Mejor con plátano."] }
 ];
+
+/* ======================================================================
+   SENCILLAS (nivel 1): las que entran en el menú por defecto.
+   Regla: una proteína, un hidrato (arroz, pasta, cuscús, patata o batata) y una verdura sin trabajo
+   (ensalada de bolsa, cherries, pepino, brócoli o verduras congeladas). Dos o tres pasos, nada de salsas
+   ni elaboraciones: sartén, micro o air fryer. Las de arriba quedan como «elaboradas» (nivel 2) y solo
+   entran en el menú si las activas en Ajustes.
+   ====================================================================== */
+PLATOS.forEach(function (p) { if (!p.nivel) p.nivel = 2; });
+DESAYUNOS.forEach(function (p) { if (!p.nivel) p.nivel = 2; });
+POSTS.forEach(function (p) { if (!p.nivel) p.nivel = 2; });
+
+var ARROZ = "Arroz: la bolsita al micro, lo que diga el envase (3-4 min).";
+var CUSCUS = "Cuscús: en un bol con el mismo volumen de agua hirviendo y una pizca de sal, tapado 5 min. Suéltalo con un tenedor.";
+var PASTA = "Pasta: agua abundante con sal; cuando hierva, la pasta el tiempo del paquete y escúrrela.";
+var PATATA_MICRO = "Patata en dados en un bol con un chorrito de agua y sal, tapada: 7-8 min al micro, hasta que se pinche fácil.";
+var BATATA_MICRO = "Batata pinchada con un tenedor por varios sitios: 7-9 min al micro, dándole la vuelta a mitad. Ábrela y sal.";
+var BROCOLI_MICRO = "Brócoli en ramitos con un chorrito de agua, tapado: 4 min al micro.";
+var GAJOS = { t: "Patata en gajos con un poco del aceite, sal y pimentón:", af: "200 °C · 18-20 min, agitando a mitad", ho: "220 °C · 30 min" };
+
+[
+  /* Pollo */
+  { id: "s_pollo_arroz", n: "Pollo a la plancha con arroz y ensalada", cat: "pollo", min: 12, batch: true, taper: true,
+    ing: [["pollo", 180, "p"], ["arroz", 1, "c"], ["ensalada", 80, "v"], ["cherry", 80, "v"], ["aceite", 10, "x"]], esp: ["ajo_polvo", "pimienta"],
+    pasos: ["Pechuga en filetes finos con sal, pimienta y ajo en polvo.", "Sartén bien caliente con unas gotas de aceite: 3 min por lado, sin moverla.", ARROZ + " Ensalada con los cherries, el resto del aceite y sal."] },
+  { id: "s_pollo_gajos", n: "Contramuslos con patatas en air fryer", cat: "pollo", min: 22, batch: false, taper: true,
+    ing: [["contramuslo", 200, "p"], ["patata", 300, "c"], ["ensalada", 80, "v"], ["aceite", 5, "x"]], esp: ["pimenton", "ajo_polvo"],
+    pasos: ["Contramuslos y patata en gajos en un bol con el aceite, sal, pimentón y ajo en polvo. Mezcla con las manos.",
+      { t: "Todo junto en la cesta:", af: "200 °C · 20 min, agitando a mitad", ho: "210 °C · 35 min" }, "Con la ensalada de bolsa."] },
+  { id: "s_pollo_pasta", n: "Pasta con pollo y tomate", cat: "pollo", min: 15, batch: true, taper: true,
+    ing: [["pollo", 170, "p"], ["pasta", 90, "c"], ["tomate_tr", 120, "x"], ["aceite", 5, "x"]], esp: ["oregano"],
+    pasos: [PASTA, "Mientras, pollo en dados con el aceite y sal: 5 min a fuego fuerte.", "Tomate triturado y orégano, 3 min, y mezcla con la pasta."] },
+  { id: "s_pollo_cuscus", n: "Pollo al limón con cuscús y pepino", cat: "pollo", min: 12, batch: true, taper: true,
+    ing: [["pollo", 170, "p"], ["cuscus", 80, "c"], ["pepino", 100, "v"], ["aceite", 10, "x"]], esp: ["limon_r", "oregano"],
+    pasos: [CUSCUS, "Pollo en dados con sal y orégano: 5 min en la sartén con la mitad del aceite.", "Todo junto con el pepino en rodajas, el resto del aceite y medio limón exprimido."] },
+  { id: "s_pollo_batata", n: "Pollo con batata y brócoli al micro", cat: "pollo", min: 15, batch: false, taper: true,
+    ing: [["pollo", 170, "p"], ["batata", 300, "c"], ["brocoli", 150, "v"], ["aceite", 10, "x"]], esp: ["pimenton"],
+    pasos: [BATATA_MICRO, BROCOLI_MICRO, "Pollo en filetes con sal y pimentón: 3 min por lado a la plancha. Aceite por encima de todo."] },
+  { id: "s_pollo_salteado", n: "Pollo con verduras congeladas y arroz", cat: "pollo", min: 12, batch: true, taper: true,
+    ing: [["pollo", 170, "p"], ["arroz", 1, "c"], ["verdura_cong", 150, "v"], ["aceite", 10, "x"]], esp: ["soja"],
+    pasos: ["Pollo en dados en la sartén muy caliente con el aceite: 5 min.", "Las verduras congeladas directas, sin descongelar: 5 min más.", "Un chorrito de soja. " + ARROZ] },
+
+  /* Ternera */
+  { id: "s_filete_patatas", n: "Filete de ternera con patatas y ensalada", cat: "ternera", min: 20, batch: false, taper: false,
+    ing: [["ternera", 175, "p"], ["patata", 300, "c"], ["ensalada", 80, "v"], ["cherry", 80, "v"], ["aceite", 10, "x"]], esp: ["pimenton"],
+    pasos: [GAJOS, "Filete seco con papel y sal: plancha muy caliente, 1½-2 min por lado.", "Ensalada con los cherries y el resto del aceite."] },
+  { id: "s_picada_arroz", n: "Carne picada con tomate y arroz", cat: "ternera", min: 15, batch: true, taper: true,
+    ing: [["ternera_pic", 170, "p"], ["arroz", 1, "c"], ["tomate_tr", 120, "x"], ["aceite", 3, "x"]], esp: ["oregano"],
+    pasos: ["Picada en la sartén caliente con el aceite y sal: 6 min, deshaciéndola con la cuchara.", "Tomate triturado y orégano, 5 min.", ARROZ] },
+  { id: "s_macarrones", n: "Macarrones con carne picada", cat: "ternera", min: 15, batch: true, taper: true,
+    ing: [["ternera_pic", 170, "p"], ["pasta", 90, "c"], ["tomate_tr", 120, "x"], ["aceite", 3, "x"]], esp: ["oregano"],
+    pasos: [PASTA, "Picada con sal y el aceite, 6 min deshaciéndola.", "Tomate y orégano 5 min y mezcla con la pasta."] },
+  { id: "s_hamburguesa", n: "Hamburguesa al plato con patatas", cat: "ternera", min: 20, batch: false, taper: false,
+    ing: [["ternera_pic", 175, "p"], ["patata", 300, "c"], ["cherry", 100, "v"], ["aceite", 5, "x"]], esp: ["pimenton"],
+    pasos: [GAJOS, "Hamburguesa (pídela ya hecha en la carnicería) con sal: 3-4 min por lado a la plancha.", "Con los cherries partidos."] },
+
+  /* Cerdo */
+  { id: "s_lomo_patatas", n: "Lomo a la plancha con patatas", cat: "cerdo", min: 20, batch: false, taper: true,
+    ing: [["lomo", 175, "p"], ["patata", 300, "c"], ["ensalada", 80, "v"], ["aceite", 10, "x"]], esp: ["ajo_polvo", "pimenton"],
+    pasos: [GAJOS, "Filetes de lomo con sal y ajo en polvo: 2 min por lado a la plancha.", "Con la ensalada y el resto del aceite."] },
+  { id: "s_lomo_arroz", n: "Lomo con pimientos y arroz", cat: "cerdo", min: 15, batch: true, taper: true,
+    ing: [["lomo", 170, "p"], ["arroz", 1, "c"], ["pimiento", 120, "v"], ["aceite", 10, "x"]], esp: ["pimienta"],
+    pasos: ["Pimiento en tiras a la sartén con el aceite: 5 min.", "Lomo en tiras con sal y pimienta, 3 min más con el pimiento.", ARROZ] },
+  { id: "s_solomillo_batata", n: "Solomillo con batata y ensalada", cat: "cerdo", min: 18, batch: false, taper: true,
+    ing: [["solomillo", 175, "p"], ["batata", 300, "c"], ["ensalada", 80, "v"], ["aceite", 10, "x"]], esp: ["pimienta"],
+    pasos: [{ t: "Solomillo entero con sal, pimienta y unas gotas de aceite:", af: "200 °C · 14-16 min", ho: "200 °C · 20 min" }, BATATA_MICRO, "Solomillo en rodajas, la ensalada y el resto del aceite."] },
+
+  /* Pavo */
+  { id: "s_pavo_arroz", n: "Pavo a la plancha con arroz y cherries", cat: "pavo", min: 12, batch: true, taper: true,
+    ing: [["pavo", 180, "p"], ["arroz", 1, "c"], ["cherry", 120, "v"], ["aceite", 10, "x"]], esp: ["oregano"],
+    pasos: ["Pavo en filetes finos con sal y orégano: 3 min por lado a la plancha.", ARROZ, "Cherries partidos con el resto del aceite."] },
+  { id: "s_pavo_pasta", n: "Pasta con pavo picado y tomate", cat: "pavo", min: 15, batch: true, taper: true,
+    ing: [["pavo_pic", 175, "p"], ["pasta", 90, "c"], ["tomate_tr", 120, "x"], ["aceite", 5, "x"]], esp: ["oregano"],
+    pasos: [PASTA, "Pavo picado con el aceite y sal, 6 min deshaciéndolo.", "Tomate y orégano 4 min y mezcla con la pasta."] },
+  { id: "s_pavo_cuscus", n: "Pavo con verduras y cuscús", cat: "pavo", min: 12, batch: true, taper: true,
+    ing: [["pavo", 170, "p"], ["cuscus", 80, "c"], ["verdura_cong", 150, "v"], ["aceite", 10, "x"]], esp: ["curry"],
+    pasos: [CUSCUS, "Pavo en dados con sal y una pizca de curry: 5 min en la sartén con el aceite.", "Las verduras congeladas, 5 min más, y mezcla con el cuscús."] },
+
+  /* Salmón */
+  { id: "s_salmon_patatas", n: "Salmón en air fryer con patatas", cat: "salmon", min: 25, batch: false, taper: false,
+    ing: [["salmon", 160, "p"], ["patata", 300, "c"], ["ensalada", 80, "v"]], esp: ["limon_r"],
+    pasos: [GAJOS, { t: "Salmón con sal, en los últimos minutos de las patatas:", af: "200 °C · 8-9 min", ho: "200 °C · 12-14 min" }, "Limón por encima y la ensalada."] },
+  { id: "s_salmon_arroz", n: "Salmón a la plancha con arroz y pepino", cat: "salmon", min: 12, batch: false, taper: false,
+    ing: [["salmon", 160, "p"], ["arroz", 1, "c"], ["pepino", 100, "v"]], esp: ["soja"],
+    pasos: ["Salmón con sal, piel abajo en la sartén caliente sin aceite: 4 min, vuelta, 2 min.", ARROZ, "Pepino en rodajas y unas gotas de soja."] },
+  { id: "s_salmon_batata", n: "Salmón con batata y brócoli", cat: "salmon", min: 15, batch: false, taper: true,
+    ing: [["salmon", 160, "p"], ["batata", 300, "c"], ["brocoli", 150, "v"]], esp: ["limon_r"],
+    pasos: [BATATA_MICRO, BROCOLI_MICRO, "Salmón a la plancha: 4 min por la piel, 2 por el otro lado. Limón."] },
+
+  /* Pescado blanco */
+  { id: "s_merluza_patata", n: "Merluza a la plancha con patata y ensalada", cat: "blanco", min: 15, batch: false, taper: true,
+    ing: [["merluza", 220, "p"], ["patata", 300, "c"], ["ensalada", 80, "v"], ["aceite", 10, "x"]], esp: ["ajo_polvo", "limon_r"],
+    pasos: [PATATA_MICRO, "Lomos descongelados (la noche antes, en la nevera), secos con papel y con sal: 3 min por lado a la plancha con unas gotas de aceite.", "Ajo en polvo, limón y el resto del aceite por encima."] },
+  { id: "s_bacalao_tomate", n: "Bacalao con tomate y arroz", cat: "blanco", min: 15, batch: true, taper: true,
+    ing: [["bacalao", 220, "p"], ["arroz", 1, "c"], ["tomate_tr", 150, "x"], ["aceite", 5, "x"]], esp: ["oregano"],
+    pasos: ["Tomate triturado en la sartén con el aceite, sal y orégano.", "Encima los lomos de bacalao descongelados, tapa y 8 min a fuego medio.", ARROZ] },
+  { id: "s_merluza_cuscus", n: "Merluza al limón con cuscús y calabacín", cat: "blanco", min: 15, batch: false, taper: true,
+    ing: [["merluza", 220, "p"], ["cuscus", 80, "c"], ["calabacin", 150, "v"], ["aceite", 10, "x"]], esp: ["limon_r"],
+    pasos: [CUSCUS, "Calabacín en rodajas a la plancha con sal, 2 min por lado. Luego la merluza, 3 min por lado.", "Limón y el resto del aceite."] },
+
+  /* Latas */
+  { id: "s_atun_pasta", n: "Pasta con atún y tomate", cat: "lata", min: 12, batch: true, taper: true,
+    ing: [["atun", 120, "p"], ["pasta", 90, "c"], ["tomate_tr", 120, "x"], ["aceite", 5, "x"]], esp: ["oregano"],
+    pasos: [PASTA, "Tomate triturado con el aceite, sal y orégano: 4 min en la sartén.", "Atún escurrido y la pasta, mezclado."] },
+  { id: "s_atun_arroz", n: "Arroz con atún, huevo duro y cherries", cat: "lata", min: 12, batch: false, taper: true,
+    ing: [["atun", 100, "p"], ["huevo", 1, "p"], ["arroz", 1, "c"], ["cherry", 100, "v"], ["aceite", 10, "x"]],
+    pasos: ["Huevo en agua hirviendo, 10 min, y a agua fría.", ARROZ, "Todo junto: arroz, atún escurrido, huevo y cherries partidos, con el aceite y sal. Frío o templado."] },
+  { id: "s_caballa_patata", n: "Patata con caballa y tomate", cat: "lata", min: 10, batch: false, taper: true,
+    ing: [["caballa", 100, "p"], ["patata", 300, "c"], ["cherry", 120, "v"]], esp: ["oregano"],
+    pasos: [PATATA_MICRO, "Encima la caballa con su aceite (ya escurrida casi del todo), los cherries partidos, sal y orégano."] },
+
+  /* Gambas */
+  { id: "s_gambas_arroz", n: "Gambas al ajillo con arroz y ensalada", cat: "gambas", min: 10, batch: false, taper: true,
+    ing: [["gambas", 200, "p"], ["arroz", 1, "c"], ["ensalada", 80, "v"], ["aceite", 10, "x"]], esp: ["ajo_polvo", "perejil", "chile"],
+    pasos: ["Sartén con el aceite, una pizca de guindilla y las gambas (descongeladas): 3 min.", "Ajo en polvo y perejil al final, que no se queme.", ARROZ + " Con la ensalada."] },
+  { id: "s_gambas_pasta", n: "Pasta con gambas y cherries", cat: "gambas", min: 15, batch: false, taper: true,
+    ing: [["gambas", 180, "p"], ["pasta", 90, "c"], ["cherry", 150, "v"], ["aceite", 10, "x"]], esp: ["ajo_polvo"],
+    pasos: [PASTA, "Cherries partidos a la sartén con el aceite, 3 min. Gambas con sal y ajo en polvo, 3 min más.", "Mezcla con la pasta."] },
+  { id: "s_gambas_cuscus", n: "Gambas con cuscús y calabacín", cat: "gambas", min: 12, batch: false, taper: true,
+    ing: [["gambas", 200, "p"], ["cuscus", 80, "c"], ["calabacin", 150, "v"], ["aceite", 10, "x"]], esp: ["pimenton"],
+    pasos: [CUSCUS, "Calabacín en dados 4 min en la sartén con el aceite. Gambas con sal y pimentón, 3 min más.", "Todo junto."] },
+
+  /* Huevo */
+  { id: "s_revuelto_patatas", n: "Revuelto de huevos con patatas", cat: "huevo", min: 20, batch: false, taper: false,
+    ing: [["huevo", 2, "p"], ["claras", 200, "p"], ["patata", 300, "c"], ["cherry", 100, "v"], ["aceite", 5, "x"]], esp: ["pimienta"],
+    pasos: [GAJOS, "Huevos y claras batidos con sal y pimienta. Sartén a fuego medio-bajo, removiendo despacio; fuera cuando aún brille.", "Con los cherries."] },
+  { id: "s_tortilla_atun", n: "Tortilla francesa de atún con pan y ensalada", cat: "huevo", min: 10, batch: false, taper: false,
+    ing: [["huevo", 2, "p"], ["claras", 150, "p"], ["atun", 60, "p"], ["pan", 80, "c"], ["ensalada", 80, "v"], ["aceite", 5, "x"]],
+    pasos: ["Huevos, claras y el atún escurrido, batidos con sal.", "Sartén con unas gotas de aceite a fuego medio: 2 min, dobla por la mitad y 1 min más.", "Con el pan y la ensalada."] },
+
+  /* Legumbre de bote */
+  { id: "s_garbanzos_atun", n: "Garbanzos de bote con atún y tomate", cat: "legumbre", min: 5, batch: false, taper: true,
+    ing: [["garbanzos", 200, "p"], ["atun", 100, "p"], ["cherry", 120, "v"], ["pan", 40, "c"], ["aceite", 10, "x"]], esp: ["vinagre", "oregano"],
+    pasos: ["Garbanzos del bote bien lavados y escurridos.", "Con el atún, los cherries partidos, el aceite, un chorrito de vinagre, sal y orégano. Y el pan."] },
+  { id: "s_lentejas_huevo", n: "Lentejas de bote con huevo y arroz", cat: "legumbre", min: 12, batch: false, taper: true,
+    ing: [["lentejas", 200, "p"], ["huevo", 2, "p"], ["arroz", 1, "c"], ["tomate_tr", 80, "x"], ["aceite", 5, "x"]], esp: ["pimenton", "comino"],
+    pasos: ["Lentejas lavadas a la sartén con el tomate, el aceite, sal, pimentón y comino: 5 min.", "Encima, dos huevos a la plancha.", ARROZ] }
+].forEach(function (p) { p.nivel = 1; p.co = "Sencilla"; PLATOS.push(p); });
+
+/* Desayunos sencillos (antes de entrenar: hidrato fácil de digerir y algo de proteína) */
+["clasico", "porridge"].forEach(function (id) { DESAYUNOS.forEach(function (d) { if (d.id === id) d.nivel = 1; }); });
+[
+  { id: "s_tostadas_pavo", n: "Tostadas con pavo y un plátano", peso: 3,
+    ing: [["pan", 60, "c"], ["pavo_lonchas", 80, "p"], ["skyr", 150, "p"], ["fruta", 1, "x"]],
+    pasos: ["2 tostadas con el pavo en lonchas.", "Un plátano y el skyr."] },
+  { id: "s_skyr_avena", n: "Skyr con avena, plátano y miel", peso: 2,
+    ing: [["skyr", 250, "p"], ["avena", 50, "c"], ["fruta", 1, "x"], ["miel", 10, "x"]],
+    pasos: ["Todo en un bol: skyr, avena, el plátano en rodajas y la miel. Sin cocinar."] },
+  { id: "s_huevos_tostada", n: "Huevos revueltos con tostadas", peso: 2,
+    ing: [["huevo", 2, "p"], ["claras", 150, "p"], ["pan", 60, "c"], ["fruta", 1, "x"]],
+    pasos: ["Huevos y claras batidos con sal; sartén a fuego medio-bajo removiendo 2 min.", "2 tostadas y una fruta."] }
+].forEach(function (d) { d.nivel = 1; DESAYUNOS.push(d); });
+
+/* Post-entrenos: los de antes ya eran sencillos; se añaden dos de huevo */
+POSTS.forEach(function (p) { p.nivel = 1; });
+[
+  { id: "s_francesa_cherries", n: "Tortilla francesa con cherries y pan", peso: 2,
+    ing: [["huevo", 2, "p"], ["claras", 150, "p"], ["pan", 60, "c"], ["cherry", 100, "x"]],
+    pasos: ["Huevos y claras batidos con sal. Sartén con unas gotas de aceite a fuego medio: 2 min, dobla y 1 min más.", "Con los cherries partidos y el pan."] },
+  { id: "s_huevo_pavo", n: "Huevo a la plancha con pavo y tostadas", peso: 1,
+    ing: [["huevo", 2, "p"], ["pavo_lonchas", 80, "p"], ["pan", 60, "c"]],
+    pasos: ["Dos huevos a la plancha (tapa la sartén 1 min para que cuaje la clara).", "Con el pavo y las tostadas."] }
+].forEach(function (p) { p.nivel = 1; POSTS.push(p); });

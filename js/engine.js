@@ -138,6 +138,8 @@ function platosSemanaAnterior(lunes) {
   return usados;
 }
 
+/* Por defecto el menú solo usa las recetas sencillas (nivel 1). Las elaboradas, si se activan en Ajustes */
+function enMenu(p) { return p.nivel === 1 || !!(S.cfg && S.cfg.elaboradas); }
 function generarSemana(lunes, dias, extraSeed) {
   var seed = hash(lunes + ":" + (extraSeed || 0));
   var r = rng(seed);
@@ -162,7 +164,8 @@ function generarSemana(lunes, dias, extraSeed) {
   for (var cat in cuenta) {
     var n = cuenta[cat];
     var tope = cfg.maxMin || 30;
-    var cand = PLATOS.filter(function (p) { return p.cat === cat && !veto[p.id] && p.min <= tope && (cfg.caprichos !== false || !p.fake); });
+    var cand = PLATOS.filter(function (p) { return p.cat === cat && !veto[p.id] && enMenu(p) && p.min <= tope && (cfg.caprichos !== false || !p.fake); });
+    if (!cand.length) cand = PLATOS.filter(function (p) { return p.cat === cat && !veto[p.id] && enMenu(p); });
     if (!cand.length) cand = PLATOS.filter(function (p) { return p.cat === cat && !veto[p.id]; });
     if (!cand.length) cand = PLATOS.filter(function (p) { return p.cat === "pollo" && !veto[p.id]; });
     if (!cand.length) cand = PLATOS.slice();
@@ -220,10 +223,10 @@ function generarSemana(lunes, dias, extraSeed) {
 
   /* 4. Desayunos y post-entrenos */
   var desIdx = [];
-  DESAYUNOS.forEach(function (x) { for (var i = 0; i < x.peso; i++) desIdx.push(x.id); });
+  DESAYUNOS.forEach(function (x) { if (enMenu(x)) for (var i = 0; i < x.peso; i++) desIdx.push(x.id); });
   barajar(desIdx, r);
   var postIdx = [];
-  POSTS.forEach(function (x) { for (var i = 0; i < x.peso; i++) postIdx.push(x.id); });
+  POSTS.forEach(function (x) { if (enMenu(x)) for (var i = 0; i < x.peso; i++) postIdx.push(x.id); });
   barajar(postIdx, r);
 
   var semana = { id: lunes, seed: extraSeed || 0, creada: Date.now(), dias: [] };
