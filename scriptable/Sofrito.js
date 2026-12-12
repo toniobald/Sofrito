@@ -219,29 +219,34 @@ function pendientesSalud(M, ahora) {
   return out;
 }
 
-/* ---------- Widget ---------- */
-/* Colores de la app: el degradado del «hero» de Hoy, más sobrio en modo oscuro */
-const G1 = Color.dynamic(new Color("#F2782A"), new Color("#C9521F")),
-  G2 = Color.dynamic(new Color("#EC4C1E"), new Color("#A93A18")),
-  G3 = Color.dynamic(new Color("#CF2A18"), new Color("#8E2414"));
+/* ---------- Widget: estilo Lar (Piedra) ----------
+   Piedra cálida de fondo, tinta oscura, Bodoni para lo grande (viene en iOS), mono para los números
+   y el bloque oscuro del día con el anillo de proteína. La Brasa se sienta en el borde del bloque:
+   los widgets de iOS no se pueden animar, así que en cada refresco cambia de sitio y de cara según tu día. */
+const P = {
+  piedra1: new Color("#E6DFD4"), piedra2: new Color("#D3CABD"), tinta: new Color("#24201C"), mute: new Color("#6B6259"),
+  suave: new Color("#24201C", 0.12), fuego: new Color("#E8622C"), fuegoT: new Color("#B4481C"), bloque: new Color("#17130F"),
+  blanco: Color.white(), blanco2: new Color("#FFFFFF", 0.62), blanco3: new Color("#FFFFFF", 0.16), ok: new Color("#3F7A55")
+};
+/* Compatibilidad con lo de abajo (pantalla de bloqueo) */
 const BL = Color.white(), BL2 = new Color("#FFFFFF", 0.72), BL3 = new Color("#FFFFFF", 0.26);
 const DIAS_C = ["DOM", "LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"];
 
 function fondo(w) {
-  const g = new LinearGradient(); g.colors = [G1, G2, G3]; g.locations = [0, 0.5, 1];
+  const g = new LinearGradient(); g.colors = [P.piedra1, P.piedra2]; g.locations = [0, 1];
   g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1); w.backgroundGradient = g;
 }
 function F(tipo, size) {
-  if (tipo === "serif") return new Font("Georgia", size);
-  if (tipo === "serifI") return new Font("Georgia-Italic", size);
-  if (tipo === "mono") return Font.semiboldMonospacedSystemFont(size);
+  if (tipo === "serif") return new Font("BodoniSvtyTwoITCTT-Book", size);
+  if (tipo === "serifI") return new Font("BodoniSvtyTwoITCTT-BookIta", size);
+  if (tipo === "mono") return Font.mediumMonospacedSystemFont(size);
   if (tipo === "bold") return Font.boldSystemFont(size);
   if (tipo === "semi") return Font.semiboldSystemFont(size);
   if (tipo === "num") return Font.boldRoundedSystemFont(size);
   return Font.mediumSystemFont(size);
 }
 function txt(st, s, size, tipo, color, lineas) {
-  const t = st.addText(String(s)); t.font = F(tipo, size); t.textColor = color || BL;
+  const t = st.addText(String(s)); t.font = F(tipo, size); t.textColor = color || P.tinta;
   t.lineLimit = lineas || 1; t.minimumScaleFactor = 0.75;
   return t;
 }
@@ -249,53 +254,107 @@ function fila(st, esp) { const f = st.addStack(); f.layoutHorizontally(); f.cent
 function col(st, esp) { const c = st.addStack(); c.layoutVertically(); if (esp != null) c.spacing = esp; return c; }
 const n0 = x => Math.round(x).toLocaleString("es-ES");
 
-/* Anillo de progreso dibujado (iOS no tiene arcos en Scriptable: se hace con segmentos) */
-function anillo(frac, lado, grosor, grande, peque, colTrack, colVal, colTxt) {
-  const ctx = new DrawContext(); ctx.size = new Size(lado, lado); ctx.opaque = false; ctx.respectScreenScale = true;
-  const c = lado / 2, r = c - grosor / 2 - 1;
-  const circ = new Path(); circ.addEllipse(new Rect(c - r, c - r, 2 * r, 2 * r));
-  ctx.addPath(circ); ctx.setStrokeColor(colTrack); ctx.setLineWidth(grosor); ctx.strokePath();
-  const f = Math.max(0, Math.min(1, frac));
+/* ---------- La Brasa en el widget ---------- */
+async function imagenBrasa(cara, pal) {
+  const nombre = cara + (pal ? "-" + pal : "") + ".png", f = cache("brasa-" + nombre);
+  if (fm.fileExists(f)) return fm.readImage(f);
+  try { const r = new Request(APP + "img/brasa/" + nombre); r.timeoutInterval = 10; const img = await r.loadImage(); fm.writeImage(f, img); return img; }
+  catch (e) { return null; }
+}
+/* El sueño que manda el Atajo de Salud (sueno/AAAA-MM-DD.json en tu repo), si lo hay */
+async function suenoReciente(cx, ahora) {
+  const p2 = n => (n < 10 ? "0" : "") + n, fecha = d => d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+  let mejor = null;
+  for (const d of [ahora, new Date(ahora.getTime() - 864e5)]) {
+    try {
+      const r = new Request("https://api.github.com/repos/" + cx.repo + "/contents/sueno/" + fecha(d) + ".json"); r.timeoutInterval = 8;
+      r.headers = { Authorization: "Bearer " + cx.token, Accept: "application/vnd.github.raw", "X-GitHub-Api-Version": "2022-11-28" };
+      const t = await r.loadString(); if (r.response.statusCode !== 200) continue;
+      const j = JSON.parse(t), a = new Date(j.inicio), b = new Date(j.fin), h = (b - a) / 36e5;
+      if (!isNaN(h) && h > 0.5 && h < 16 && (!mejor || b > mejor.fin)) mejor = { h, fin: b };
+    } catch (e) {}
+  }
+  return mejor && (ahora - mejor.fin) / 6e4 < 20 * 60 ? mejor : null;
+}
+/* Su ánimo, como en la app: noche violeta, cansada si llevas muchas horas despierto o dormiste poco,
+   con chispa si vas descansado, contenta con el día cerrado, avisa si se te ha pasado una comida */
+function animoWidget(M, o, ahora, sueno) {
+  const h = ahora.getHours(), t = o.cd ? o.cd.dia.t : "l", ht = o.cd ? o.cd.ht : null;
+  const noche = t === "n" || ht === "pn" || h >= 23 || h < 5;
+  let min;
+  if (sueno) min = (ahora - sueno.fin) / 6e4;
+  else { const w = t === "m" ? 330 : (t === "n" || ht === "pn") ? 840 : 540; min = h * 60 + ahora.getMinutes() - w; if (min < 0) min += 1440; }
+  let e = 1 - (min / 60 - 2) / 16;
+  if (sueno) { if (sueno.h < 5) e = Math.min(e - 0.45, 0.25); else if (sueno.h < 6) e = Math.min(e - 0.25, 0.45); else if (sueno.h >= 7.5) e += 0.1; }
+  e = Math.max(0, Math.min(1, e));
+  let atrasada = false;
+  if (o.lista) for (const x of o.lista) { if (x.hecho || x.fuera) continue; const tt = fechaHora(M, o.d, x.hora); if ((ahora - tt) / 6e4 > 75) atrasada = true; }
+  if (atrasada) return { cara: "avisa", pal: noche ? "N" : "" };
+  if (noche) return { cara: e < 0.3 || (h >= 1 && h < 6) ? "dormida" : o.hechas === 4 ? "feliz" : "atenta", pal: "N" };
+  if (e < 0.3 || (sueno && sueno.h < 6)) return { cara: "cansada", pal: "C" };
+  if (o.lista && o.hechas === o.lista.length) return { cara: "feliz", pal: e > 0.7 ? "E" : "" };
+  if (o.sig && (o.sig.t - ahora) / 6e4 <= 15) return { cara: "sorpresa", pal: "" };
+  if (e > 0.82) return { cara: "chispa", pal: "E" };
+  return { cara: "atenta", pal: "" };
+}
+
+/* El bloque oscuro del día con el anillo, y la Brasa sentada en su borde de arriba.
+   Su sitio en el borde cambia con cada refresco (izquierda, centro, derecha), como si se moviera */
+function bloqueDia(o, ancho, alto, brasa, ahora) {
+  const ctx = new DrawContext(); const sobre = Math.round(ancho * 0.36);
+  ctx.size = new Size(ancho, alto + sobre * 0.62); ctx.opaque = false; ctx.respectScreenScale = true;
+  const y0 = sobre * 0.62, R = 20;
+  const caja = new Path(); caja.addRoundedRect(new Rect(0, y0, ancho, alto), R, R);
+  ctx.addPath(caja); ctx.setFillColor(P.bloque); ctx.fillPath();
+  /* Luz cálida de la brasa sobre el bloque */
+  ctx.setFillColor(new Color("#E8622C", 0.10)); ctx.fillEllipse(new Rect(ancho * 0.15, y0 + alto * 0.08, ancho * 0.7, alto * 0.7));
+  /* Anillo */
+  const lado = Math.min(ancho, alto) * 0.66, cx = ancho / 2, cy = y0 + alto * 0.47, g = Math.max(5, lado * 0.075), r = lado / 2 - g / 2;
+  const circ = new Path(); circ.addEllipse(new Rect(cx - r, cy - r, 2 * r, 2 * r)); ctx.addPath(circ); ctx.setStrokeColor(P.blanco3); ctx.setLineWidth(g); ctx.strokePath();
+  const f = o.com ? Math.max(0, Math.min(1, o.com.p / o.prot)) : 0;
   if (f > 0.005) {
     const pts = [], N = Math.max(8, Math.round(120 * f));
-    for (let i = 0; i <= N; i++) { const a = -Math.PI / 2 + 2 * Math.PI * f * i / N; pts.push(new Point(c + r * Math.cos(a), c + r * Math.sin(a))); }
-    const arc = new Path(); arc.addLines(pts); ctx.addPath(arc); ctx.setStrokeColor(colVal); ctx.setLineWidth(grosor); ctx.strokePath();
-    ctx.setFillColor(colVal);
-    [pts[0], pts[pts.length - 1]].forEach(p => ctx.fillEllipse(new Rect(p.x - grosor / 2, p.y - grosor / 2, grosor, grosor)));
+    for (let i = 0; i <= N; i++) { const a = -Math.PI / 2 + 2 * Math.PI * f * i / N; pts.push(new Point(cx + r * Math.cos(a), cy + r * Math.sin(a))); }
+    const arc = new Path(); arc.addLines(pts); ctx.addPath(arc); ctx.setStrokeColor(P.fuego); ctx.setLineWidth(g); ctx.strokePath();
+    ctx.setFillColor(P.fuego); [pts[0], pts[pts.length - 1]].forEach(p => ctx.fillEllipse(new Rect(p.x - g / 2, p.y - g / 2, g, g)));
   }
-  ctx.setTextColor(colTxt || colVal); ctx.setTextAlignedCenter();
-  const gs = Math.round(lado * 0.27), ps = Math.max(8, Math.round(lado * 0.105));
-  ctx.setFont(Font.boldRoundedSystemFont(gs)); ctx.drawTextInRect(grande, new Rect(0, c - gs * 0.78, lado, gs * 1.3));
-  if (peque) { ctx.setFont(Font.semiboldSystemFont(ps)); ctx.drawTextInRect(peque, new Rect(0, c + gs * 0.42, lado, ps * 1.4)); }
+  ctx.setTextAlignedCenter(); ctx.setTextColor(P.blanco);
+  const gs = Math.round(lado * 0.34);
+  ctx.setFont(new Font("BodoniSvtyTwoITCTT-Book", gs)); ctx.drawTextInRect(o.com ? n0(o.com.p) : "—", new Rect(0, cy - gs * 0.66, ancho, gs * 1.3));
+  ctx.setFont(Font.mediumMonospacedSystemFont(Math.max(8, Math.round(lado * 0.1)))); ctx.setTextColor(P.blanco2);
+  ctx.drawTextInRect("DE " + o.prot + " G", new Rect(0, cy + gs * 0.5, ancho, lado * 0.16));
+  ctx.setFont(Font.mediumMonospacedSystemFont(Math.max(8, Math.round(alto * 0.075))));
+  ctx.drawTextInRect(o.com ? n0(o.com.k) + " / " + n0(o.kcal) + " KCAL" : "SIN PLAN", new Rect(0, y0 + alto - alto * 0.15, ancho, alto * 0.12));
+  /* La Brasa, sentada en el borde */
+  if (brasa) {
+    const sitio = [0.24, 0.5, 0.76][Math.floor((ahora.getHours() * 60 + ahora.getMinutes()) / 20) % 3];
+    const t = sobre * 1.45, x = Math.max(2, Math.min(ancho - t - 2, ancho * sitio - t / 2)); ctx.drawImageInRect(brasa, new Rect(x, y0 - t * 0.66, t, t));
+  }
   return ctx.getImage();
 }
-/* Barra fina con valor */
-function barra(ancho, alto, frac) {
+/* Barra fina en tinta */
+function barra(ancho, alto, frac, claro) {
   const ctx = new DrawContext(); ctx.size = new Size(ancho, alto); ctx.opaque = false; ctx.respectScreenScale = true;
-  const p0 = new Path(); p0.addRoundedRect(new Rect(0, 0, ancho, alto), alto / 2, alto / 2); ctx.addPath(p0); ctx.setFillColor(BL3); ctx.fillPath();
+  const p0 = new Path(); p0.addRoundedRect(new Rect(0, 0, ancho, alto), alto / 2, alto / 2); ctx.addPath(p0); ctx.setFillColor(claro ? P.blanco3 : P.suave); ctx.fillPath();
   const w = Math.max(alto, Math.min(1, Math.max(0, frac)) * ancho);
-  if (frac > 0) { const p1 = new Path(); p1.addRoundedRect(new Rect(0, 0, w, alto), alto / 2, alto / 2); ctx.addPath(p1); ctx.setFillColor(BL); ctx.fillPath(); }
+  if (frac > 0) { const p1 = new Path(); p1.addRoundedRect(new Rect(0, 0, w, alto), alto / 2, alto / 2); ctx.addPath(p1); ctx.setFillColor(frac >= 1 ? P.ok : P.fuego); ctx.fillPath(); }
   return ctx.getImage();
 }
 /* Cuatro puntos: comidas hechas del día */
 function puntos(lista, siguienteKey) {
-  const d = 8, gap = 5, ctx = new DrawContext(); ctx.size = new Size(4 * d + 3 * gap, d); ctx.opaque = false; ctx.respectScreenScale = true;
+  const d = 7, gap = 5, ctx = new DrawContext(); ctx.size = new Size(4 * d + 3 * gap, d); ctx.opaque = false; ctx.respectScreenScale = true;
   lista.forEach((x, i) => {
     const r = new Rect(i * (d + gap), 0, d, d);
-    if (x.hecho) { ctx.setFillColor(BL); ctx.fillEllipse(r); }
-    else { ctx.setStrokeColor(x.key === siguienteKey ? BL : BL2); ctx.setLineWidth(1.5); ctx.strokeEllipse(new Rect(r.x + 0.75, 0.75, d - 1.5, d - 1.5)); }
+    if (x.hecho) { ctx.setFillColor(P.tinta); ctx.fillEllipse(r); }
+    else { ctx.setStrokeColor(x.key === siguienteKey ? P.fuego : P.mute); ctx.setLineWidth(1.3); ctx.strokeEllipse(new Rect(r.x + 0.65, 0.65, d - 1.3, d - 1.3)); }
   });
   return ctx.getImage();
 }
-/* Las imágenes dibujadas, siempre a su tamaño en puntos */
 function fijo(img, w, h) { img.imageSize = new Size(w, h || w); return img; }
-function icono(nombre, lado, color) {
-  const s = SFSymbol.named(nombre); if (!s) return null;
-  s.applyFont(Font.semiboldSystemFont(lado)); return { img: s.image, color: color || BL };
-}
 function addIcono(st, nombre, lado, color) {
-  const i = icono(nombre, lado, color); if (!i) return null;
-  const w = st.addImage(i.img); w.imageSize = new Size(lado, lado); w.tintColor = i.color; return w;
+  const s = SFSymbol.named(nombre); if (!s) return null;
+  s.applyFont(Font.semiboldSystemFont(lado));
+  const w = st.addImage(s.image); w.imageSize = new Size(lado, lado); w.tintColor = color || P.tinta; return w;
 }
 function falta(t, ahora) {
   const m = Math.round((t - ahora) / 60000);
@@ -347,88 +406,82 @@ function datosWidget(M, ahora, lista) {
   return o;
 }
 
-function cabecera(w, o, ahora, conPuntos) {
-  const f = fila(w, 6);
-  addIcono(f, "flame.fill", 11);
-  txt(f, "SOFRITO", 10, "mono", BL);
-  if (o.turno && conPuntos !== "corto") txt(f, "· " + o.turno.toUpperCase(), 10, "mono", BL2);
+function kicker(st, o, conTurno, conPuntos) {
+  const f = fila(st, 6);
+  const dot = f.addStack(); dot.size = new Size(7, 7); dot.cornerRadius = 3.5; dot.backgroundColor = P.fuego;
+  txt(f, "LAR", 10, "mono", P.tinta);
+  if (o.turno && conTurno) txt(f, "· " + o.turno.toUpperCase(), 10, "mono", P.mute);
   f.addSpacer();
-  if (conPuntos && o.lista) fijo(f.addImage(puntos(o.lista, o.sig && o.sig.x.key)), 47, 8);
+  if (conPuntos && o.lista) fijo(f.addImage(puntos(o.lista, o.sig && o.sig.x.key)), 43, 7);
   return f;
 }
 function lineaAviso(st, o, size) {
   if (!o.aviso) return;
-  const f = fila(st, 5); addIcono(f, o.aviso[0], size, BL); txt(f, o.aviso[1], size, "semi", BL);
+  const f = fila(st, 5); addIcono(f, o.aviso[0], size, P.fuegoT); txt(f, o.aviso[1], size, "semi", P.fuegoT);
 }
 
-function wPequeno(w, o, ahora) {
-  cabecera(w, o, ahora, "corto");
+function wPequeno(w, o, ahora, brasa) {
+  const top = fila(w, 4); top.topAlignContent();
+  const iz = col(top, 0); kicker(iz, o, false, false);
+  top.addSpacer();
+  if (brasa) { const im = top.addImage(brasa); im.imageSize = new Size(42, 42); }
   w.addSpacer();
-  if (!o.sig) { txt(w, o.cd ? "Día completo" : "Sin plan", 24, "serifI"); txt(w, o.cd ? "Nada pendiente hoy." : "Planifica la semana en Sofrito.", 12, "semi", BL2, 2); return; }
+  if (!o.sig) { txt(w, o.cd ? "Día completo" : "Sin plan", 24, "serifI"); txt(w, o.cd ? "Nada pendiente hoy." : "Planifica la semana en Lar.", 12, "semi", P.mute, 2); return; }
   const x = o.sig.x;
-  txt(w, (nombreDe(x, o.sig.gym) + " · " + falta(o.sig.t, ahora)).toUpperCase(), 10, "mono", BL2);
-  txt(w, x.hora, 30, "serif");
-  txt(w, x.ref.n, 13, "semi", BL, 2);
+  txt(w, (nombreDe(x, o.sig.gym) + " · " + falta(o.sig.t, ahora)).toUpperCase(), 9, "mono", P.mute);
+  txt(w, x.hora, 32, "serif");
+  txt(w, x.ref.n, 12, "semi", P.tinta, 2);
   w.addSpacer(6);
   if (o.com) {
-    const f = fila(w, 6); txt(f, "P " + n0(o.com.p) + "/" + o.prot, 10, "mono", BL);
-    fijo(f.addImage(barra(56, 5, o.com.p / o.prot)), 56, 5);
+    const f = fila(w, 6); txt(f, "P " + n0(o.com.p) + "/" + o.prot, 9, "mono", P.tinta);
+    fijo(f.addImage(barra(52, 4, o.com.p / o.prot)), 52, 4);
   }
 }
 
-function wMediano(w, o, ahora) {
-  const f = fila(w, 14); f.topAlignContent();
-  /* Izquierda: proteína del día */
-  const iz = col(f, 6); iz.centerAlignContent();
-  if (o.com) {
-    fijo(iz.addImage(anillo(o.com.p / o.prot, 92, 9, n0(o.com.p), "de " + o.prot + " g P", BL3, BL, BL)), 92);
-    const k = fila(iz, 4); k.addSpacer(); txt(k, n0(o.com.k) + " / " + n0(o.kcal) + " kcal", 9, "mono", BL2); k.addSpacer();
-  } else fijo(iz.addImage(anillo(0, 92, 9, "—", "sin plan", BL3, BL, BL)), 92);
-  /* Derecha: lo que toca */
+function wMediano(w, o, ahora, brasa) {
+  const f = fila(w, 14); f.centerAlignContent();
+  fijo(f.addImage(bloqueDia(o, 112, 112, brasa, ahora)), 112, 112 + 112 * 0.36 * 0.62);
   const de = col(f, 2);
-  cabecera(de, o, ahora, true);
-  de.addSpacer(8);
+  kicker(de, o, true, true);
+  de.addSpacer(6);
   if (!o.sig) {
-    txt(de, o.cd ? "Día completo" : "Sin plan esta semana", 22, "serifI");
-    txt(de, o.cd ? "Has marcado todo lo de hoy." : "Ábrela y elige tu turno.", 12, "semi", BL2, 2);
+    txt(de, o.cd ? "Día completo" : "Sin plan esta semana", 24, "serifI");
+    txt(de, o.cd ? "Has marcado todo lo de hoy." : "Ábrela y elige tu turno.", 12, "semi", P.mute, 2);
   } else {
     const x = o.sig.x;
-    txt(de, ("Próxima · " + nombreDe(x, o.sig.gym) + " · " + falta(o.sig.t, ahora)).toUpperCase(), 9, "mono", BL2);
+    txt(de, ("Próxima · " + nombreDe(x, o.sig.gym) + " · " + falta(o.sig.t, ahora)).toUpperCase(), 9, "mono", P.mute);
     const t = fila(de, 8); t.bottomAlignContent();
-    txt(t, x.hora, 26, "serif");
-    const e = etiqueta(x); if (e) txt(t, e.toUpperCase(), 9, "mono", BL2);
-    txt(de, x.ref.n, 14, "semi", BL, 2);
-    txt(de, n0(x.mac.k) + " kcal · P " + n0(x.mac.p) + " · HC " + n0(x.mac.c), 10, "mono", BL2);
+    txt(t, x.hora, 30, "serif");
+    const e = etiqueta(x); if (e) txt(t, e.toUpperCase(), 9, "mono", P.fuegoT);
+    txt(de, x.ref.n, 14, "semi", P.tinta, 2);
+    txt(de, n0(x.mac.k) + " kcal · P " + n0(x.mac.p) + " · HC " + n0(x.mac.c), 9, "mono", P.mute);
   }
   de.addSpacer();
   lineaAviso(de, o, 10);
 }
 
-function wGrande(w, o, ahora) {
-  cabecera(w, o, ahora, false);
-  w.addSpacer(10);
+function wGrande(w, o, ahora, brasa) {
+  kicker(w, o, true, true);
+  w.addSpacer(8);
   const top = fila(w, 14);
+  fijo(top.addImage(bloqueDia(o, 104, 104, brasa, ahora)), 104, 104 + 104 * 0.36 * 0.62);
+  const der = col(top, 6);
   if (o.com) {
-    fijo(top.addImage(anillo(o.com.p / o.prot, 96, 9, n0(o.com.p), "de " + o.prot + " g P", BL3, BL, BL)), 96);
-    const der = col(top, 7);
-    const t = fila(der, 6); txt(t, o.frase, 21, "serifI");
-    if (o.racha > 1) { t.addSpacer(); addIcono(t, "flame.fill", 11); txt(t, String(o.racha), 11, "num"); }
+    const t = fila(der, 6); txt(t, o.frase, 22, "serifI");
+    if (o.racha > 1) { t.addSpacer(); addIcono(t, "flame.fill", 11, P.fuego); txt(t, String(o.racha), 11, "mono", P.fuegoT); }
     [["kcal", o.com.k, o.kcal, ""], ["HC", o.com.c, o.hc, " g"], ["Grasa", o.com.f, o.grasa, " g"]].forEach(m => {
       const c = col(der, 3);
-      const r = fila(c); r.size = new Size(190, 0); txt(r, m[0].toUpperCase(), 9, "mono", BL2); r.addSpacer(); txt(r, n0(m[1]) + " / " + n0(m[2]) + m[3], 9, "mono", BL);
-      fijo(c.addImage(barra(190, 5, m[2] ? m[1] / m[2] : 0)), 190, 5);
+      const r = fila(c); r.size = new Size(190, 0); txt(r, m[0].toUpperCase(), 9, "mono", P.mute); r.addSpacer(); txt(r, n0(m[1]) + " / " + n0(m[2]) + m[3], 9, "mono", P.tinta);
+      fijo(c.addImage(barra(190, 4, m[2] ? m[1] / m[2] : 0)), 190, 4);
     });
-  } else { txt(top, "Sin plan esta semana", 22, "serifI"); }
-  w.addSpacer(12);
-  /* Las comidas del día */
+  } else txt(der, "Sin plan esta semana", 22, "serifI");
+  w.addSpacer(10);
   if (o.lista) {
-    const lista = o.lista.slice(), gm = o.cd.dia.gym && o.cd.gymHora;
-    let gymPuesto = !gm;
+    const gm = o.cd.dia.gym && o.cd.gymHora; let gymPuesto = !gm;
     const mins = h => { const m = minutos(h); return m < 360 ? m + 1440 : m; };
-    lista.forEach((x, i) => {
+    o.lista.forEach(x => {
       if (!gymPuesto && mins(o.cd.gymHora) <= mins(x.hora)) { filaGym(w, o.cd.gymHora); gymPuesto = true; }
-      filaComida(w, x, o.sig && o.sig.x === x ? o.sig : null, ahora);
-      w.addSpacer(7);
+      filaComida(w, x, o.sig && o.sig.x === x ? o.sig : null, ahora); w.addSpacer(6);
     });
     if (!gymPuesto) filaGym(w, o.cd.gymHora);
   }
@@ -437,55 +490,68 @@ function wGrande(w, o, ahora) {
 }
 function minutos(h) { const p = (h || "00:00").split(":"); return (+p[0]) * 60 + (+p[1]); }
 function filaComida(w, x, sig, ahora) {
-  const f = fila(w, 9);
-  const h = f.addStack(); h.size = new Size(40, 0); txt(h, x.hora, 12, "mono", x.hecho ? BL2 : BL);
-  addIcono(f, x.hecho ? "checkmark.circle.fill" : x.fuera ? "fork.knife.circle" : sig ? "circle.inset.filled" : "circle", 15, x.hecho ? BL2 : BL);
+  const f = fila(w, 9), apagado = x.hecho ? P.mute : P.tinta;
+  const h = f.addStack(); h.size = new Size(40, 0); txt(h, x.hora, 11, "mono", sig ? P.fuegoT : apagado);
+  addIcono(f, x.hecho ? "checkmark.circle.fill" : x.fuera ? "fork.knife.circle" : sig ? "circle.inset.filled" : "circle", 14, x.hecho ? P.ok : sig ? P.fuego : P.mute);
   const c = col(f, 1);
-  txt(c, x.fuera ? (x.ext && x.ext.plato ? x.ext.plato : "Comida de fuera") : x.ref.n, 13, sig ? "bold" : "semi", x.hecho ? BL2 : BL);
+  txt(c, x.fuera ? (x.ext && x.ext.plato ? x.ext.plato : "Comida de fuera") : x.ref.n, 13, sig ? "bold" : "semi", apagado);
   const e = !x.hecho && etiqueta(x);
-  const sub = n0(x.mac.k) + " kcal · P " + n0(x.mac.p) + (e ? " · " + e : "") + (sig ? " · " + falta(sig.t, ahora) : "");
-  txt(c, sub, 9, "mono", BL2);
+  txt(c, n0(x.mac.k) + " kcal · P " + n0(x.mac.p) + (e ? " · " + e : "") + (sig ? " · " + falta(sig.t, ahora) : ""), 9, "mono", P.mute);
   f.addSpacer();
 }
 function filaGym(w, hora) {
   const f = fila(w, 9);
-  const h = f.addStack(); h.size = new Size(40, 0); txt(h, hora, 12, "mono", BL2);
-  addIcono(f, "dumbbell.fill", 13, BL2); txt(f, "Gimnasio", 11, "semi", BL2);
-  w.addSpacer(7);
+  const h = f.addStack(); h.size = new Size(40, 0); txt(h, hora, 11, "mono", P.mute);
+  addIcono(f, "dumbbell.fill", 12, P.mute); txt(f, "Gimnasio", 11, "semi", P.mute);
+  w.addSpacer(6);
 }
 
 /* Pantalla de bloqueo: iOS los pinta en un solo color */
 function wBloqueo(w, fam, o, ahora) {
   const x = o.sig && o.sig.x;
-  if (fam === "accessoryInline") { txt(w, x ? x.hora + " · " + x.ref.n : o.cd ? "Sofrito: día completo" : "Sofrito: sin plan", 13, "semi"); return; }
+  if (fam === "accessoryInline") { txt(w, x ? x.hora + " · " + x.ref.n : o.cd ? "Lar: día completo" : "Lar: sin plan", 13, "semi", BL); return; }
   if (fam === "accessoryCircular") {
     w.setPadding(0, 0, 0, 0);
     const f = fila(w); f.addSpacer();
-    fijo(f.addImage(anillo(o.com ? o.com.p / o.prot : 0, 60, 6, o.com ? n0(o.com.p) : "—", "P", new Color("#FFFFFF", 0.3), BL, BL)), 60);
+    fijo(f.addImage(anilloBloqueo(o.com ? o.com.p / o.prot : 0, 60, 6, o.com ? n0(o.com.p) : "—")), 60);
     f.addSpacer(); return;
   }
   const c = col(w, 1);
-  if (!x) { txt(c, "SOFRITO", 10, "mono"); txt(c, o.cd ? "Día completo" : "Sin plan", 14, "bold"); return; }
-  txt(c, x.hora + " · " + nombreDe(x, o.sig.gym) + " · " + falta(o.sig.t, ahora), 11, "semi");
+  if (!x) { txt(c, "LAR", 10, "mono", BL); txt(c, o.cd ? "Día completo" : "Sin plan", 14, "bold", BL); return; }
+  txt(c, x.hora + " · " + nombreDe(x, o.sig.gym) + " · " + falta(o.sig.t, ahora), 11, "semi", BL);
   txt(c, x.ref.n, 13, "bold", BL, 2);
-  if (o.com) txt(c, "P " + n0(o.com.p) + "/" + o.prot + " · " + o.hechas + "/" + o.lista.length + " hechas", 10, "mono");
+  if (o.com) txt(c, "P " + n0(o.com.p) + "/" + o.prot + " · " + o.hechas + "/" + o.lista.length + " hechas", 10, "mono", BL);
+}
+function anilloBloqueo(frac, lado, grosor, grande) {
+  const ctx = new DrawContext(); ctx.size = new Size(lado, lado); ctx.opaque = false; ctx.respectScreenScale = true;
+  const c = lado / 2, r = c - grosor / 2 - 1;
+  const circ = new Path(); circ.addEllipse(new Rect(c - r, c - r, 2 * r, 2 * r)); ctx.addPath(circ); ctx.setStrokeColor(new Color("#FFFFFF", 0.3)); ctx.setLineWidth(grosor); ctx.strokePath();
+  const f = Math.max(0, Math.min(1, frac));
+  if (f > 0.005) {
+    const pts = [], N = Math.max(8, Math.round(120 * f));
+    for (let i = 0; i <= N; i++) { const a = -Math.PI / 2 + 2 * Math.PI * f * i / N; pts.push(new Point(c + r * Math.cos(a), c + r * Math.sin(a))); }
+    const arc = new Path(); arc.addLines(pts); ctx.addPath(arc); ctx.setStrokeColor(BL); ctx.setLineWidth(grosor); ctx.strokePath();
+  }
+  ctx.setTextColor(BL); ctx.setTextAlignedCenter(); const gs = Math.round(lado * 0.3);
+  ctx.setFont(Font.boldRoundedSystemFont(gs)); ctx.drawTextInRect(grande, new Rect(0, c - gs * 0.62, lado, gs * 1.3));
+  return ctx.getImage();
 }
 
-function widget(M, ahora, lista, err) {
+function widget(M, ahora, lista, err, brasa) {
   const fam = config.widgetFamily || "medium", w = new ListWidget();
   w.url = APP + "?tab=hoy";
   const sig = lista[0];
   w.refreshAfterDate = new Date(Math.min(ahora.getTime() + 20 * 60e3, sig ? sig.t.getTime() + 60e3 : Infinity));
   if (!M) {
     if (fam.indexOf("accessory") !== 0) { fondo(w); w.setPadding(14, 14, 14, 14); }
-    txt(w, "Sofrito", 18, "serifI"); txt(w, err || "Sin datos", 11, "semi", BL2, 4); return w;
+    txt(w, "Lar", 20, "serifI"); txt(w, err || "Sin datos", 11, "semi", P.mute, 4); return w;
   }
   const o = datosWidget(M, ahora, lista);
   if (fam.indexOf("accessory") === 0) { wBloqueo(w, fam, o, ahora); return w; }
   fondo(w);
-  if (fam === "small") { w.setPadding(14, 14, 14, 14); wPequeno(w, o, ahora); }
-  else if (fam === "large" || fam === "extraLarge") { w.setPadding(16, 16, 16, 16); wGrande(w, o, ahora); }
-  else { w.setPadding(14, 14, 14, 14); wMediano(w, o, ahora); }
+  if (fam === "small") { w.setPadding(13, 14, 13, 13); wPequeno(w, o, ahora, brasa); }
+  else if (fam === "large" || fam === "extraLarge") { w.setPadding(16, 16, 16, 16); wGrande(w, o, ahora, brasa); }
+  else { w.setPadding(12, 14, 12, 14); wMediano(w, o, ahora, brasa); }
   return w;
 }
 
@@ -501,6 +567,14 @@ else {
     avisos = await programarAvisos(M, lista, ahora);
   } catch (e) { err = "No pude leer tu plan: " + (e.message || e); }
 }
+/* La Brasa del widget: su cara según tu día y tu sueño */
+let brasa = null;
+if (M && !(config.widgetFamily || "").startsWith("accessory")) {
+  try {
+    const o = datosWidget(M, ahora, lista), sue = await suenoReciente(cx, ahora), an = animoWidget(M, o, ahora, sue);
+    brasa = await imagenBrasa(an.cara, an.pal);
+  } catch (e) {}
+}
 /* «salud» puede llegar como parámetro, como texto de entrada o en la URL, según la versión de Scriptable/Atajos */
 function pideSalud() {
   if (typeof args === "undefined" || !args) return false;
@@ -515,12 +589,12 @@ const modoSalud = pideSalud();
 if (modoSalud) {
   const comidas = M ? pendientesSalud(M, ahora) : [];
   Script.setShortcutOutput({ comidas: comidas, total: comidas.length, error: err || "" });
-} else if (config.runsInWidget) Script.setWidget(widget(M, ahora, lista, err));
+} else if (config.runsInWidget) Script.setWidget(widget(M, ahora, lista, err, brasa));
 else {
-  const w = widget(M, ahora, lista, err);
+  const w = widget(M, ahora, lista, err, brasa);
   await w.presentMedium();
   const a = new Alert();
-  a.title = err ? "Algo falla" : "Sofrito listo";
+  a.title = err ? "Algo falla" : "Lar listo";
   a.message = err || (avisos + (avisos === 1 ? " aviso programado" : " avisos programados") + " para las próximas " + HORAS_AVISOS + " h, " + AVISO_MIN + " min antes de cada comida.");
   a.addAction("Vale");
   a.addAction("Reenviar a Salud lo de hoy");

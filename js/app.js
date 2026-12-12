@@ -575,13 +575,13 @@ function recetario() {
   h += '<input id="rec-q" class="busca" type="search" placeholder="Busca un plato o ingrediente" autocomplete="off" autocorrect="off" value="' + esc(UI.recQ || "") + '">';
   h += '<p class="peq mut" id="rec-nada" style="display:none;margin:10px 4px">Nada con eso.</p>';
   for (var cat in CATEGORIAS) {
-    var ps = PLATOS.filter(function (p) { return p.cat === cat; }).sort(function (a, b) { return (fav[b.id] || 0) - (fav[a.id] || 0) || (veto[a.id] || 0) - (veto[b.id] || 0) || a.n.localeCompare(b.n, "es"); });
+    var ps = PLATOS.filter(function (p) { return p.cat === cat; }).sort(function (a, b) { return (fav[b.id] || 0) - (fav[a.id] || 0) || (veto[a.id] || 0) - (veto[b.id] || 0) || (a.nivel || 2) - (b.nivel || 2) || a.n.localeCompare(b.n, "es"); });
     if (!ps.length) continue;
     h += '<details class="desp rec"><summary><div class="tienda-t"><h2><span class="dot" style="background:' + COLORES_CAT[cat] + ';margin-right:10px;vertical-align:middle"></span>' + esc(CATEGORIAS[cat].n) + "</h2><span>" + ps.length + "</span></div></summary>";
     h += '<div class="lista">' + ps.map(function (p) {
       var txt = (p.n + " " + p.ing.map(function (it) { return alimento(it[0]).n; }).join(" ")).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
       return '<button class="item' + (veto[p.id] ? " vetado" : "") + '"' + attrs({ a: "receta-id", id: p.id, txt: txt }) + '><div class="txt"><div class="nm">' + (fav[p.id] ? '<span class="estrella">' + I.star + "</span>" : "") + esc(p.n) + '</div><div class="dt">' +
-        [p.batch ? "tanda" : "al momento", p.fake ? "capricho" : "", p.co || "", veto[p.id] ? "vetado" : ""].filter(Boolean).join(" · ") + '</div></div><div class="qty">' + p.min + " min</div></button>";
+        [p.nivel === 1 ? "sencilla" : "elaborada", p.batch ? "tanda" : "al momento", p.fake ? "capricho" : "", p.nivel === 1 ? "" : p.co || "", veto[p.id] ? "vetado" : ""].filter(Boolean).join(" · ") + '</div></div><div class="qty">' + p.min + " min</div></button>";
     }).join("") + "</div></details>";
   }
   return h;
@@ -801,6 +801,7 @@ function vAjustes() {
   x = "";
   for (var cat in CATEGORIAS) x += '<div class="campo"><label><span class="dot" style="margin-right:8px;background:' + COLORES_CAT[cat] + '"></span>' + CATEGORIAS[cat].n + '</label><div class="stepper"><button' + attrs({ a: "cuota", c: cat, d: -1 }) + ">−</button><b>" + c.cuotas[cat] + "</b><button" + attrs({ a: "cuota", c: cat, d: 1 }) + ">+</button></div></div>";
   x += '<div class="campo"><label>Tiempo máximo por plato<small>Solo salen platos de hasta ese tiempo</small></label><select class="sel"' + attrs({ cfg: "maxMin", tipo: "int" }) + ">" + [15, 20, 25, 30].map(function (m) { return '<option value="' + m + '"' + ((c.maxMin || 30) === m ? " selected" : "") + ">" + m + " min</option>"; }).join("") + "</select></div>";
+  x += campoSw("Recetas elaboradas en el menú", "Por defecto solo entran las sencillas: proteína, hidrato y verdura en dos o tres pasos. Actívalo cuando quieras complicarte más", "elaboradas", c.elaboradas === true);
   x += campoSw("Caprichos fit", "Pollo tipo KFC, smash burger, pizza de tortilla… versión fácil y con tus macros", "caprichos", c.caprichos !== false);
   x += campoSw("Platos de tanda, por parejas", "Un plato de tanda sale 2 veces en la semana", "tandaDoble", c.tandaDoble) +
     '<p class="peq mut">14 = comida y merienda-cena de 7 días. Si sobran o faltan, se ajusta solo. Se aplica al generar o rehacer una semana.</p>';
@@ -885,7 +886,7 @@ function hojaReceta(ref, items, ctx) {
 function cambiarAlAzar(l, i, k) {
   var sem = S.semanas[l], dia = sem.dias[i], azar = function (a) { return a[Math.floor(Math.random() * a.length)]; };
   if (k === "desayuno" || k === "post") {
-    var campo = k === "desayuno" ? "des" : "post", lista = (k === "desayuno" ? DESAYUNOS : POSTS).filter(function (x) { return x.id !== dia[campo]; });
+    var campo = k === "desayuno" ? "des" : "post", lista = (k === "desayuno" ? DESAYUNOS : POSTS).filter(function (x) { return x.id !== dia[campo] && enMenu(x); });
     return (dia[campo] = azar(lista).id);
   }
   var veto = {}, enSemana = {}; S.veto.forEach(function (v) { veto[v] = 1; });
@@ -893,7 +894,7 @@ function cambiarAlAzar(l, i, k) {
   var tope = S.cfg.maxMin || 30, trabajo = comeEnTrabajo(dia.t, k);
   var base = PLATOS.filter(function (p) { return p.id !== dia[k] && !veto[p.id]; });
   var filtros = [
-    function (p) { return p.min <= tope && (S.cfg.caprichos !== false || !p.fake) && (!trabajo || p.taper) && !enSemana[p.id]; },
+    function (p) { return enMenu(p) && p.min <= tope && (S.cfg.caprichos !== false || !p.fake) && (!trabajo || p.taper) && !enSemana[p.id]; },
     function (p) { return p.min <= tope && (!trabajo || p.taper); },
     function () { return true; }
   ];

@@ -15,7 +15,14 @@ usa la app gratuita [Scriptable](https://apps.apple.com/app/id1405459188) y el m
 
 Pantalla de inicio: mantén pulsado › **Editar** › **Añadir widget** › Scriptable › elige tamaño › toca el widget › Script: **Sofrito**.
 
-- **Pequeño**: la próxima comida con cuenta atrás y tu proteína del día.
+Con el estilo de Lar: fondo de piedra, Bodoni, y el bloque oscuro del día con el anillo de proteína.
+La Brasa va sentada en el borde de ese bloque. Los widgets de iOS no admiten animación (son imágenes que
+el sistema refresca cada ~20 min), así que en cada refresco cambia de sitio y de cara: violeta de noche,
+apagada si dormiste poco o llevas muchas horas despierto, con chispa si vas descansado, contenta con el día
+cerrado, con aviso si se te ha pasado una comida y sorprendida si la siguiente es en menos de 15 min.
+El sueño lo lee de `sueno/` en tu repo privado (lo que manda el Atajo de la app), con el mismo token.
+
+- **Pequeño**: la próxima comida con cuenta atrás, tu proteína del día y la Brasa arriba a la derecha.
 - **Mediano**: anillo de proteína y kcal, la próxima comida con sus macros y el aviso del día (compra, tanda, congelador o gym).
 - **Grande**: además, barras de kcal, hidratos y grasa, y el día entero con el gym en su hora.
 
