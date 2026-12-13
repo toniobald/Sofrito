@@ -159,14 +159,16 @@ function planDia(lunes, i) {
       else if (c > G - 90) h.desayuno = hhmm(Math.max(d, G - 150));
       h.post = hhmm(vuelta);
       /* La comida cae entre el gym y hasta ~2 h después de volver: la comida es el post-entreno */
-      if (c > G - 90 && c < vuelta + 120) { junta = true; h.comida = h.post; }
-      else if (c > G - 90 && c < vuelta) h.comida = hhmm(vuelta);
+      var cn = minD(base.cena);
+      if (c > G - 90 && c < vuelta + 120) { junta = "comida"; h.comida = h.post; }
+      /* Gym por la tarde-noche: si la merienda-cena cae al volver (y no es la del táper), ella es el post-entreno */
+      else if (cn > G - 90 && cn < vuelta + 120 && !comeEnTrabajo(dia.t, "cena", true)) { junta = "cena"; h.cena = h.post; }
     }
   }
   if (junta) keys = ["desayuno", "comida", "cena"];
   if (dia.horas) for (var kh in dia.horas) if (keys.indexOf(kh) >= 0 || kh === "gym") h[kh] = dia.horas[kh];
   /* La merienda-cena, al menos 2 h 30 después de la comida anterior */
-  if (dia.gym) {
+  if (dia.gym && junta !== "cena") {
     var prev = 0; keys.forEach(function (x) { if (x !== "cena") prev = Math.max(prev, minD(h[x])); });
     if (minD(h.cena) < prev + 150 && !(dia.horas && dia.horas.cena) && !comeEnTrabajo(dia.t, "cena", true)) h.cena = hhmm(prev + 150);
   }
@@ -321,7 +323,7 @@ function comidasDia(lunes, i) {
     reponerProteina(m, pPost, P.junta);
   }
 
-  ajustarHidratos(m, dia);
+  JUNTA = P.junta; ajustarHidratos(m, dia); JUNTA = false;
 
   /* Comidas que no has cocinado tú, ya estimadas: la diferencia con lo previsto
      se compensa con el hidrato de las comidas que aún no has hecho */
@@ -337,7 +339,7 @@ function comidasDia(lunes, i) {
     var x = m[k];
     x.hora = h[k]; x.gymHora = h.gym;
     x.trabajo = comeEnTrabajo(dia.t, k, !!dia.gym);
-    x.postGym = P.junta && k === "comida";
+    x.postGym = P.junta === k;
     x.fuera = !!dia.fuera[k];
     x.hecho = !!dia.hecho[k];
     x.ext = x.fuera ? ext[k] || null : null;
@@ -356,8 +358,9 @@ function comidasDia(lunes, i) {
 
 /* Sin post-entreno, su proteína pasa a la proteína de las otras comidas (piezas en gramos, de 10 en 10, hasta +40 %).
    Si la comida hace de post-entreno, ella se lleva la mayor parte. Lo que no quepa, un skyr de postre en la comida. */
+var JUNTA = false; /* qué comida hace de post-entreno mientras se ajustan las raciones */
 function reponerProteina(m, falta, junta) {
-  var reparto = junta ? { comida: 0.6, cena: 0.25, desayuno: 0.15 } : { comida: 0.4, cena: 0.4, desayuno: 0.2 };
+  var reparto = junta === "comida" ? { comida: 0.6, cena: 0.25, desayuno: 0.15 } : junta === "cena" ? { cena: 0.6, comida: 0.25, desayuno: 0.15 } : { comida: 0.4, cena: 0.4, desayuno: 0.2 };
   for (var k in reparto) {
     if (!m[k]) continue;
     var objetivo = falta * reparto[k], its = m[k].items.filter(function (it) { return it[2] === "p" && alimento(it[0]).u === "g"; });
@@ -383,7 +386,7 @@ function ajustarHidratos(m, dia) {
   /* Sin post-entreno: su parte va a la comida si ella hace de post; si no, se reparte */
   if (!m.post) {
     var pp = pesos.post; delete pesos.post;
-    if (dia.gym) pesos.comida += pp; else { pesos.desayuno += pp * 0.3; pesos.comida += pp * 0.35; pesos.cena += pp * 0.35; }
+    if (dia.gym) pesos[JUNTA || "comida"] += pp; else { pesos.desayuno += pp * 0.3; pesos.comida += pp * 0.35; pesos.cena += pp * 0.35; }
   }
   function total() { var t = 0; for (var k in m) t += sumaMacros(m[k].items).k; return t; }
   function itemHC(k) {

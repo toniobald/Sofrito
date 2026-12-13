@@ -278,7 +278,7 @@ function etiquetaComida(x, dia) {
   }
   if (x.key === "post") return dia.gym ? ["Post-entreno", ""] : ["Merienda", ""];
   if (x.key === "comida") return ["Comida", x.postGym ? "post-entreno" : ""];
-  return ["Merienda-cena", ""];
+  return ["Merienda-cena", x.postGym ? "post-entreno" : ""];
 }
 
 function textoIng(it) {
@@ -932,14 +932,14 @@ function hojaPoner(id) {
 function hojaDia(l, i, refresco) {
   var dia = S.semanas[l].dias[i], P = planDia(l, i), f = deIso(sumaDias(l, i)), cd = comidasDia(l, i);
   var h = "<h2>Tu <em>día</em></h2><p class='sub'>" + DIAS[i] + " " + f.getDate() + " · " + (dia.t === "l" ? "libre" : "turno de " + TURNOS[dia.t].n.toLowerCase()) + ". Lo que cambies aquí vale solo para este día; avisos y widget lo siguen.</p>";
-  h += '<div class="campo"><label>Voy al gym<small>' + (dia.gym ? (P.junta ? "Tres comidas: la comida hace de post-entreno" : "Cuatro comidas, con post-entreno") : "Tres comidas: desayuno, comida y merienda-cena") + '</small></label><label class="sw"><input type="checkbox" switch' + (dia.gym ? " checked" : "") + attrs({ hd: "gym", l: l, i: i }) + "><span></span></label></div>";
+  h += '<div class="campo"><label>Voy al gym<small>' + (dia.gym ? (P.junta ? "Tres comidas: " + (P.junta === "cena" ? "la merienda-cena" : "la comida") + " hace de post-entreno" : "Cuatro comidas, con post-entreno") : "Tres comidas: desayuno, comida y merienda-cena") + '</small></label><label class="sw"><input type="checkbox" switch' + (dia.gym ? " checked" : "") + attrs({ hd: "gym", l: l, i: i }) + "><span></span></label></div>";
   if (dia.gym) h += '<div class="campo"><label>Hora del gym<small>Las comidas se colocan alrededor</small></label><input class="inp time" type="time" value="' + esc(P.h.gym) + '"' + attrs({ hd: "gymH", l: l, i: i }) + "></div>";
   h += '<div class="subgrupo">Horas de las comidas</div>';
   cd.lista.forEach(function (x) {
     var et = etiquetaComida(x, dia);
     h += '<div class="campo"><label>' + et[0] + (et[1] ? "<small>" + et[1] + "</small>" : "") + (x.hecho ? "<small>hecha</small>" : "") + '</label><input class="inp time" type="time" value="' + esc(x.hora) + '"' + attrs({ hd: "horas." + x.key, l: l, i: i }) + "></div>";
   });
-  if (P.junta) h += '<p class="peq mut">La comida cae justo al volver del gym, así que hace de post-entreno: lleva su proteína y su hidrato.</p>';
+  if (P.junta) h += '<p class="peq mut">' + (P.junta === "cena" ? "La merienda-cena" : "La comida") + " cae justo al volver del gym, así que hace de post-entreno: lleva su proteína y su hidrato.</p>";
   if (dia.gymH || dia.horas) h += '<button class="btn sec ancho mt"' + attrs({ a: "dia-reset", l: l, i: i }) + ">Volver al horario del turno</button>";
   if (refresco) { var hj = $("#hoja"), y = hj.scrollTop; hj.innerHTML = '<div class="asa"></div>' + h; hj.scrollTop = y; FX.hapticos(hj); }
   else abrirHoja(h);
