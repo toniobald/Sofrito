@@ -234,6 +234,9 @@ function moverIndicador(idx) {
 /* Si la barra cambia de ancho (girar el móvil, contenido que ensancha la página un instante) se recoloca */
 if ("ResizeObserver" in window) new ResizeObserver(function () { if (IND) { var i = TABS.indexOf(UI.tab), b = document.querySelectorAll(".tabs button")[i]; if (b) { IND.l.a(b.offsetLeft); IND.r.a(b.offsetLeft + b.offsetWidth); } } }).observe(document.querySelector(".tabs"));
 addEventListener("resize", function () { IND = null; moverIndicador(TABS.indexOf(UI.tab)); });
+/* Sin pellizco para ampliar (Safari en iPhone no siempre respeta user-scalable=no) */
+["gesturestart", "gesturechange"].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
+document.addEventListener("touchmove", function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
 /* El fondo respira con el color del turno de hoy: ámbar de mañana, fuego de tarde, violeta de noche */
 function fondoTurno() {
   var f = $("#fondo"); if (!f) return;
@@ -1113,10 +1116,10 @@ function hojaFinCompra(l, refresco) {
   var st = S.compra[l] = S.compra[l] || { ok: {}, tengo: {} }, cb = st.cambio || {};
   var h = "<h2>¿Qué has <em>comprado</em>?</h2><p class='sub'>Marca lo que no cogiste y lo que cogiste en su lugar. Luego cambio los gramos de las recetas y, si a un plato le falta lo principal, te pongo otro que puedas hacer con lo que tienes.</p>";
   h += '<div class="lista">' + listaOriginal(l).map(function (x) {
-    var c = cb[x.id], est = c && c !== "-" ? "otra" : c === "-" ? "no" : st.ok[x.id] ? "si" : "no";
+    var c = cb[x.id], est = c && c !== "-" ? "otra" : c === "-" ? "no" : st.ok[x.id] ? "si" : "";
     var q = x.packs ? x.packs + " " + (x.a.pack.pk || ["envase", "envases"])[x.packs > 1 ? 1 : 0] : cantidad(x.id, x.compra);
     return '<div class="fc-it"><div class="txt"><div class="nm"><span>' + esc(x.a.n) + '</span></div><div class="dt">' + esc(q) +
-      (est === "otra" ? ' · <b>cogí ' + esc(alimento(c).n.toLowerCase()) + "</b>" : "") + "</div></div>" +
+      (est === "otra" ? ' · <b>cogí ' + esc(alimento(c).n.toLowerCase()) + "</b>" : !est ? " · sin marcar" : "") + "</div></div>" +
       '<div class="fila fc-b">' +
       '<button class="chip' + (est === "si" ? " on" : "") + '"' + attrs({ a: "fc-estado", l: l, id: x.id, v: "si" }) + ">Sí</button>" +
       '<button class="chip' + (est === "no" ? " on" : "") + '"' + attrs({ a: "fc-estado", l: l, id: x.id, v: "no" }) + ">No</button>" +
