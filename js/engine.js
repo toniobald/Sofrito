@@ -14,7 +14,7 @@ function estadoInicial() {
       turnos: { m: clone(TURNOS.m.h), t: clone(TURNOS.t.h), n: clone(TURNOS.n.h), l: clone(TURNOS.l.h) },
       sinGym: { m: hSinGym("m"), t: hSinGym("t"), n: hSinGym("n"), l: hSinGym("l") },
       compra: clone(COMPRA_DEF),
-      planDia: 4, planHora: "18:00", peso: null, talla: null, edad: null, sexo: "h", actividad: 1.55, meta: null,
+      planDia: 4, planHora: "18:00", sencillo: true, peso: null, talla: null, edad: null, sexo: "h", actividad: 1.55, meta: null,
       libres: [5, 6], gymDias: [0, 1, 3, 4],
       alimentos: {},
       avisos: { comidas: true, manana: true, compra: true, planificar: true }
@@ -369,6 +369,10 @@ function comidasDia(lunes, i) {
     else if (dia.fuera[kk] && ext[kk] && ext[kk].mac) delta += ext[kk].mac.k - sumaMacros(m[kk].items).k;
   }
   if (delta && S.cfg.ajusteHC && S.cfg.kcal) compensar(m, dia, delta);
+  /* Menú sencillo: comida y cena = proteína + hidrato + verdura de lo que tienes, con los gramos que tocaban */
+  if (S.cfg.sencillo) ["comida", "cena"].forEach(function (k) {
+    if (m[k] && !otra[k] && !dia.hecho[k] && !dia.fuera[k]) platoSencillo(m[k], lunes, i, k, dia, h);
+  });
 
   var lista = P.keys.map(function (k) {
     var x = m[k];
@@ -752,6 +756,136 @@ function listaCompra(lunes) {
     return s || x.a.n.localeCompare(y.a.n, "es");
   });
   return items;
+}
+
+/* ---------- Menú sencillo ---------- */
+/* Qué papel hace cada alimento en un plato sencillo: proteína, hidrato o verdura (o ninguno) */
+var NO_SENCILLO = /miel|azucar|mermel|choco|cacao|sirope|galleta|cereal|crema_|whey|caseina|tortitas|pan_burger|tortilla|nachos|aceite|cebolla|ajo|limon|tomate_tr|salsa/;
+function tipoSencillo(id) {
+  var a = alimento(id), m = a.m;
+  if (!m || !m.k || NO_SENCILLO.test(id) || a.sec === "fruta" || a.desp) return null;
+  if (id === "huevo") return "p";
+  var rp = m.p * 4 / m.k, rc = m.c * 4 / m.k;
+  if ((a.sec === "carne" || a.sec === "pescado") && rp >= 0.25) return "p";
+  if (/latas|cong/.test(a.sec) && rp >= 0.45 || id === "pavo_lonchas") return "p";
+  if (a.sec === "huevos") return null;
+  if (rc >= 0.45 && m.k >= 60 && /desp|verdura|cong|pan|latas/.test(a.sec)) return "c";
+  if ((a.sec === "verdura" || a.sec === "cong") && m.k < 60) return "v";
+  return null;
+}
+/* Lo que hay para elegir: lo que marcaste en la compra; si aún no has comprado, lo del menú de la semana */
+function alimentosSencillos(lunes) {
+  /* Con compra marcada, lo comprado. La semana en curso sin compra propia (se compró el finde para la
+     siguiente): lo comprado para la siguiente más lo del menú. Semanas futuras: lo del menú, para la lista. */
+  function deDisp(d) { return Object.keys(d).filter(function (x) { return x.indexOf("e:") !== 0; }); }
+  function delMenu() {
+    var sem = S.semanas[lunes], cb = (S.compra[lunes] || {}).cambio || {}, r = [];
+    if (sem) sem.dias.forEach(function (d) { [d.comida, d.cena].forEach(function (pid) { var pl = plato(pid); if (pl && pl.ing) pl.ing.forEach(function (it) { var c = cb[it[0]]; if (c === "-") return; var id = c || it[0]; if (r.indexOf(id) < 0) r.push(id); }); }); });
+    return r;
+  }
+  var ids = deDisp(disponibles(lunes));
+  if (ids.length < 4) {
+    ids = lunes === lunesDe(new Date()) ? deDisp(disponibles(sumaDias(lunes, 7))) : [];
+    delMenu().forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
+  }
+  var r = { p: [], c: [], v: [] };
+  ids.forEach(function (id) { var t = tipoSencillo(id); if (t) r[t].push(id); });
+  return r;
+}
+function eleccionSencilla(lunes, i, k) {
+  var dia = S.semanas[lunes].dias[i], g = (dia.simple || {})[k] || {}, A = alimentosSencillos(lunes);
+  var n = i * 2 + (k === "cena" ? 1 : 0);
+  function de(l, x) { return l.length ? l[x % l.length] : null; }
+  return {
+    p: g.p || de(A.p.filter(function (x) { return x !== "huevo" || A.p.length < 3; }), n) || "pollo",
+    c: g.c || de(A.c, n + 1 + Math.floor(n / Math.max(1, A.p.length))) || "arroz",
+    v: g.v !== undefined ? g.v : de(A.v, n * 3)
+  };
+}
+/* Cómo se cocina cada cosa, en una línea */
+function coccion(id) {
+  var a = alimento(id), n = nombreSimple(id);
+  if (/pic|hamburg|albond/.test(id)) return n + ": en sartén, deshecha, 8–10 min hasta que no quede rosa.";
+  if (id === "huevo") return "Huevos: a la plancha o revueltos, 3–4 min.";
+  if (/atun|caballa|sardin|lonchas|jamon/.test(id) || a.sec === "latas" && tipoSencillo(id) === "p") return n + ": tal cual, escurrido.";
+  if (a.sec === "pescado" || /merluza|bacalao|salmon|gamba|langost|calamar|sepia/.test(id)) return n + ": al horno a 200 °C 12–15 min, o a la plancha 3–4 min por lado.";
+  if (a.sec === "carne" || a.sec === "cong" && tipoSencillo(id) === "p") return n + ": a la plancha con la sartén muy caliente, 3–5 min por lado según grosor.";
+  if (/patata|batata|boniato/.test(id)) return n + ": en dados, al horno a 200 °C 35–40 min (o al micro, tapadas, 8–10 min).";
+  if (id === "arroz") return "Arroz: la bolsita, 2 min al micro.";
+  if (/arroz|quinoa/.test(id)) return n + ": hervido 15–18 min y escurrido (el peso es en seco).";
+  if (/pasta|espagu|macarr|fideo/.test(id)) return n + ": hervida 9–11 min (el peso es en seco).";
+  if (/cuscus/.test(id)) return "Cuscús: el mismo peso de agua hirviendo, 5 min tapado y suéltalo con un tenedor.";
+  if (/lentej|garban|alubia/.test(id)) return n + ": del bote, enjuagadas; calientes 2 min en la sartén con lo demás.";
+  if (a.sec === "pan") return n + ": tal cual o tostado.";
+  if (/ensalada|lechuga|tomate|pepino|canonig|rucula/.test(id)) return n + ": en crudo, aliñado con el aceite.";
+  if (tipoSencillo(id) === "v") return n + ": salteado 5 min o al micro 3–4 min.";
+  return null;
+}
+var CORTO = { atun: "Atún", atun_aceite: "Atún en aceite", arroz: "Arroz", ensalada: "Ensalada", lentejas: "Lentejas", garbanzos: "Garbanzos", alubias: "Alubias", huevo: "Huevos",
+  lomo: "Lomo de cerdo", pollo: "Pollo", pavo: "Pechuga de pavo", pavo_pic: "Pavo picado", ternera_pic: "Carne picada", ternera: "Ternera", merluza: "Merluza", salmon: "Salmón",
+  pavo_lonchas: "Pavo en lonchas", aceite: "Aceite de oliva", patata: "Patata", batata: "Batata", pan: "Pan integral", pan_barra: "Pan", champi: "Champiñones", judias: "Judías verdes", verdura_cong: "Verdura congelada" };
+function nombreSimple(id) {
+  if (CORTO[id]) return CORTO[id];
+  var n = alimento(id).n.replace(/\s*\(.*?\)/g, "").replace(/^Lomos de /, "").replace(/ sin espinas| en lata| al natural| cocidas?| ultracongelad[oa]s?| o mezcla de ensalada/g, "");
+  return n.charAt(0).toUpperCase() + n.slice(1);
+}
+/* Topes de un plato normal: nadie se come 700 g de lentejas ni 6 huevos en una cena */
+var TOPE_SENCILLO = { huevo: 4, arroz: 2, pan: 150, pan_barra: 150, patata: 600, batata: 500, lentejas: 400, garbanzos: 400, alubias: 400 };
+function topeSencillo(id) {
+  if (TOPE_SENCILLO[id] != null) return TOPE_SENCILLO[id];
+  var a = alimento(id); if (a.u === "ud") return 3;
+  /* Proteína grasa (picada al 20 %, salmón): ración normal, que la grasa no se coma el hidrato */
+  if (tipoSencillo(id) === "p" && a.m.f / a.m.p > 0.5) return 200;
+  if (a.sc) return a.sc.max;
+  return tipoSencillo(id) === "p" ? 300 : a.m.k > 250 ? 150 : 400;
+}
+function redondeoSencillo(id, q) {
+  var a = alimento(id);
+  if (a.u === "ud") return Math.max(id === "huevo" ? 2 : 0.5, Math.round(q * (id === "arroz" ? 2 : 1)) / (id === "arroz" ? 2 : 1));
+  var paso = a.m.k > 250 ? 10 : 25, min = tipoSencillo(id) === "p" ? 100 : paso * 2;
+  return Math.max(min, Math.round(q / paso) * paso);
+}
+/* Gramos directos: el hidrato cubre el hidrato que falta y la proteína la proteína que falta, contando
+   lo que aporta cada uno al otro (las lentejas también dan proteína). Dos pasadas bastan. */
+function repartoSencillo(el, obj, fij, postres) {
+  var mp = macros(el.p, 1), mc = macros(el.c, 1), base = { p: 0, c: 0, f: 0 };
+  /* obj ya viene sin el postre. El aceite se calcula al final para la grasa */
+  var fijos = [];
+  for (var id in fij) { if (id === "aceite") continue; fijos.push([id, fij[id]]); var m2 = macros(id, fij[id]); base.p += m2.p; base.c += m2.c; base.f += m2.f; }
+  var qp = 0, qc = 0;
+  for (var n = 0; n < 3; n++) {
+    qc = Math.max(0, (obj.c - base.c - mp.c * qp) / (mc.c || 1));
+    qp = Math.max(0, (obj.p - base.p - mc.p * qc) / (mp.p || 1));
+  }
+  qp = Math.min(topeSencillo(el.p), redondeoSencillo(el.p, qp));
+  var items = [[el.p, qp, "p"]];
+  fijos.forEach(function (x) { items.push([x[0], x[1], x[0] === el.v ? "v" : "x"]); });
+  /* Aceite: lo que falte de grasa, de 5 en 5, entre 5 y 20 g (5 si es antes del gym) */
+  var fHay = sumaMacros(items).f + mc.f * qc, ac = Math.round(Math.max(0, obj.f - fHay) / 5) * 5;
+  ac = Math.max(5, Math.min(fij.aceite <= 5 ? 5 : 20, ac));
+  items.push(["aceite", ac, "x"]);
+  /* El hidrato cierra las kcal (como en el plan normal): si la proteína es grasa, sale menos hidrato */
+  if (obj.k && mc.k) qc = Math.max(0, (obj.k - sumaMacros(items).k) / mc.k);
+  /* Pero al menos el 70 % del hidrato que tocaba: es lo que rinde en el gym */
+  if (mc.c) qc = Math.max(qc, obj.c * 0.7 / mc.c);
+  qc = Math.min(topeSencillo(el.c), redondeoSencillo(el.c, qc));
+  items.splice(1, 0, [el.c, qc, "c"]);
+  return items;
+}
+function platoSencillo(meal, lunes, i, k, dia, hrs) {
+  var postres = meal.items.filter(function (it) { return it[3] === "postre"; });
+  var obj = sumaMacros(meal.items.filter(function (it) { return it[3] !== "postre"; }));
+  var gap = dia.gym && hrs.gym ? minD(hrs.gym) - minD(hrs[k]) : -1, pre = gap > 0 && gap <= PRE.min;
+  if (pre) { obj.p = Math.min(obj.p, topeProtPre()); obj.f = Math.min(obj.f, PRE.grasa); }
+  var el = eleccionSencilla(lunes, i, k), ids = [el.p, el.c], fij = { aceite: pre ? 5 : 10 };
+  if (el.v) { ids.push(el.v); fij[el.v] = 150; }
+  ids.push("aceite");
+  var items = repartoSencillo(el, obj, fij, postres);
+  meal.items = items.concat(postres);
+  var n = nombreSimple(el.p) + " con " + nombreSimple(el.c).toLowerCase() + (el.v ? " y " + nombreSimple(el.v).toLowerCase() : "");
+  var pasos = [el.p, el.c, el.v].filter(Boolean).map(coccion).filter(Boolean);
+  pasos.push("Pésalo en crudo (o en seco), cocínalo así de simple y al plato con el aceite. Sal y especias a tu gusto.");
+  meal.ref = { id: "sencillo", n: n, sencillo: true, el: el, pre: pre, ing: meal.items, pasos: pasos, min: 25, taper: true };
 }
 
 /* ---------- Lo que de verdad has comprado ---------- */

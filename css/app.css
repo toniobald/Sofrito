@@ -730,3 +730,15 @@ input, select, textarea, .inp, .sel { font-size: 16px; }
   .toast { bottom: auto; }
   #barra { padding-top: calc(var(--safe-t) + 6px); padding-bottom: 6px; font-size: 18px; }
 }
+/* Plato sencillo */
+.sen-g { display: grid; gap: 6px; margin-top: 10px; }
+.sen-g > div { display: flex; align-items: baseline; gap: 10px; }
+.sen-g b { font: 600 20px/1 var(--mono); min-width: 84px; }
+.sen-g small { color: var(--mute); font-size: 12px; }
+.sen-pasos { margin: 10px 0 4px; padding-left: 18px; font-size: 14px; line-height: 1.4; }
+.sen-pasos li { margin: 3px 0; }
+.sen-f { margin-top: 10px; }
+.sen-f > span { display: block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); margin-bottom: 4px; }
+.sen-c { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.sen-c::-webkit-scrollbar { display: none; }
+.sen-c .chip { flex-shrink: 0; }
