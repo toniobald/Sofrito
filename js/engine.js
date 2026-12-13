@@ -455,7 +455,7 @@ function sumarProteina(meal, falta) {
   var its = meal.items.filter(function (it) { return it[2] === "p" && alimento(it[0]).u === "g" && magra(it[0]); }), pTot = 0;
   its.forEach(function (it) { pTot += macros(it[0], it[1]).p; });
   if (pTot) { var f = Math.min(1.5, 1 + falta / pTot); its.forEach(function (it) { it[1] = Math.round(it[1] * f / 10) * 10; }); }
-  else meal.items.push(["skyr", Math.min(300, Math.round(falta / 11 * 10) * 10), "x", "extra"]);
+  else meal.items.push(["skyr", Math.min(150, Math.round(falta / 11 * 10) * 10), "x", "extra"]);
 }
 /* Cuánto pesa ya hecho lo que se pesa en seco (aproximado: depende del agua y del punto) */
 var COCIDO = { cuscus: 2.2, arroz_seco: 2.8, arroz_integral: 2.6, arroz_basmati: 2.8, pasta: 2.2, pasta_integral: 2.2, pasta_legumbre: 2.2, quinoa: 2.7, fideos_arroz: 2.5, lentejas_secas: 2.5, garbanzos_secos: 2.2, avena: 0 };
@@ -565,7 +565,8 @@ function reponerProteina(m, falta, junta) {
     });
     falta -= puesto;
   }
-  if (falta > 12 && m.comida) m.comida.items.push(["skyr", Math.min(250, Math.round(falta / 11 * 10) * 10), "x", "postre"]);
+  /* Como mucho un skyr normal (150 g): más es comer por comer */
+  if (falta > 12 && m.comida) m.comida.items.push(["skyr", Math.min(150, Math.round(falta / 11 * 10) * 10), "x", "postre"]);
 }
 
 function ajustarHidratos(m, dia) {
@@ -798,7 +799,7 @@ function eleccionSencilla(lunes, i, k) {
   function de(l, x) { return l.length ? l[x % l.length] : null; }
   return {
     p: g.p || de(A.p.filter(function (x) { return x !== "huevo" || A.p.length < 3; }), n) || "pollo",
-    c: g.c || de(A.c, n + 1 + Math.floor(n / Math.max(1, A.p.length))) || "arroz",
+    c: g.c || de(A.c, n + 1 + Math.floor(n / Math.max(1, A.p.length))) || "arroz", autoC: !g.c, A: A,
     v: g.v !== undefined ? g.v : de(A.v, n * 3)
   };
 }
@@ -847,6 +848,24 @@ function redondeoSencillo(id, q) {
 }
 /* Gramos directos: el hidrato cubre el hidrato que falta y la proteína la proteína que falta, contando
    lo que aporta cada uno al otro (las lentejas también dan proteína). Dos pasadas bastan. */
+var PLATO_MAX = 450;
+/* Peso de una unidad: huevo ~60 g, bolsita de arroz ~167 g (1 kg en 6) */
+function pesoUnidad(id) { var a = alimento(id); if (a.u !== "ud") return 1; if (id === "huevo") return 60; if (a.pack && a.pack.q && /kg/.test(a.pack.n)) return 1000 / a.pack.q; return a.peso || 100; }
+/* kcal por gramo ya hecho: lo que llena el plato */
+function kcalPorGramo(id) { return macros(id, 1).k / Math.max(0.01, pesoHecho([id, 1])); }
+function pesoPlato(items) { var t = 0; items.forEach(function (it) { if (it[3] !== "postre") t += pesoHecho(it); }); return t; }
+/* Lo que pesa ya hecho (aprox.): carne y pescado pierden ~25 % de agua, la patata al horno ~25 %,
+   la pasta y el arroz en seco ganan agua (x2,2–2,8), la verdura salteada pierde ~20 % */
+function pesoHecho(it) {
+  var id = it[0], a = alimento(id), q = it[1] * pesoUnidad(id), f = COCIDO[id];
+  if (f) return q * f;
+  if (id === "aceite") return q;
+  var t = tipoSencillo(id);
+  if (t === "p") return a.sec === "latas" || /lonchas/.test(id) ? q : q * 0.75;
+  if (/patata|batata/.test(id)) return q * 0.75;
+  if (t === "v" && !/ensalada|tomate|pepino|lechuga/.test(id)) return q * 0.8;
+  return q;
+}
 function repartoSencillo(el, obj, fij, postres) {
   var mp = macros(el.p, 1), mc = macros(el.c, 1), base = { p: 0, c: 0, f: 0 };
   /* obj ya viene sin el postre. El aceite se calcula al final para la grasa */
@@ -880,7 +899,31 @@ function platoSencillo(meal, lunes, i, k, dia, hrs) {
   var el = eleccionSencilla(lunes, i, k), ids = [el.p, el.c], fij = { aceite: pre ? 5 : 10 };
   if (el.v) { ids.push(el.v); fij[el.v] = 150; }
   ids.push("aceite");
+  /* Lo que cabe en un plato normal: ~450 g ya hecho y el ~38 % de
+     las kcal del día contando el postre. La gente come un peso de comida bastante constante (Rolls 2009);
+     lo que cambia las kcal es la densidad, no el tamaño del plato. */
+  var kPost = sumaMacros(postres).k, kTope = S.cfg.kcal ? S.cfg.kcal * TOPE_COMIDA - kPost : Infinity;
+  if (obj.k > kTope) { var f0 = kTope / obj.k; obj.c *= f0; obj.k = kTope; }
   var items = repartoSencillo(el, obj, fij, postres);
+  if (pesoPlato(items) > PLATO_MAX) {
+    /* Primero menos verdura; luego, si el hidrato lo eligió la app, uno más denso (arroz, pasta) */
+    if (el.v) { fij[el.v] = 100; items = repartoSencillo(el, obj, fij, postres); }
+    if (pesoPlato(items) > PLATO_MAX && el.autoC) {
+      /* El menos denso que quepa; el pan nunca por cambio automático (150 g de pan por comida no es un plato) */
+      var k0 = kcalPorGramo(el.c), densos = el.A.c.filter(function (c) { return c !== el.c && kcalPorGramo(c) > k0 && alimento(c).sec !== "pan"; })
+        .sort(function (a, b) { return (alimento(a).sec === "pan") - (alimento(b).sec === "pan") || kcalPorGramo(a) - kcalPorGramo(b); });
+      var mejor = null;
+      for (var d = 0; d < densos.length; d++) {
+        var its = repartoSencillo({ p: el.p, c: densos[d], v: el.v }, obj, fij, postres);
+        if (pesoPlato(its) <= PLATO_MAX) { items = its; el.c = densos[d]; mejor = 1; break; }
+        if (!mejor || pesoPlato(its) < pesoPlato(mejor[0])) mejor = [its, densos[d]];
+      }
+      if (mejor && mejor !== 1 && pesoPlato(mejor[0]) < pesoPlato(items)) { items = mejor[0]; el.c = mejor[1]; }
+    }
+    /* Y si aun así no cabe, el hidrato baja hasta que quepa: mejor algo menos de kcal que un plato de 1 kg */
+    var ic = items[1], sobra = pesoPlato(items) - PLATO_MAX;
+    if (sobra > 0) { var pu = pesoHecho([ic[0], 1]); ic[1] = Math.max(alimento(ic[0]).u === "ud" ? 0.5 : 30, redondeoSencillo(ic[0], ic[1] - sobra / pu)); }
+  }
   meal.items = items.concat(postres);
   var n = nombreSimple(el.p) + " con " + nombreSimple(el.c).toLowerCase() + (el.v ? " y " + nombreSimple(el.v).toLowerCase() : "");
   var pasos = [el.p, el.c, el.v].filter(Boolean).map(coccion).filter(Boolean);

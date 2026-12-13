@@ -331,6 +331,9 @@ function sencilloHTML(L, i, x) {
     var c = enCocido(it[0], it[1]);
     return '<div><b>' + esc(cantidad(it[0], it[1])) + "</b><span>" + esc(nombreSimple(it[0])) + (c ? ' <small>≈ ' + c + " g hecho</small>" : "") + "</span></div>";
   }).join("") + "</div>";
+  var plato = x.items.filter(function (it) { return it[3] !== "postre"; }), hecho = 0;
+  plato.forEach(function (it) { hecho += pesoHecho(it); });
+  h += '<p class="peq mut" style="margin:6px 0 0">En el plato, ya hecho: unos <b>' + Math.round(hecho / 10) * 10 + " g</b> · " + num(sumaMacros(plato).k) + " kcal</p>";
   var pos = x.items.filter(function (it) { return it[3] === "postre"; });
   if (pos.length) h += '<p class="peq mut" style="margin:4px 0 0">De postre: ' + pos.map(function (it) { return esc(cantidad(it[0], it[1]) + " de " + nombreSimple(it[0]).toLowerCase()); }).join(" y ") + "</p>";
   if (p.pre) h += '<p class="peq" style="margin:6px 0 0">Antes del gym: poca grasa y la proteína justa; lo demás va a la cena.</p>';
