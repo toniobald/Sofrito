@@ -324,6 +324,14 @@ var BRASA = (function () {
       if (typeof FX !== "undefined") FX.s(res.cara === "feliz" ? "check" : "toque");
       var ult = chat.lastElementChild; if (ult) ult.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
+    /* «Me hago tal cosa» con IA: entiende marcas y cosas que la app no trae; si falla, el cálculo local */
+    if (quiereOtra(norm(texto)) && (r.id === "otra" || r.id === "nada") && typeof IA !== "undefined" && IA.activa()) {
+      IA.extraer(texto, catalogo()).then(function (o) {
+        var res = propuestaOtra(leer(), norm(texto), desdeIA(o));
+        mostrar(res ? Object.assign(res, { ia: true }) : r);
+      }, function () { mostrar(r); });
+      return;
+    }
     if (r.id === "nada" && typeof IA !== "undefined" && IA.activa()) {
       IA.preguntar(texto, contexto()).then(function (t) {
         mostrar({ cara: "atenta", t: IA.html(t), ia: true });
@@ -378,7 +386,68 @@ var BRASA = (function () {
   }
   var SUGE = ["¿Qué me toca ahora?", "¿Cuánta proteína me falta?", "¿Qué ceno?", "¿Cómo voy esta semana?", "¿Qué hay mañana?", "Me he saltado una comida", "Voy a comer fuera", "Tengo hambre"];
 
+  /* ---------- «Me voy a hacer esto»: gramos para que la comida siga cuadrando ---------- */
+  var PEND = null;
+  var RE_OTRA = /\b(me|voy a|vo?y a|quiero|pienso|puedo)\b.{0,16}\b(hago|hacer(me)?|hare|haria|preparo|preparar(me)?|como|comer(me)?|desayunar|cenar|merendar|tomar(me)?|pillo|pillar|cojo|coger|apetece|meto|meter(me)?)\b|en vez de|cuant[oa]s? (gramos|pongo|echo|cojo|como)|que cantidad|tengo .*(para|en casa)/;
+  function quiereOtra(q) { return RE_OTRA.test(q); }
+  function corto(id) { var n = alimento(id).n.split(/ \(|,/)[0]; return n.charAt(0).toLowerCase() + n.slice(1); }
+  /* ext: { ids, fijos, propios, comida, notas } */
+  function propuestaOtra(c, q, ext) {
+    if (!c.cd || !ext.ids.length) return null;
+    var d = diaActivo(), L = lunesDe(d), i = idxDia(d), claves = c.cd.lista.map(function (x) { return x.key; });
+    var k = ext.comida || slotDe(q);
+    if (k && claves.indexOf(k) < 0) k = k === "post" && claves.indexOf("comida") >= 0 && c.cd.junta === "comida" ? "comida" : null;
+    if (!k) k = c.sig ? c.sig.key : c.atrasadas.length ? c.atrasadas[0].key : claves[claves.length - 1];
+    /* Los alimentos nuevos (de la IA) se usan ya para el cálculo; se guardan solo si lo apuntas */
+    var antes = S.cfg.propios; S.cfg.propios = Object.assign({}, antes || {}, ext.propios || {});
+    var obj = objetivoComida(L, i, k), r = calcularOtra(ext.ids, obj, ext.fijos), m = r.mac;
+    var txtIts = r.items.map(function (it) { var ct = cantidad(it[0], it[1]), ya = alimento(it[0]).u === "ud" && norm(ct).indexOf(norm(corto(it[0])).split(" ")[0].slice(0, 4)) >= 0, cc = enCocido(it[0], it[1]); return "<b>" + esc(ct) + "</b>" + (ya ? "" : " de " + esc(corto(it[0]))) + (cc ? " (≈ " + cc + " g ya hecho)" : ""); });
+    S.cfg.propios = antes;
+    PEND = { l: L, i: i, k: k, items: r.items, propios: ext.propios || {}, ids: ext.ids };
+    var mv = proteinaAMover(obj, m.p); if (mv > 3) PEND.mover = { a: obj.sig, p: mv };
+    var nombre = { desayuno: "desayuno", post: "post-entreno", comida: "comida", cena: "merienda-cena" }[k];
+    var t = obj.pre ? "Es tu pre-entreno (entrenas en " + (obj.pre < 60 ? obj.pre + " min" : Math.round(obj.pre / 6) / 10 + " h") + "): ligero, con " + g(obj.p) + " de proteína, " + g(obj.c) + " de hidrato y poca grasa. Ponte " + lista(txtIts) + "."
+      : "Para tu <b>" + nombre + "</b> te tocaban " + g(obj.p) + " de proteína y " + g(obj.c) + " de hidrato. Ponte " + lista(txtIts) + ".";
+    t += "<br>Sale a " + Math.round(m.k) + " kcal · P " + Math.round(m.p) + " · HC " + Math.round(m.c) + " · G " + Math.round(m.f) + ".";
+    if (m.p < obj.p - 8) t += " Te quedas algo corto de proteína: súmale claras, atún o un skyr.";
+    else if (m.c < obj.c - 12) t += " Falta hidrato: añade pan, arroz o fruta.";
+    else if (m.f > obj.f + (obj.pre ? 3 : 15)) t += obj.pre ? " Lleva bastante grasa para ir a entrenar: mejor una carne más magra (pollo, pavo)." : " Sale grasa; si puedes, versión más magra.";
+    if (PEND.mover) t += " Paso " + g(PEND.mover.p) + " de proteína a la comida de después para que el día no baje de 1,6 g/kg.";
+    else if (obj.pre && obj.pPlan - m.p > 5) t += " La proteína que quito aquí no hace falta recuperarla: el día sigue por encima de 1,6 g/kg.";
+    if (ext.notas) t += "<br><small>" + ext.notas + "</small>";
+    else t += "<br><small>Pesado en crudo o en seco. Si tu marca es distinta, pon su etiqueta en Ajustes › Alimentos.</small>";
+    t += '<div class="fila b-acc"><button class="btn peq" data-a="otra-chat">Apuntarlo en el plan</button><button class="btn sec peq" data-a="otra-chat-ajustar">Ajustar</button></div>';
+    return { cara: "feliz", t: t, chips: ["¿Qué me toca ahora?", "¿Cómo voy de proteína?"] };
+  }
+  /* Respuesta de la IA → ids del catálogo y alimentos propios para lo que la app no trae (o la marca que nombras) */
+  function desdeIA(o) {
+    var ext = { ids: [], fijos: {}, propios: {}, comida: /^(desayuno|post|comida|cena)$/.test(o.comida || "") ? o.comida : null }, sinDatos = [], deIA = [];
+    (o.ingredientes || []).forEach(function (x) {
+      var id = x.id && (ALIMENTOS[x.id] || (S.cfg.propios || {})[x.id]) ? x.id : "", conM = x.prot > 0 || x.hc > 0 || x.kcal > 0;
+      if ((!id || x.marca) && conM) {
+        var pid = "p_" + norm(x.nombre).replace(/[^a-z0-9]+/g, "_").slice(0, 40);
+        ext.propios[pid] = { n: String(x.nombre).slice(0, 60), sec: "propio", u: x.unidad === "ud" ? "ud" : "g", est: "envase", m: { k: +x.kcal || 0, p: +x.prot || 0, c: +x.hc || 0, f: +x.grasa || 0 }, ia: true };
+        id = pid; deIA.push(x.nombre);
+      }
+      if (!id) { sinDatos.push(x.nombre); return; }
+      if (ext.ids.indexOf(id) < 0) ext.ids.push(id);
+      if (x.cantidad > 0) ext.fijos[id] = x.cantidad;
+    });
+    var notas = [];
+    if (deIA.length) notas.push("Los valores de " + lista(deIA.map(esc)) + " los ha estimado la IA: compruébalos con la etiqueta.");
+    if (sinDatos.length) notas.push("No he sabido calcular " + lista(sinDatos.map(esc)) + ".");
+    notas.push("Pesado en crudo o en seco.");
+    ext.notas = notas.join(" ");
+    return ext;
+  }
+  function catalogo() {
+    var r = []; for (var id in ALIMENTOS) r.push(id + "=" + ALIMENTOS[id].n);
+    for (var pid in (S.cfg.propios || {})) r.push(pid + "=" + S.cfg.propios[pid].n);
+    return r.join("; ");
+  }
+
   var INTENCIONES = [
+    { id: "otra", si: RE_OTRA, r: function (c, q) { var a = alimentosEn(q); return propuestaOtra(c, q, { ids: a.ids, fijos: a.fijos }); } },
     { id: "saludo", si: /^(hola|buenas|hey|ey|que tal|buenos dias|buenas tardes|buenas noches)\b/, r: function (c) {
       var top = evaluar(c)[0];
       return { cara: "feliz", t: "¡Hola! " + (top ? "Lo más importante ahora: <b>" + top.titulo + "</b>. " + top.texto : "Todo en orden por aquí."), chips: ["¿Qué me toca ahora?", "¿Cómo voy esta semana?"] };
@@ -553,5 +622,5 @@ var BRASA = (function () {
     return { cara: "atenta", id: "nada", t: "Eso no lo sé leer todavía. Pregúntame por tu día, la proteína, lo que te toca, mañana, la compra, la tanda, los tápers o cómo va tu semana.", chips: SUGE.slice(0, 4) };
   }
 
-  return { contexto: contexto, enviar: enviar, responder: responder, sugerencias: SUGE, norm: norm, svg: svg, leer: leer, evaluar: evaluar, tarjeta: tarjeta, hoja: hoja, reglas: REGLAS, noche: noche, animo: animo, energia: energia };
+  return { pendiente: function () { return PEND; }, contexto: contexto, enviar: enviar, responder: responder, sugerencias: SUGE, norm: norm, svg: svg, leer: leer, evaluar: evaluar, tarjeta: tarjeta, hoja: hoja, reglas: REGLAS, noche: noche, animo: animo, energia: energia };
 })();

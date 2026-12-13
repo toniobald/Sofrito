@@ -76,11 +76,45 @@ var IA = (function () {
       return t;
     });
   }
+  /* «Me hago esto»: de una frase libre saca la comida y los ingredientes, como JSON.
+     Solo se manda tu frase y el catálogo de alimentos de la app; nada de tus datos */
+  function extraer(texto, catalogo) {
+    if (!activa()) return Promise.reject(new Error("sin-clave"));
+    if (uso() >= TOPE) return Promise.reject(new Error("tope"));
+    var reglas = [
+      "Del mensaje, saca qué se va a comer. Responde solo JSON.",
+      "comida: desayuno, post, comida o cena si lo dice (merendar/post-entreno = post; cenar = cena; comer a mediodía = comida); si no, cadena vacía.",
+      "ingredientes: cada cosa que nombra. id: el id del catálogo que mejor encaje (genérico aunque diga una marca), o cadena vacía si no hay nada parecido.",
+      "nombre: como lo dice él, con la marca si la nombra. cantidad: número solo si da una cantidad (2 huevos, 100 g); si no, 0. unidad: g o ud.",
+      "kcal, prot, hc, grasa: por 100 g (o por unidad si unidad es ud). Rellénalos si id está vacío, o si nombra una marca y conoces bien sus valores; si no, 0. marca: true si los valores son de esa marca.",
+      "No añadas nada que no diga: ni aceite, ni sal, ni guarnición.",
+      "Catálogo: " + catalogo
+    ].join("\n");
+    var cuerpo = {
+      systemInstruction: { parts: [{ text: reglas }] },
+      contents: [{ role: "user", parts: [{ text: texto }] }],
+      generationConfig: { responseMimeType: "application/json", responseSchema: { type: "OBJECT", properties: {
+        comida: { type: "STRING" },
+        ingredientes: { type: "ARRAY", items: { type: "OBJECT", properties: {
+          id: { type: "STRING" }, nombre: { type: "STRING" }, cantidad: { type: "NUMBER" }, unidad: { type: "STRING" },
+          kcal: { type: "NUMBER" }, prot: { type: "NUMBER" }, hc: { type: "NUMBER" }, grasa: { type: "NUMBER" }, marca: { type: "BOOLEAN" } }, required: ["id", "nombre"] } } },
+        required: ["ingredientes"] } }
+    };
+    sumaUso();
+    return pedir("models/" + modelo() + ":generateContent", clave(), cuerpo).then(function (j) {
+      var c = j.candidates && j.candidates[0], partes = (c && c.content && c.content.parts) || [];
+      var t = partes.filter(function (p) { return p.text && !p.thought; }).map(function (p) { return p.text; }).join("").trim();
+      var o = JSON.parse(t.replace(/^```(json)?|```$/g, ""));
+      if (!o || !o.ingredientes) throw new Error("vacía");
+      return o;
+    });
+  }
+
   /* Texto del modelo → HTML seguro: se escapa todo y solo se permite **negrita** y saltos de línea */
   function html(t) {
     return String(t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; })
       .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-*]\s+/gm, "· ").replace(/\n{2,}/g, "<br><br>").replace(/\n/g, "<br>");
   }
 
-  return { activa: activa, conectar: conectar, quitar: quitar, preguntar: preguntar, html: html, modelo: modelo, uso: uso, tope: TOPE, clave: clave, _poner: function (k, m) { ls(KK, k); if (m) ls(KM, m); } };
+  return { activa: activa, extraer: extraer, conectar: conectar, quitar: quitar, preguntar: preguntar, html: html, modelo: modelo, uso: uso, tope: TOPE, clave: clave, _poner: function (k, m) { ls(KK, k); if (m) ls(KM, m); } };
 })();

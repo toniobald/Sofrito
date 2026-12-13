@@ -14,7 +14,7 @@ function estadoInicial() {
       turnos: { m: clone(TURNOS.m.h), t: clone(TURNOS.t.h), n: clone(TURNOS.n.h), l: clone(TURNOS.l.h) },
       sinGym: { m: hSinGym("m"), t: hSinGym("t"), n: hSinGym("n"), l: hSinGym("l") },
       compra: clone(COMPRA_DEF),
-      planDia: 4, planHora: "18:00",
+      planDia: 4, planHora: "18:00", peso: null, talla: null, edad: null, sexo: "h", actividad: 1.55, meta: null,
       libres: [5, 6], gymDias: [0, 1, 3, 4],
       alimentos: {},
       avisos: { comidas: true, manana: true, compra: true, planificar: true }
@@ -74,7 +74,8 @@ function fechaCorta(s) { var d = deIso(s); return d.getDate() + " " + MESES[d.ge
 
 /* ---------- Alimentos (con lo que haya editado el usuario) ---------- */
 function alimento(id) {
-  var a = ALIMENTOS[id], o = S.cfg.alimentos[id];
+  /* Los «propios» son alimentos que no trae la app (los añade la Brasa con IA o tú): mismo formato */
+  var a = ALIMENTOS[id] || (S.cfg.propios || {})[id] || { n: id, sec: "propio", u: "g", m: { k: 0, p: 0, c: 0, f: 0 } }, o = S.cfg.alimentos[id];
   if (!o) return a;
   var r = {}; for (var k in a) r[k] = a[k];
   if (o.m) r.m = o.m;
@@ -314,15 +315,41 @@ function comidasDia(lunes, i) {
     comida: { key: "comida", ref: pc, tipo: "plato", items: pc.ing.map(clone) },
     cena: { key: "cena", ref: pn, tipo: "plato", items: pn.ing.map(clone) }
   };
-  m.comida.items.push(["fruta", 1, "x", "postre"]);
-  if (S.cfg.postre) m.cena.items.push(["skyr", 150, "x", "postre"]);
+  /* «Me hago otra cosa»: lo que has elegido tú, con sus gramos ya calculados (no se reajusta: el resto del día compensa) */
+  var otra = dia.otra || {};
+  for (var ko in otra) if (m[ko] && otra[ko] && otra[ko].items) {
+    m[ko].ref = { id: "otra", n: otra[ko].n, otra: true, ing: otra[ko].items, pasos: ["Lo has elegido tú: cocínalo a tu manera. Las cantidades están calculadas para que esta comida siga dando lo que tocaba."] };
+    m[ko].items = otra[ko].items.map(function (it) { return [it[0], it[1], "x"]; });
+  }
+  if (!otra.comida) m.comida.items.push(["fruta", 1, "x", "postre"]);
+  /* Si lo que te hiciste daba menos proteína que el plan (p. ej. pre-entreno ligero), la diferencia va a la comida siguiente */
+  for (var km in otra) { var mv = otra[km] && otra[km].mover; if (mv && m[mv.a] && !dia.hecho[mv.a]) sumarProteina(m[mv.a], mv.p); }
+  if (S.cfg.postre && !otra.cena) m.cena.items.push(["skyr", 150, "x", "postre"]);
   /* Tres comidas: fuera el post-entreno, y su proteína se reparte en las demás */
   if (P.keys.indexOf("post") < 0) {
     var pPost = sumaMacros(m.post.items).p;
     delete m.post;
-    reponerProteina(m, pPost, P.junta);
+    /* Solo lo que falte para llegar a tu objetivo de proteína, no el post entero: si no, los platos crecen sin necesidad */
+    var pResto = 0; for (var kr in m) pResto += sumaMacros(m[kr].items).p;
+    var aPoner = Math.min(pPost, (S.cfg.prot || 0) - pResto);
+    if (aPoner > 5) reponerProteina(m, aPoner, P.junta);
   }
 
+  /* Si los platos dan bastante más proteína que tu objetivo, se recorta la carne o el pescado de comida y cena
+     (hasta un 25 %): comer más proteína de la que pides solo hace los platos más grandes */
+  if (S.cfg.prot) {
+    var pDia = 0; for (var kp in m) pDia += sumaMacros(m[kp].items).p;
+    var sobraP = pDia - S.cfg.prot;
+    ["comida", "cena"].forEach(function (k) {
+      if (sobraP <= 8 || !m[k] || otra[k] || dia.hecho[k]) return;
+      m[k].items.forEach(function (it) {
+        if (sobraP <= 8 || it[2] !== "p" || alimento(it[0]).u !== "g") return;
+        var pp = macros(it[0], 1).p; if (!pp) return;
+        var nq = Math.max(Math.round(it[1] * 0.75 / 10) * 10, Math.round((it[1] - (sobraP / 2) / pp) / 10) * 10);
+        if (nq < it[1]) { sobraP -= (it[1] - nq) * pp; it[1] = nq; }
+      });
+    });
+  }
   JUNTA = P.junta; ajustarHidratos(m, dia); JUNTA = false;
 
   /* Comidas que no has cocinado tú, ya estimadas: la diferencia con lo previsto
@@ -340,6 +367,9 @@ function comidasDia(lunes, i) {
     x.hora = h[k]; x.gymHora = h.gym;
     x.trabajo = comeEnTrabajo(dia.t, k, !!dia.gym);
     x.postGym = P.junta === k;
+    /* Minutos que faltan para el gym si esta comida va antes (pre-entreno) */
+    var gap = dia.gym ? minD(h.gym) - minD(h[k]) : -1;
+    x.preGym = gap > 0 && gap <= 180 ? gap : 0;
     x.fuera = !!dia.fuera[k];
     x.hecho = !!dia.hecho[k];
     x.ext = x.fuera ? ext[k] || null : null;
@@ -358,12 +388,161 @@ function comidasDia(lunes, i) {
 
 /* Sin post-entreno, su proteína pasa a la proteína de las otras comidas (piezas en gramos, de 10 en 10, hasta +40 %).
    Si la comida hace de post-entreno, ella se lleva la mayor parte. Lo que no quepa, un skyr de postre en la comida. */
+/* ---------- Me hago otra cosa ---------- */
+/* Lo que tenía que dar esta comida según el plan (sin tu cambio) */
+/* Pre-entreno (comida a 2 h 30 o menos del gym): proteína como mucho 0,4 g/kg (tope de la dosis por toma de la ISSN, 2017)
+   y grasa baja (las guías piden comida previa baja en grasa y fibra; el tope de 15 g es nuestra forma de concretarlo).
+   La proteína que no entra aquí pasa a la comida siguiente. */
+var PRE = { min: 150, pKg: 0.4, pSinPeso: 40, grasa: 15 };
+/* Estimación de calorías. Gasto en reposo: Mifflin-St Jeor (1990), la ecuación que más veces acierta
+   dentro de un ±10 % (Frankenfield 2005). Por un factor de actividad. Objetivo: ritmo de cambio de peso por
+   semana; para perder grasa conservando músculo, 0,5–1 % del peso a la semana (Helms 2014). ~7.700 kcal por kg.
+   Es una estimación: lo que manda es cómo se mueve tu peso en 2–3 semanas. */
+var METAS = {
+  perder: { n: "Perder grasa", r: -0.0075, pKg: 2.2 },
+  recomp: { n: "Recomposición", r: -0.005, pKg: 1.85 },
+  mantener: { n: "Mantener", r: 0, pKg: 1.8 },
+  ganar: { n: "Ganar músculo", r: 0.0025, pKg: 1.8 }
+};
+var ACTIVIDAD = [[1.375, "Ligera: 1–3 días de ejercicio"], [1.55, "Moderada: 3–5 días"], [1.725, "Alta: 6–7 días"]];
+function estimacion() {
+  var c = S.cfg, me = METAS[c.meta];
+  if (!c.peso || !c.talla || !c.edad || !me) return null;
+  var tmb = 10 * c.peso + 6.25 * c.talla - 5 * c.edad + (c.sexo === "m" ? -161 : 5);
+  var mant = tmb * (c.actividad || 1.55), aj = c.peso * me.r * 7700 / 7;
+  return { tmb: Math.round(tmb), mant: Math.round(mant / 50) * 50, ajuste: Math.round(aj), kcal: Math.round((mant + aj) / 50) * 50, prot: Math.round(me.pKg * c.peso / 5) * 5, pKg: me.pKg, meta: me };
+}
+function topeProtPre() { return S.cfg.peso ? Math.round(PRE.pKg * S.cfg.peso) : PRE.pSinPeso; }
+function objetivoComida(lunes, i, k) {
+  var dia = S.semanas[lunes].dias[i], guarda = dia.otra, x = null, cd;
+  dia.otra = null;
+  try { cd = comidasDia(lunes, i); cd.lista.forEach(function (y) { if (y.key === k) x = y; }); } finally { dia.otra = guarda; }
+  if (!x) return null;
+  var o = { k: x.mac.k, p: x.mac.p, c: x.mac.c, f: x.mac.f, n: x.ref.n, pre: x.preGym && x.preGym <= PRE.min ? x.preGym : 0 };
+  if (o.pre) {
+    o.pPlan = o.p; o.p = Math.min(o.p, topeProtPre()); o.f = Math.min(o.f, PRE.grasa);
+    var idx = cd.lista.indexOf(x), sig = cd.lista[idx + 1];
+    o.sig = sig ? sig.key : null;
+  }
+  o.diaP = cd.tot.p;
+  return o;
+}
+/* Cuánta proteína hay que pasar a la comida siguiente si el pre-entreno da menos: solo la necesaria para que el día
+   no baje de 1,6 g/kg (Morton 2018: por encima de ~1,6 g/kg no se vio más ganancia de masa magra de media) */
+function proteinaAMover(obj, pReal) {
+  if (!obj || !obj.pre || !obj.sig) return 0;
+  var falta = obj.pPlan - pReal; if (falta <= 5) return 0;
+  var minimo = S.cfg.peso ? 1.6 * S.cfg.peso : S.cfg.prot, queda = obj.diaP - falta;
+  return Math.max(0, Math.round(Math.min(falta, minimo - queda)));
+}
+/* Proteína magra: menos de 0,5 g de grasa por gramo de proteína. Subir una picada al 20 % para
+   llegar a la proteína metería grasa de sobra: en ese caso se añade skyr. */
+function magra(id) { var mm = alimento(id).m; return mm.p > 0 && mm.f / mm.p <= 0.5; }
+function sumarProteina(meal, falta) {
+  var its = meal.items.filter(function (it) { return it[2] === "p" && alimento(it[0]).u === "g" && magra(it[0]); }), pTot = 0;
+  its.forEach(function (it) { pTot += macros(it[0], it[1]).p; });
+  if (pTot) { var f = Math.min(1.5, 1 + falta / pTot); its.forEach(function (it) { it[1] = Math.round(it[1] * f / 10) * 10; }); }
+  else meal.items.push(["skyr", Math.min(300, Math.round(falta / 11 * 10) * 10), "x", "extra"]);
+}
+/* Cuánto pesa ya hecho lo que se pesa en seco (aproximado: depende del agua y del punto) */
+var COCIDO = { cuscus: 2.2, arroz_seco: 2.8, arroz_integral: 2.6, arroz_basmati: 2.8, pasta: 2.2, pasta_integral: 2.2, pasta_legumbre: 2.2, quinoa: 2.7, fideos_arroz: 2.5, lentejas_secas: 2.5, garbanzos_secos: 2.2, avena: 0 };
+function enCocido(id, q) { var f = COCIDO[id]; return f ? Math.round(q * f / 10) * 10 : 0; }
+/* Gramos de cada ingrediente para acercarse a la proteína y el hidrato del objetivo (y algo a la grasa).
+   Mínimos cuadrados con cantidades no negativas; la verdura va fija (100 g) y lo que va por unidades se redondea. */
+function calcularOtra(ids, obj, fijosQ) {
+  var fijos = [], vars = [];
+  fijosQ = fijosQ || {};
+  ids.forEach(function (id) {
+    var a = alimento(id);
+    var verdura = a.sec === "verdura" && !a.sc && a.m.k < 60;
+    if (fijosQ[id]) fijos.push([id, fijosQ[id]]);
+    else if (id === "aceite") fijos.push([id, 5]);
+    else if (verdura) fijos.push([id, 100]);
+    else vars.push({ id: id, u: a.u, m: macros(id, 1) });
+  });
+  var base = { p: 0, c: 0, f: 0 }; fijos.forEach(function (x) { var m = macros(x[0], x[1]); base.p += m.p; base.c += m.c; base.f += m.f; });
+  var W = [1, 1, obj.pre ? 1.5 : 0.35], T = [obj.p - base.p, obj.c - base.c, obj.f - base.f];
+  function err(q) {
+    var e = 0;
+    ["p", "c", "f"].forEach(function (mk, j) { var v = 0; vars.forEach(function (x, n) { v += x.m[mk] * q[n]; }); e += W[j] * Math.pow(v - T[j], 2); });
+    return e;
+  }
+  /* Descenso por coordenadas con proyección a >= 0: con 1-4 ingredientes converge enseguida */
+  var q = vars.map(function () { return 0; });
+  for (var it = 0; it < 400; it++) {
+    vars.forEach(function (x, n) {
+      var num = 0, den = 0;
+      ["p", "c", "f"].forEach(function (mk, j) {
+        var resto = T[j]; vars.forEach(function (y, o) { if (o !== n) resto -= y.m[mk] * q[o]; });
+        num += W[j] * x.m[mk] * resto; den += W[j] * x.m[mk] * x.m[mk];
+      });
+      q[n] = den ? Math.max(0, num / den) : 0;
+    });
+  }
+  var items = fijos.map(function (x) { return [x[0], x[1], "x"]; });
+  vars.forEach(function (x, n) {
+    var sc = alimento(x.id).sc, paso = x.u === "g" && sc && sc.step >= 5 ? sc.step : 5;
+    var v = x.u === "ud" ? Math.max(1, Math.round(q[n])) : Math.max(paso, Math.round(q[n] / paso) * paso);
+    items.push([x.id, v, "x"]);
+  });
+  items.sort(function (a, b) { return ids.indexOf(a[0]) - ids.indexOf(b[0]); });
+  return { items: items, mac: sumaMacros(items), err: err(q) };
+}
+
+/* Qué alimentos nombras en una frase («cuscús con carne picada», «2 huevos y pan»), sin IA.
+   Devuelve { ids, fijos } (fijos: cantidades que tú dices: «2 huevos», «100 g de atún») */
+var SINONIMOS = {
+  pollo: ["pechuga de pollo", "pollo", "pechuga"], contramuslo: ["contramuslo", "contramuslos"], pavo: ["pechuga de pavo", "pavo"], pavo_pic: ["pavo picado"],
+  ternera: ["filete de ternera", "filete", "ternera"], ternera_pic: ["carne picada", "picada", "picadillo", "carne de hamburguesa"], lomo: ["lomo"], solomillo: ["solomillo"],
+  salmon: ["salmon"], merluza: ["merluza"], bacalao: ["bacalao"], gambas: ["gambas", "langostinos"], atun: ["atun"], caballa: ["caballa"], sardinas: ["sardinas"],
+  huevo: ["tortilla francesa", "huevos", "huevo"], claras: ["claras"], mozzarella: ["mozzarella", "queso rallado"], skyr: ["skyr"], batido: ["queso batido", "queso fresco batido"],
+  yogur: ["yogur", "yogures"], arroz: ["bolsita de arroz", "bolsitas de arroz", "arroz de bolsita"], arroz_seco: ["arroz"], pasta: ["pasta", "macarrones", "espaguetis", "espagueti", "fideos", "tallarines", "spaghetti"], cuscus: ["cuscus", "couscous", "cous cous"],
+  patata: ["patatas", "patata"], batata: ["batata", "boniato"], pan: ["tostadas", "tostada", "pan"], tortilla: ["tortilla de trigo", "tortillas de trigo", "wrap", "wraps"],
+  pita: ["pita"], pan_burger: ["pan de hamburguesa"], cornflakes: ["cornflakes", "copos de maiz", "cereales"], avena: ["avena"], crema_arroz: ["crema de arroz"],
+  lentejas: ["lentejas"], garbanzos: ["garbanzos"], alubias: ["alubias", "judias rojas"], tofu: ["tofu"], brocoli: ["brocoli"], espinacas: ["espinacas"], ensalada: ["ensalada", "lechuga"],
+  cherry: ["cherrys", "cherry", "cherries"], tomate: ["tomate"], champi: ["champinones"], pimiento: ["pimiento"], cebolla: ["cebolla"], calabacin: ["calabacin"], verdura_cong: ["verduras congeladas", "verdura congelada", "salteado de verduras"],
+  pavo_lonchas: ["pavo en lonchas", "fiambre de pavo", "lonchas de pavo"], fruta: ["fruta", "pieza de fruta"],
+  whey: ["proteina en polvo", "batido de proteina", "whey"], cacahuete: ["crema de cacahuete", "mantequilla de cacahuete"], miel: ["miel"], maiz: ["maiz"], aceite: ["aceite"]
+};
+function normTxt(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+function alimentosEn(texto) {
+  var q = " " + normTxt(texto).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ") + " ", pares = [];
+  for (var id in SINONIMOS) SINONIMOS[id].forEach(function (s) { pares.push([s, id]); });
+  for (var ia in ALIMENTOS) if (ALIMENTOS[ia].syn) ALIMENTOS[ia].syn.forEach(function (s) { pares.push([s, ia]); });
+  for (var pid in (S.cfg.propios || {})) pares.push([normTxt(S.cfg.propios[pid].n), pid]);
+  pares.sort(function (a, b) { return b[0].length - a[0].length; });
+  var ids = [], pos = {}, fijos = {}, NUM = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4 };
+  /* «2 tostadas (de pan de molde)», «3 rebanadas»: cada una ~30 g del pan que digas */
+  var mt = q.match(/(\d+|una|dos|tres|cuatro) (?:tostadas?|rebanadas?)(?: de (pan de molde|pan de centeno|pan blanco|pan integral|pan))?/);
+  if (mt) {
+    var pid = { "pan de molde": "pan_molde", "pan de centeno": "pan_centeno", "pan blanco": "pan_barra" }[mt[2]] || "pan";
+    ids.push(pid); pos[pid] = mt.index; fijos[pid] = (NUM[mt[1]] || parseInt(mt[1], 10)) * 30;
+    q = q.slice(0, mt.index) + new Array(mt[0].length + 1).join(" ") + q.slice(mt.index + mt[0].length);
+  }
+  pares.forEach(function (pr) {
+    var re = new RegExp("(?:(\\d+(?:[.,]\\d+)?|un|una|uno|dos|tres|cuatro) ?(g|gr|grs|gramos|kg)? (?:de )?)?\\b" + pr[0] + "\\b");
+    var m = q.match(re);
+    if (!m) return;
+    q = q.slice(0, m.index) + new Array(m[0].length + 1).join(" ") + q.slice(m.index + m[0].length);
+    if (ids.indexOf(pr[1]) < 0) { ids.push(pr[1]); pos[pr[1]] = m.index; }
+    if (m[1]) {
+      var esUd = alimento(pr[1]).u === "ud", n = NUM[m[1]] || parseFloat(m[1].replace(",", "."));
+      if (m[2] === "kg") n *= 1000;
+      /* «un/dos» solo cuenta para lo que va por unidades (2 huevos); «una pechuga» no fija gramos */
+      if ((NUM[m[1]] && !esUd) || (m[2] && esUd)) return;
+      fijos[pr[1]] = esUd ? Math.round(n) : n;
+    }
+  });
+  ids.sort(function (a, b) { return pos[a] - pos[b]; });
+  return { ids: ids, fijos: fijos };
+}
+
 var JUNTA = false; /* qué comida hace de post-entreno mientras se ajustan las raciones */
 function reponerProteina(m, falta, junta) {
-  var reparto = junta === "comida" ? { comida: 0.6, cena: 0.25, desayuno: 0.15 } : junta === "cena" ? { cena: 0.6, comida: 0.25, desayuno: 0.15 } : { comida: 0.4, cena: 0.4, desayuno: 0.2 };
+  var reparto = junta === "comida" ? { comida: 0.45, cena: 0.4, desayuno: 0.15 } : junta === "cena" ? { cena: 0.45, comida: 0.4, desayuno: 0.15 } : { comida: 0.4, cena: 0.4, desayuno: 0.2 };
   for (var k in reparto) {
     if (!m[k]) continue;
-    var objetivo = falta * reparto[k], its = m[k].items.filter(function (it) { return it[2] === "p" && alimento(it[0]).u === "g"; });
+    var objetivo = falta * reparto[k], its = m[k].items.filter(function (it) { return it[2] === "p" && alimento(it[0]).u === "g" && magra(it[0]); });
     var pTot = 0; its.forEach(function (it) { pTot += macros(it[0], it[1]).p; });
     if (!pTot) continue;
     var f = Math.min(1.4, 1 + objetivo / pTot), puesto = 0;
@@ -386,7 +565,9 @@ function ajustarHidratos(m, dia) {
   /* Sin post-entreno: su parte va a la comida si ella hace de post; si no, se reparte */
   if (!m.post) {
     var pp = pesos.post; delete pesos.post;
-    if (dia.gym) pesos[JUNTA || "comida"] += pp; else { pesos.desayuno += pp * 0.3; pesos.comida += pp * 0.35; pesos.cena += pp * 0.35; }
+    /* El momento del hidrato después de entrenar apenas importa si no vuelves a entrenar en menos de 4 h
+       (ACSM/AND/DC 2016): se reparte entre comida y cena en vez de cargarlo todo en una */
+    if (dia.gym) { pesos.comida += pp / 2; pesos.cena += pp / 2; } else { pesos.desayuno += pp * 0.3; pesos.comida += pp * 0.35; pesos.cena += pp * 0.35; }
   }
   function total() { var t = 0; for (var k in m) t += sumaMacros(m[k].items).k; return t; }
   function itemHC(k) {
@@ -459,6 +640,37 @@ function ajustarHidratos(m, dia) {
       hn[1] = +(hn[1] - sn.step).toFixed(2); hc[1] = +(hc[1] + pasos * sc2.step).toFixed(2); bal += kq - pasos * kin;
     }
   }
+  topeComidas(m, dia, itemHC);
+}
+
+/* Ningún plato por encima del ~38 % de las kcal del día (45 % la comida fuerte del turno de noche).
+   Lo que sobra pasa a la comida más ligera que tenga hidrato ajustable (nunca al desayuno, que puede
+   ser el pre-entreno). Si nadie puede recibirlo, el día se queda algo por debajo: mejor eso que un
+   plato de 1.400 kcal. Criterio de la app, no cifra de una guía. */
+var TOPE_COMIDA = 0.38, TOPE_NOCHE = 0.45;
+function topeComidas(m, dia, itemHC) {
+  var tope = S.cfg.kcal * (dia.t === "n" ? TOPE_NOCHE : TOPE_COMIDA);
+  function kc(k) { return sumaMacros(m[k].items).k; }
+  for (var z = 0; z < 40; z++) {
+    var big = null, bk = 0;
+    ["post", "comida", "cena"].forEach(function (k) { if (m[k] && itemHC(k) && kc(k) > bk) { bk = kc(k); big = k; } });
+    if (!big || bk <= tope) break;
+    var hb = itemHC(big), sb = alimento(hb[0]).sc;
+    if (hb[1] - sb.step < sb.min) break;
+    hb[1] = +(hb[1] - sb.step).toFixed(2);
+    var kq = sb.step * kcalUnidad(hb[0]), small = null, sk = Infinity;
+    ["post", "comida", "cena"].forEach(function (k) {
+      if (k === big || !m[k]) return;
+      var h = itemHC(k); if (!h) return;
+      var s = alimento(h[0]).sc, kk = kc(k);
+      if (kk < sk && kk + kq <= tope && h[1] + s.step <= s.max) { sk = kk; small = k; }
+    });
+    if (small) {
+      var hs = itemHC(small), ss = alimento(hs[0]).sc, uno = ss.step * kcalUnidad(hs[0]);
+      var n = Math.min(Math.max(1, Math.round(kq / uno)), Math.floor((ss.max - hs[1]) / ss.step + 1e-9));
+      if (n > 0) hs[1] = +(hs[1] + n * ss.step).toFixed(2);
+    }
+  }
 }
 
 function compensar(m, dia, delta) {
@@ -496,7 +708,7 @@ function necesidadesSemana(lunes) {
   for (var i = desdeDia(sem); i < 7; i++) {
     var cd = comidasDia(lunes, i); if (!cd) return null;
     cd.lista.forEach(function (x) {
-      if (x.fuera) return;
+      if (x.fuera || x.ref.otra) return;
       x.items.forEach(function (it) { tot[it[0]] = (tot[it[0]] || 0) + it[1]; });
     });
   }
