@@ -818,13 +818,30 @@ function vAjustes() {
   }).join("");
   G.tien = grupo("Dónde compras", x);
 
-  x = '<p class="peq mut" style="margin:0 0 6px">Valores de referencia de tablas genéricas. Cuando compres, edítalos con la etiqueta.</p>';
-  Object.keys(ALIMENTOS).sort(function (a, b) { return ALIMENTOS[a].n.localeCompare(ALIMENTOS[b].n, "es"); }).forEach(function (id) {
-    var a = alimento(id);
-    x += '<button class="opcion"' + attrs({ a: "alimento", id: id }) + '><span class="n">' + esc(a.n) + "<small>" + num(a.m.k) + " kcal · P " + num(a.m.p, 1) + " · HC " + num(a.m.c, 1) + " · G " + num(a.m.f, 1) + (a.u === "ud" ? " por " + (a.ul ? a.ul[0] : "ud") : " por 100 g") + "</small></span>" +
-      (a.src === "etiqueta" ? '<span class="chip verde" style="height:24px">etiqueta</span>' : '<span class="chip" style="height:24px">ref.</span>') + "</button>";
+  /* Alimentos: los de la app (con tus correcciones) y los tuyos. Buscador y por secciones */
+  var nAli = 0, nTuyos = 0;
+  x = '<p class="peq mut" style="margin:0 0 8px">Valores genéricos de tablas. Si tu marca da otra cosa, toca el alimento y cambia solo lo que no coincida: todo se recalcula con lo tuyo.</p>' +
+    '<input id="al-q" class="inp ot-q" type="search" placeholder="Busca: picada, yogur, pan de molde…" autocomplete="off">' +
+    '<button class="btn sec ancho" style="margin:6px 0 4px"' + attrs({ a: "alimento-nuevo" }) + ">+ Añadir un alimento tuyo</button>";
+  var porSec = {}, propios = S.cfg.propios || {};
+  Object.keys(ALIMENTOS).concat(Object.keys(propios)).forEach(function (id) {
+    var a = alimento(id), sc = propios[id] ? "propio" : a.sec;
+    (porSec[sc] = porSec[sc] || []).push(id);
   });
-  G.ali = grupo("Alimentos y etiquetas", x);
+  ["propio"].concat(SECCION_ORDEN).forEach(function (sc) {
+    var ids = porSec[sc]; if (!ids) return;
+    ids.sort(function (a, b) { return alimento(a).n.localeCompare(alimento(b).n, "es"); });
+    x += '<div class="al-sec"><div class="subgrupo">' + (sc === "propio" ? "Tuyos" : SECCIONES[sc].n) + "</div>";
+    ids.forEach(function (id) {
+      var a = alimento(id), tuyo = !!S.cfg.alimentos[id]; nAli++; if (tuyo) nTuyos++;
+      var txt = normTxt(a.n + " " + (a.syn || []).join(" "));
+      x += '<button class="opcion al-it" data-txt="' + esc(txt) + '"' + attrs({ a: "alimento", id: id }) + '><span class="n">' + esc(a.n) + "<small>" + num(a.m.k) + " kcal · P " + num(a.m.p, 1) + " · HC " + num(a.m.c, 1) + " · G " + num(a.m.f, 1) + (a.u === "ud" ? " por " + (a.ul ? a.ul[0] : "ud") : " por 100 g") + "</small></span>" +
+        (propios[id] ? '<span class="chip fuego" style="height:24px">' + (propios[id].ia ? "IA" : "tuyo") + "</span>" : tuyo ? '<span class="chip verde" style="height:24px">tu etiqueta</span>' : '<span class="chip" style="height:24px">genérico</span>') + "</button>";
+    });
+    x += "</div>";
+  });
+  x += '<p id="al-nada" class="peq mut" style="display:none">Nada con ese nombre. Añádelo tú con el botón de arriba.</p>';
+  G.ali = grupo("Alimentos y etiquetas", x, false, '<span class="cuenta">' + nAli + (nTuyos ? " · " + nTuyos + " tuyos" : "") + "</span>");
 
   x = (!S.fav.length && !S.veto.length) ? '<p class="peq mut" style="margin:0">Desde cualquier receta puedes marcarla como favorita (sale más) o vetarla (no vuelve a salir).</p>' : "";
   S.fav.forEach(function (id) { x += '<div class="campo"><label>' + esc(plato(id).n) + '<small>favorito</small></label><button class="btn sec peq"' + attrs({ a: "fav", id: id }) + ">Quitar</button></div>"; });
@@ -1015,14 +1032,25 @@ function hojaCambiar(l, i, k) {
 }
 
 function hojaAlimento(id) {
-  var a = alimento(id), base = a.u === "ud" ? "por " + (a.ul ? a.ul[0] : "unidad") : "por 100 g";
-  var h = "<h2>" + esc(a.n) + "</h2><p class='sub'>Valores " + base + ". " + esc(a.nota || "") + "</p>";
+  var nuevo = !id, propio = !nuevo && !!(S.cfg.propios || {})[id];
+  var a = nuevo ? { n: "", u: "g", m: { k: "", p: "", c: "", f: "" } } : alimento(id);
+  var ref = nuevo ? null : propio ? S.cfg.propios[id] : ALIMENTOS[id], tuyo = !nuevo && !!S.cfg.alimentos[id];
+  var base = a.u === "ud" ? "por " + (a.ul ? a.ul[0] : "unidad") : "por 100 g";
+  var h = nuevo ? "<h2>Un alimento <em>tuyo</em></h2><p class='sub'>Copia los datos de la etiqueta (por 100 g, o por unidad si lo cuentas por piezas).</p>"
+    : "<h2>" + esc(a.n) + "</h2><p class='sub'>Valores " + base + ". " + (tuyo ? "Estás usando los tuyos." : propio ? (ref.ia ? "Estimados por la IA: compruébalos con la etiqueta." : "Alimento tuyo.") : "Genéricos: cambia solo lo que no coincida con tu marca.") + " " + esc(a.nota || "") + "</p>";
+  if (nuevo) h += '<div class="campo"><label>Nombre</label><input class="inp ot-q" id="al-n" style="width:60%" placeholder="Picada El Pozo"></div>' +
+    '<div class="campo"><label>Lo cuentas</label><select class="sel" id="al-u"><option value="g">por gramos</option><option value="ud">por unidades</option></select></div>';
   [["k", "Calorías", "kcal"], ["p", "Proteína", "g"], ["c", "Hidratos", "g"], ["f", "Grasa", "g"]].forEach(function (x) {
-    h += '<div class="campo"><label>' + x[1] + '</label><div class="fila"><input class="inp" id="al-' + x[0] + '" type="number" step="0.1" inputmode="decimal" value="' + a.m[x[0]] + '"><span class="peq mut">' + x[2] + "</span></div></div>";
+    var r = ref && tuyo && ref.m[x[0]] !== a.m[x[0]] ? "<small>genérico: " + num(ref.m[x[0]], 1) + "</small>" : "";
+    h += '<div class="campo"><label>' + x[1] + r + '</label><div class="fila"><input class="inp" id="al-' + x[0] + '" type="number" step="0.1" inputmode="decimal" value="' + a.m[x[0]] + '"><span class="peq mut">' + x[2] + "</span></div></div>";
   });
-  h += '<div class="campo"><label>Envase<small>' + (a.pack ? esc(a.pack.n) : "Opcional: cuánto trae cada envase") + '</small></label><div class="fila"><input class="inp" id="al-pack" type="number" inputmode="decimal" value="' + (a.pack ? a.pack.q : "") + '"><span class="peq mut">' + (a.u === "ud" ? (a.ul ? a.ul[1] : "uds") : "g") + "</span></div></div>";
-  h += '<div class="campo"><label>Datos de la etiqueta<small>Márcalo cuando los copies del envase</small></label><label class="sw"><input type="checkbox" id="al-src"' + (a.src === "etiqueta" ? " checked" : "") + "><span></span></label></div>";
-  h += '<button class="btn fuego ancho mt"' + attrs({ a: "alimento-ok", id: id }) + '>Guardar</button><button class="btn sec ancho mt"' + attrs({ a: "alimento-reset", id: id }) + ">Volver a los valores de referencia</button>";
+  if (!nuevo) {
+    h += '<div class="campo"><label>Envase<small>' + (a.pack ? esc(a.pack.n) : "Opcional: cuánto trae cada envase") + '</small></label><div class="fila"><input class="inp" id="al-pack" type="number" inputmode="decimal" value="' + (a.pack ? a.pack.q : "") + '"><span class="peq mut">' + (a.u === "ud" ? (a.ul ? a.ul[1] : "uds") : "g") + "</span></div></div>";
+    h += '<input type="checkbox" id="al-src" hidden checked>';
+  }
+  h += '<button class="btn fuego ancho mt"' + attrs({ a: nuevo ? "alimento-crear" : "alimento-ok", id: id || "" }) + ">Guardar</button>";
+  if (tuyo) h += '<button class="btn sec ancho mt"' + attrs({ a: "alimento-reset", id: id }) + ">Volver a los valores genéricos</button>";
+  if (propio) h += '<button class="btn sec ancho mt"' + attrs({ a: "alimento-borrar", id: id }) + ">Borrar este alimento</button>";
   abrirHoja(h);
 }
 
@@ -1510,10 +1538,26 @@ var ACC = {
     var g = function (k) { return parseFloat(($("#al-" + k).value || "0").replace(",", ".")) || 0; };
     var o = { m: { k: g("k"), p: g("p"), c: g("c"), f: g("f") }, src: $("#al-src").checked ? "etiqueta" : "ref" };
     var pq = g("pack"); if (pq > 0) o.packQ = pq;
-    S.cfg.alimentos[e.id] = o; guardar(); FX.s("check"); toast("Guardado");
+    var pr = (S.cfg.propios || {})[e.id], gen = ALIMENTOS[e.id];
+    if (pr) { pr.m = o.m; delete pr.ia; if (o.packQ) S.cfg.alimentos[e.id] = { packQ: o.packQ }; }
+    /* Si lo dejas igual que el genérico, no se guarda como tuyo */
+    else if (gen && ["k", "p", "c", "f"].every(function (k) { return +gen.m[k] === o.m[k]; }) && !o.packQ) delete S.cfg.alimentos[e.id];
+    else S.cfg.alimentos[e.id] = o;
+    guardar(); FX.s("check"); toast("Guardado");
     if (UI.volverOtra) { UI.volverOtra = false; hojaOtra(UI.otra.l, UI.otra.i, UI.otra.k, true); return; }
     cerrarHoja(true);
   },
+  "alimento-nuevo": function () { UI.volverOtra = false; hojaAlimento(""); return false; },
+  "alimento-crear": function () {
+    var g = function (k) { return parseFloat(($("#al-" + k).value || "0").replace(",", ".")) || 0; }, n = ($("#al-n").value || "").trim();
+    if (!n) { toast("Ponle un nombre"); return false; }
+    var id = "p_" + normTxt(n).replace(/[^a-z0-9]+/g, "_").slice(0, 40), u = $("#al-u").value;
+    S.cfg.propios = S.cfg.propios || {};
+    S.cfg.propios[id] = { n: n.slice(0, 60), sec: "propio", u: u, est: "envase", m: { k: g("k"), p: g("p"), c: g("c"), f: g("f") }, ul: u === "ud" ? ["unidad", "unidades"] : undefined };
+    if (!S.cfg.propios[id].ul) delete S.cfg.propios[id].ul;
+    guardar(); cerrarHoja(true); FX.s("check"); toast("Añadido: " + n);
+  },
+  "alimento-borrar": function (e) { delete S.cfg.propios[e.id]; delete S.cfg.alimentos[e.id]; guardar(); cerrarHoja(true); FX.s("tap"); toast("Borrado"); },
   "alimento-reset": function (e) {
     delete S.cfg.alimentos[e.id]; guardar(); FX.s("tap");
     if (UI.volverOtra) { UI.volverOtra = false; hojaOtra(UI.otra.l, UI.otra.i, UI.otra.k, true); return; }
@@ -1741,6 +1785,14 @@ function iniciar() {
   });
   document.addEventListener("input", function (ev) {
     if (ev.target.id === "rec-q") { UI.recQ = ev.target.value; filtrarRecetario(); }
+    if (ev.target.id === "al-q") {
+      var qa = normTxt(ev.target.value.trim()), hay = 0;
+      document.querySelectorAll(".al-sec").forEach(function (sec) {
+        var n = 0; sec.querySelectorAll(".al-it").forEach(function (it) { var si = !qa || it.dataset.txt.indexOf(qa) >= 0; it.style.display = si ? "" : "none"; if (si) n++; });
+        sec.style.display = n ? "" : "none"; hay += n;
+      });
+      $("#al-nada").style.display = hay ? "none" : "";
+    }
     if (ev.target.id === "ot-q" && UI.otra) { UI.otra.q = ev.target.value; $("#ot-lista").innerHTML = listaOtra(); }
   });
   document.addEventListener("change", function (ev) {

@@ -427,16 +427,24 @@ var SINONIMOS = {
   pita: ["pita"], pan_burger: ["pan de hamburguesa"], cornflakes: ["cornflakes", "copos de maiz", "cereales"], avena: ["avena"], crema_arroz: ["crema de arroz"],
   lentejas: ["lentejas"], garbanzos: ["garbanzos"], alubias: ["alubias", "judias rojas"], tofu: ["tofu"], brocoli: ["brocoli"], espinacas: ["espinacas"], ensalada: ["ensalada", "lechuga"],
   cherry: ["cherrys", "cherry", "cherries"], tomate: ["tomate"], champi: ["champinones"], pimiento: ["pimiento"], cebolla: ["cebolla"], calabacin: ["calabacin"], verdura_cong: ["verduras congeladas", "verdura congelada", "salteado de verduras"],
-  pavo_lonchas: ["pavo en lonchas", "fiambre de pavo", "lonchas de pavo"], fruta: ["fruta", "platano", "manzana", "pera", "naranja", "kiwi", "fresas"],
-  whey: ["proteina en polvo", "batido de proteina", "whey"], cacahuete: ["crema de cacahuete", "cacahuete"], miel: ["miel"], maiz: ["maiz"], aceite: ["aceite"]
+  pavo_lonchas: ["pavo en lonchas", "fiambre de pavo", "lonchas de pavo"], fruta: ["fruta", "pieza de fruta"],
+  whey: ["proteina en polvo", "batido de proteina", "whey"], cacahuete: ["crema de cacahuete", "mantequilla de cacahuete"], miel: ["miel"], maiz: ["maiz"], aceite: ["aceite"]
 };
 function normTxt(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 function alimentosEn(texto) {
   var q = " " + normTxt(texto).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ") + " ", pares = [];
   for (var id in SINONIMOS) SINONIMOS[id].forEach(function (s) { pares.push([s, id]); });
+  for (var ia in ALIMENTOS) if (ALIMENTOS[ia].syn) ALIMENTOS[ia].syn.forEach(function (s) { pares.push([s, ia]); });
   for (var pid in (S.cfg.propios || {})) pares.push([normTxt(S.cfg.propios[pid].n), pid]);
   pares.sort(function (a, b) { return b[0].length - a[0].length; });
   var ids = [], pos = {}, fijos = {}, NUM = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4 };
+  /* «2 tostadas (de pan de molde)», «3 rebanadas»: cada una ~30 g del pan que digas */
+  var mt = q.match(/(\d+|una|dos|tres|cuatro) (?:tostadas?|rebanadas?)(?: de (pan de molde|pan de centeno|pan blanco|pan integral|pan))?/);
+  if (mt) {
+    var pid = { "pan de molde": "pan_molde", "pan de centeno": "pan_centeno", "pan blanco": "pan_barra" }[mt[2]] || "pan";
+    ids.push(pid); pos[pid] = mt.index; fijos[pid] = (NUM[mt[1]] || parseInt(mt[1], 10)) * 30;
+    q = q.slice(0, mt.index) + new Array(mt[0].length + 1).join(" ") + q.slice(mt.index + mt[0].length);
+  }
   pares.forEach(function (pr) {
     var re = new RegExp("(?:(\\d+(?:[.,]\\d+)?|un|una|uno|dos|tres|cuatro) ?(g|gr|grs|gramos|kg)? (?:de )?)?\\b" + pr[0] + "\\b");
     var m = q.match(re);
