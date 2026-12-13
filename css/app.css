@@ -705,3 +705,8 @@ details.pasos code { font: 12px/1.3 var(--mono, monospace); background: rgba(0, 
 .ot-pre svg { width: 18px; height: 18px; flex: none; color: var(--fuego); margin-top: 2px; }
 .est { background: var(--paper); border: 1.5px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: 4px 0 10px; }
 .como { margin: 0 0 12px; }
+.fc-it { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.fc-it .txt { min-width: 0; flex: 1; }
+.fc-it .dt { font-size: 13px; opacity: .75; }
+.fc-b { gap: 4px; flex-shrink: 0; }
+.fc-b .chip { padding: 0 10px; }

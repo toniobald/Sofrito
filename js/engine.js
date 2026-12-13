@@ -321,6 +321,14 @@ function comidasDia(lunes, i) {
     m[ko].ref = { id: "otra", n: otra[ko].n, otra: true, ing: otra[ko].items, pasos: ["Lo has elegido tú: cocínalo a tu manera. Las cantidades están calculadas para que esta comida siga dando lo que tocaba."] };
     m[ko].items = otra[ko].items.map(function (it) { return [it[0], it[1], "x"]; });
   }
+  /* Lo que compraste de verdad: «cogí pavo en vez de pollo» cambia el ingrediente con los gramos equivalentes;
+     «no lo cogí» lo quita si es secundario y marca el plato si era lo principal */
+  var cambio = (S.compra[lunes] || {}).cambio;
+  if (cambio) for (var kc in m) if (!otra[kc]) {
+    var subs = aplicarCambios(m[kc], cambio);
+    /* El nombre del plato dice con qué lo haces ahora */
+    if (subs.length) { var r0 = m[kc].ref; m[kc].ref = Object.create(r0); m[kc].ref.n = r0.n + " · con " + subs.map(function (x) { return alimento(x).n.replace(/\s*\(.*?\)/g, "").toLowerCase(); }).join(" y "); }
+  }
   if (!otra.comida) m.comida.items.push(["fruta", 1, "x", "postre"]);
   /* Si lo que te hiciste daba menos proteína que el plan (p. ej. pre-entreno ligero), la diferencia va a la comida siguiente */
   for (var km in otra) { var mv = otra[km] && otra[km].mover; if (mv && m[mv.a] && !dia.hecho[mv.a]) sumarProteina(m[mv.a], mv.p); }
@@ -372,6 +380,7 @@ function comidasDia(lunes, i) {
     x.preGym = gap > 0 && gap <= 180 ? gap : 0;
     x.fuera = !!dia.fuera[k];
     x.hecho = !!dia.hecho[k];
+    x.falta = x.falta || null;
     x.ext = x.fuera ? ext[k] || null : null;
     x.mac = x.ext && x.ext.mac ? x.ext.mac : sumaMacros(x.items);
     return x;
@@ -743,6 +752,77 @@ function listaCompra(lunes) {
     return s || x.a.n.localeCompare(y.a.n, "es");
   });
   return items;
+}
+
+/* ---------- Lo que de verdad has comprado ---------- */
+/* Gramos del sustituto que dan lo mismo que el original: proteína si era la proteína del plato,
+   hidrato si era el hidrato; lo demás, los mismos gramos (o las mismas kcal si cambia la unidad) */
+function cantidadEquivalente(de, a, q, rol) {
+  var m0 = macros(de, 1), m1 = macros(a, 1), r = rol === "p" ? "p" : rol === "c" ? "c" : null, n;
+  if (r && m0[r] > 0 && m1[r] > 0) n = q * m0[r] / m1[r];
+  else if (alimento(de).u === alimento(a).u) n = q;
+  else n = m1.k > 0 ? q * m0.k / m1.k : q;
+  return alimento(a).u === "ud" ? Math.max(0.5, Math.round(n * 2) / 2) : Math.max(10, Math.round(n / 10) * 10);
+}
+function aplicarCambios(meal, cambio) {
+  var falta = [], subs = [];
+  meal.items = meal.items.filter(function (it) {
+    var c = cambio[it[0]];
+    if (!c) return true;
+    if (c === "-") { if (it[2] === "p" || it[2] === "c") { falta.push(it[0]); return true; } return false; }
+    var q = cantidadEquivalente(it[0], c, it[1], it[2]);
+    it[0] = c; it[1] = q; if (subs.indexOf(c) < 0 && it[3] !== "postre") subs.push(c);
+    return true;
+  });
+  /* El mismo ingrediente dos veces (p. ej. ya llevaba pavo): se juntan */
+  var vistos = {};
+  meal.items = meal.items.filter(function (it) {
+    var k = it[0] + "|" + it[2] + "|" + (it[3] || "");
+    if (vistos[k]) { vistos[k][1] += it[1]; return false; }
+    vistos[k] = it; return true;
+  });
+  if (falta.length) meal.falta = falta;
+  return subs;
+}
+/* Qué tienes para cocinar esta semana: lo marcado en la lista, lo que ya tenías, lo cogido en su lugar y la despensa */
+function disponibles(lunes) {
+  var st = S.compra[lunes] || {}, d = {};
+  for (var id in st.ok || {}) if (st.ok[id] && id.indexOf("e:") !== 0) d[id] = 1;
+  for (var t in st.tengo || {}) if (st.tengo[t] > 0) d[t] = 1;
+  var c = st.cambio || {};
+  for (var x in c) { if (c[x] !== "-") d[c[x]] = 1; else delete d[x]; }
+  return d;
+}
+function platoPosible(p, disp) {
+  return p.ing.every(function (it) { var a = alimento(it[0]); return a.desp || disp[it[0]] || it[0] === "aceite" || it[0] === "fruta"; });
+}
+/* Cambia los platos a los que les falta lo principal por otros que se puedan hacer con lo que tienes.
+   Devuelve [{d, k, antes, ahora}] (ahora = null si no hay ninguno posible) */
+function reajustarConCompra(lunes) {
+  var sem = S.semanas[lunes]; if (!sem) return [];
+  var disp = disponibles(lunes), hechos = [], usados = {};
+  sem.dias.forEach(function (d) { usados[d.comida] = (usados[d.comida] || 0) + 1; usados[d.cena] = (usados[d.cena] || 0) + 1; });
+  var veto = {}; (S.veto || []).forEach(function (v) { veto[v] = 1; });
+  var hoyI = iso(new Date()), usoProt = {};
+  for (var j = desdeDia(sem); j < 7; j++) comidasDia(lunes, j).lista.forEach(function (x) { x.items.forEach(function (it) { if (it[2] === "p") usoProt[it[0]] = (usoProt[it[0]] || 0) + 1; }); });
+  for (var i = desdeDia(sem); i < 7; i++) {
+    var dia = sem.dias[i];
+    if (sumaDias(lunes, i) < hoyI) continue;
+    var cd = comidasDia(lunes, i);
+    cd.lista.forEach(function (x) {
+      if ((x.key !== "comida" && x.key !== "cena") || !x.falta || x.hecho || x.fuera) return;
+      var trabajo = comeEnTrabajo(dia.t, x.key, !!dia.gym), antes = x.ref;
+      var cands = PLATOS.filter(function (p) { return !veto[p.id] && p.id !== antes.id && (!trabajo || p.taper) && platoPosible(p, disp); });
+      /* Mejor uno que ya esté en la semana con la misma tanda (se cocina junto) o que no se repita mucho */
+      /* Mejor un plato que no se repita y cuya proteína no salga ya mucho en la semana (lo comprado tiene un límite) */
+      function carga(p) { var n = 0; p.ing.forEach(function (it) { if (it[2] === "p") n += usoProt[it[0]] || 0; }); return n; }
+      cands.sort(function (a, b) { return (usados[a.id] || 0) - (usados[b.id] || 0) || carga(a) - carga(b) || (b.batch ? 1 : 0) - (a.batch ? 1 : 0); });
+      var nuevo = cands[0] || null;
+      if (nuevo) { dia[x.key] = nuevo.id; usados[nuevo.id] = (usados[nuevo.id] || 0) + 1; nuevo.ing.forEach(function (it) { if (it[2] === "p") usoProt[it[0]] = (usoProt[it[0]] || 0) + 1; }); }
+      hechos.push({ d: i, k: x.key, antes: antes.n, ahora: nuevo ? nuevo.n : null, falta: x.falta });
+    });
+  }
+  return hechos;
 }
 
 /* ---------- Tanda de cocina ---------- */
