@@ -770,7 +770,8 @@ function tipoSencillo(id) {
   if ((a.sec === "carne" || a.sec === "pescado") && rp >= 0.25) return "p";
   if (/latas|cong/.test(a.sec) && rp >= 0.45 || id === "pavo_lonchas") return "p";
   if (a.sec === "huevos") return null;
-  if (rc >= 0.45 && m.k >= 60 && /desp|verdura|cong|pan|latas/.test(a.sec)) return "c";
+  /* Sin pan en los platos: el pan es para el desayuno */
+  if (rc >= 0.45 && m.k >= 60 && /desp|verdura|cong|latas/.test(a.sec)) return "c";
   if ((a.sec === "verdura" || a.sec === "cong") && m.k < 60) return "v";
   return null;
 }
@@ -831,7 +832,7 @@ function nombreSimple(id) {
   return n.charAt(0).toUpperCase() + n.slice(1);
 }
 /* Topes de un plato normal: nadie se come 700 g de lentejas ni 6 huevos en una cena */
-var TOPE_SENCILLO = { huevo: 4, arroz: 2, pan: 150, pan_barra: 150, patata: 600, batata: 500, lentejas: 400, garbanzos: 400, alubias: 400 };
+var TOPE_SENCILLO = { huevo: 4, arroz: 2, patata: 400, batata: 350, lentejas: 250, garbanzos: 250, alubias: 250 };
 function topeSencillo(id) {
   if (TOPE_SENCILLO[id] != null) return TOPE_SENCILLO[id];
   var a = alimento(id); if (a.u === "ud") return 3;
@@ -866,28 +867,29 @@ function pesoHecho(it) {
   if (t === "v" && !/ensalada|tomate|pepino|lechuga/.test(id)) return q * 0.8;
   return q;
 }
+/* Raciones del plan del vecino: 200 g de carne o pescado y 1 bolsita de arroz (~47 g de hidrato) o 200 g
+   de patata. El hidrato se mueve de media en media ración (½, 1, 1½) para cuadrar el día. */
+var RACION_C = 47;
+function racionProt(id) {
+  if (id === "huevo") return 3;
+  if (alimento(id).sec === "latas" || /lonchas/.test(id)) return 150;
+  /* Picada normal (~20 % de grasa): 150 g ya dan sus 27 g de proteína y 30 de grasa */
+  if (/pic|mixta|hamburg/.test(id) && alimento(id).m.f >= 12) return 150;
+  return 200;
+}
 function repartoSencillo(el, obj, fij, postres) {
-  var mp = macros(el.p, 1), mc = macros(el.c, 1), base = { p: 0, c: 0, f: 0 };
-  /* obj ya viene sin el postre. El aceite se calcula al final para la grasa */
-  var fijos = [];
-  for (var id in fij) { if (id === "aceite") continue; fijos.push([id, fij[id]]); var m2 = macros(id, fij[id]); base.p += m2.p; base.c += m2.c; base.f += m2.f; }
-  var qp = 0, qc = 0;
-  for (var n = 0; n < 3; n++) {
-    qc = Math.max(0, (obj.c - base.c - mp.c * qp) / (mc.c || 1));
-    qp = Math.max(0, (obj.p - base.p - mc.p * qc) / (mp.p || 1));
-  }
-  qp = Math.min(topeSencillo(el.p), redondeoSencillo(el.p, qp));
+  var mp = macros(el.p, 1), mc = macros(el.c, 1);
+  var qp = racionProt(el.p);
+  /* Antes del gym, la proteína justa (tope de la ISSN por toma) */
+  if (obj.pre && mp.p) qp = Math.min(qp, redondeoSencillo(el.p, topeProtPre() / mp.p));
   var items = [[el.p, qp, "p"]];
-  fijos.forEach(function (x) { items.push([x[0], x[1], x[0] === el.v ? "v" : "x"]); });
-  /* Aceite: lo que falte de grasa, de 5 en 5, entre 5 y 20 g (5 si es antes del gym) */
-  var fHay = sumaMacros(items).f + mc.f * qc, ac = Math.round(Math.max(0, obj.f - fHay) / 5) * 5;
-  ac = Math.max(5, Math.min(fij.aceite <= 5 ? 5 : 20, ac));
-  items.push(["aceite", ac, "x"]);
-  /* El hidrato cierra las kcal (como en el plan normal): si la proteína es grasa, sale menos hidrato */
-  if (obj.k && mc.k) qc = Math.max(0, (obj.k - sumaMacros(items).k) / mc.k);
-  /* Pero al menos el 70 % del hidrato que tocaba: es lo que rinde en el gym */
-  if (mc.c) qc = Math.max(qc, obj.c * 0.7 / mc.c);
-  qc = Math.min(topeSencillo(el.c), redondeoSencillo(el.c, qc));
+  for (var id in fij) if (id !== "aceite") items.push([id, fij[id], id === el.v ? "v" : "x"]);
+  items.push(["aceite", fij.aceite <= 5 ? 5 : 10, "x"]);
+  /* Raciones de hidrato que caben en las kcal que tocan, redondeadas a media */
+  var kResto = (obj.k || 0) - sumaMacros(items).k, r = mc.k && mc.c ? kResto / mc.k * mc.c / RACION_C : 1;
+  r = Math.max(0.5, Math.min(1.5, Math.round(r * 2) / 2));
+  var qc = r * RACION_C / (mc.c || RACION_C);
+  qc = Math.min(topeSencillo(el.c), alimento(el.c).u === "ud" ? Math.round(qc * 2) / 2 : Math.max(25, Math.round(qc / (mc.k > 250 ? 5 : 25)) * (mc.k > 250 ? 5 : 25)));
   items.splice(1, 0, [el.c, qc, "c"]);
   return items;
 }
@@ -895,7 +897,7 @@ function platoSencillo(meal, lunes, i, k, dia, hrs) {
   var postres = meal.items.filter(function (it) { return it[3] === "postre"; });
   var obj = sumaMacros(meal.items.filter(function (it) { return it[3] !== "postre"; }));
   var gap = dia.gym && hrs.gym ? minD(hrs.gym) - minD(hrs[k]) : -1, pre = gap > 0 && gap <= PRE.min;
-  if (pre) { obj.p = Math.min(obj.p, topeProtPre()); obj.f = Math.min(obj.f, PRE.grasa); }
+  if (pre) { obj.p = Math.min(obj.p, topeProtPre()); obj.f = Math.min(obj.f, PRE.grasa); obj.pre = true; }
   var el = eleccionSencilla(lunes, i, k), ids = [el.p, el.c], fij = { aceite: pre ? 5 : 10 };
   if (el.v) { ids.push(el.v); fij[el.v] = 150; }
   ids.push("aceite");
