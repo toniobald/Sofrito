@@ -234,6 +234,9 @@ function moverIndicador(idx) {
 /* Si la barra cambia de ancho (girar el móvil, contenido que ensancha la página un instante) se recoloca */
 if ("ResizeObserver" in window) new ResizeObserver(function () { if (IND) { var i = TABS.indexOf(UI.tab), b = document.querySelectorAll(".tabs button")[i]; if (b) { IND.l.a(b.offsetLeft); IND.r.a(b.offsetLeft + b.offsetWidth); } } }).observe(document.querySelector(".tabs"));
 addEventListener("resize", function () { IND = null; moverIndicador(TABS.indexOf(UI.tab)); });
+/* Sin pellizco para ampliar (Safari en iPhone no siempre respeta user-scalable=no) */
+["gesturestart", "gesturechange"].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
+document.addEventListener("touchmove", function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
 /* El fondo respira con el color del turno de hoy: ámbar de mañana, fuego de tarde, violeta de noche */
 function fondoTurno() {
   var f = $("#fondo"); if (!f) return;
@@ -307,6 +310,8 @@ function tarjetaComida(L, i, x, dia, abierta, clave) {
     if (est === "err" && ex.msg) h += '<p class="peq" style="color:var(--fuego);margin:6px 0 0">' + esc(ex.msg) + "</p>";
     h += '<div class="acciones"><button class="btn sec"' + attrs({ a: "fuera", l: L, i: i, k: x.key }) + ">" + I.fuera + (est === "ok" ? "Corregir" : "Calcular") + "</button>" +
       '<button class="btn sec"' + attrs({ a: "fuera-quitar", l: L, i: i, k: x.key }) + ">Al final, en casa</button></div>";
+  } else if (p.sencillo) {
+    h += sencilloHTML(L, i, x);
   } else {
     h += '<div class="ings">' + x.items.map(function (it) { return '<span class="ing' + (it[2] === "c" ? " c" : "") + '">' + textoIng(it) + "</span>"; }).join("") + "</div>";
     h += '<div class="acciones"><button class="btn sec"' + attrs({ a: "receta", l: L, i: i, k: x.key }) + ">" + I.libro + "Receta</button>" +
@@ -317,6 +322,31 @@ function tarjetaComida(L, i, x, dia, abierta, clave) {
   h += "</div></div></div>";
   h += '<button class="check' + (x.hecho ? " on" : "") + '"' + attrs({ a: "hecho", l: L, i: i, k: x.key }) + ' aria-label="Hecho">' + I.check + "</button>";
   return h + "</article>";
+}
+
+/* Plato sencillo: gramos, cómo hacerlo y elegir proteína, hidrato y verdura entre lo que tienes */
+function sencilloHTML(L, i, x) {
+  var p = x.ref, A = alimentosSencillos(L), h = "";
+  h += '<div class="sen-g">' + x.items.filter(function (it) { return it[3] !== "postre"; }).map(function (it) {
+    var c = enCocido(it[0], it[1]);
+    return '<div><b>' + esc(cantidad(it[0], it[1])) + "</b><span>" + esc(nombreSimple(it[0])) + (c ? ' <small>≈ ' + c + " g hecho</small>" : "") + "</span></div>";
+  }).join("") + "</div>";
+  var plato = x.items.filter(function (it) { return it[3] !== "postre"; }), hecho = 0;
+  plato.forEach(function (it) { hecho += pesoHecho(it); });
+  h += '<p class="peq mut" style="margin:6px 0 0">En el plato, ya hecho: unos <b>' + Math.round(hecho / 10) * 10 + " g</b> · " + num(sumaMacros(plato).k) + " kcal</p>";
+  var pos = x.items.filter(function (it) { return it[3] === "postre"; });
+  if (pos.length) h += '<p class="peq mut" style="margin:4px 0 0">De postre: ' + pos.map(function (it) { return esc(cantidad(it[0], it[1]) + " de " + nombreSimple(it[0]).toLowerCase()); }).join(" y ") + "</p>";
+  if (p.pre) h += '<p class="peq" style="margin:6px 0 0">Antes del gym: poca grasa y la proteína justa; lo demás va a la cena.</p>';
+  h += '<ul class="sen-pasos">' + p.pasos.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>";
+  function fila(t, tit, lista, actual, sinOpc) {
+    if (!lista.length && !sinOpc) return "";
+    return '<div class="sen-f"><span>' + tit + '</span><div class="sen-c">' + (sinOpc ? '<button class="chip' + (!actual ? " on" : "") + '"' + attrs({ a: "sen", l: L, i: i, k: x.key, t: t, id: "" }) + ">Sin</button>" : "") +
+      lista.map(function (id) { return '<button class="chip' + (id === actual ? " on" : "") + '"' + attrs({ a: "sen", l: L, i: i, k: x.key, t: t, id: id }) + ">" + esc(nombreSimple(id)) + "</button>"; }).join("") + "</div></div>";
+  }
+  h += fila("p", "Proteína", A.p, p.el.p) + fila("c", "Hidrato", A.c, p.el.c) + fila("v", "Verdura", A.v, p.el.v, true);
+  h += '<div class="acciones"><button class="btn sec"' + attrs({ a: "otra", l: L, i: i, k: x.key }) + ">" + I.cambiar + "Me hago otra cosa</button>" +
+    '<button class="btn sec"' + attrs({ a: "fuera", l: L, i: i, k: x.key }) + ">" + I.fuera + "No la cocino yo</button></div>";
+  return h;
 }
 
 function avisosHoy(d) {
@@ -568,8 +598,23 @@ function vCocina() {
     h += '<button class="btn sec peq"' + attrs({ a: "receta-id", id: l.p.id }) + ">" + I.libro + "Pasos</button></div></div>";
   });
 
+  if (S.cfg.sencillo) {
+    /* Menú sencillo: qué toca cada día, con los gramos */
+    h += tituloSec("Menú sencillo", "Cada <em>día</em>");
+    h += '<div class="lista">';
+    S.semanas[w].dias.forEach(function (d, i) {
+      if (i < desdeDia(S.semanas[w])) return;
+      comidasDia(w, i).lista.forEach(function (x) {
+        if (!x.ref.sencillo) return;
+        h += '<div class="item"><div class="txt"><div class="nm">' + DIAS[i].slice(0, 3) + " · " + (x.key === "comida" ? "comida" : "cena") + " · " + esc(x.ref.n) + '</div><div class="dt">' +
+          x.items.filter(function (it) { return it[2] === "p" || it[2] === "c"; }).map(function (it) { return esc(cantidad(it[0], it[1]) + " " + nombreSimple(it[0]).toLowerCase()); }).join(" · ") + "</div></div></div>";
+      });
+    });
+    h += "</div>";
+    h += '<p class="nota">¿Quieres adelantar? Hornea de una vez la patata o la batata de 2–3 días y guárdala en la nevera; la carne y el pescado, mejor hechos en el momento (5–15 min).</p>';
+  }
   var momento = {};
-  S.semanas[w].dias.forEach(function (d, i) { if (i < desdeDia(S.semanas[w])) return; [["comida", d.comida], ["cena", d.cena]].forEach(function (x) { var p = plato(x[1]); if (!p.batch && !d.fuera[x[0]]) (momento[p.id] = momento[p.id] || { p: p, dias: [] }).dias.push(DIAS[i].slice(0, 3)); }); });
+  if (!S.cfg.sencillo) S.semanas[w].dias.forEach(function (d, i) { if (i < desdeDia(S.semanas[w])) return; [["comida", d.comida], ["cena", d.cena]].forEach(function (x) { var p = plato(x[1]); if (!p.batch && !d.fuera[x[0]]) (momento[p.id] = momento[p.id] || { p: p, dias: [] }).dias.push(DIAS[i].slice(0, 3)); }); });
   var mm = Object.keys(momento);
   if (mm.length) {
     h += tituloSec("Rápidos, sin tanda", "Al <em>momento</em>");
@@ -789,6 +834,7 @@ function vAjustes() {
     campoNum("Grasa", (c.kcal ? "Guías: 20–35 % de las kcal = " + Math.round(0.2 * c.kcal / 9) + "–" + Math.round(0.35 * c.kcal / 9) + " g" : "Orientativo 70-90 g") + porKg(c.grasa), "grasa", c.grasa, "g") +
     '<div class="campo"><label>Hidratos<small>(kcal − 4×prot − 9×grasa) ÷ 4' + (kg && hc != null ? " · " + num(hc / kg, 1) + " g/kg (fuerza: 3–7 g/kg)" : "") + '</small></label><b class="num">' + (hc == null ? "pendiente" : hc + " g") + "</b></div>" +
     campoSw("Ajustar raciones al objetivo", "Aceite para la grasa; arroz, pasta, patata… para las kcal", "ajusteHC", c.ajusteHC) +
+    campoSw("Menú sencillo", "Comida y cena: proteína + hidrato + verdura de lo que has comprado, con sus gramos y cómo hacerlo. Apagado: recetas completas", "sencillo", c.sencillo) +
     campoSw("Skyr de postre en la cena", "Si lo quitas, baja la proteína ~16 g", "postre", c.postre) +
     '<details class="pasos"><summary>De dónde salen estos números</summary><p class="peq">Proteína: 1,6–2,2 g/kg al día. Morton 2018 sitúa la meseta en 1,62 g/kg (IC 95 %: 1,03–2,20) y ve prudente ~2,2 g/kg; ISSN (Jäger 2017) da 1,4–2,0 como suficiente y 2,3–3,1 g/kg en déficit; ACSM/AND/DC 2016, 1,2–2,0. Por toma: 0,25 g/kg o 20–40 g cada 3–4 h (Jäger 2017); 0,4–0,55 g/kg en 4 tomas (Schoenfeld y Aragon 2018). Más por toma no se pierde: 100 g dan una respuesta mayor y más larga que 25 g (Trommelen 2023), así que repartir es práctico, no obligatorio. Después de entrenar: proteína en las 0–2 h siguientes; el momento del hidrato solo importa si vuelves a entrenar en menos de 4 h (ACSM/AND/DC 2016), por eso el post-entreno puede ser la comida. Antes de entrenar: 1–4 h antes, con hidrato y poca grasa, proteína y fibra (ACSM/AND/DC 2016). Ninguna guía da gramos de grasa: el tope de 15 g y los 0,4 g/kg de proteína cuando comes a 2 h 30 o menos son criterio de la app, no cifra de una guía. Hidratos en fuerza: 3–7 g/kg según volumen (los 5–7 g/kg vienen de deportes de resistencia). Grasa: 20–35 % de las kcal. Calorías: Mifflin-St Jeor (acierta dentro de ±10 % en la mayoría de adultos, Frankenfield 2005) por factor de actividad; para perder grasa sin perder músculo, 0,5–1 % del peso por semana (Helms 2014); recomposición = el ritmo más lento de ese rango. Ningún plato pasa del ~38 % de las kcal del día (criterio de la app). Alimentos: valores típicos de BEDCA; tu etiqueta manda.</p></details>' +
     '<p class="peq mut" style="margin:8px 0 0">Caseína: opcional, mezclada con el yogur o como toma aparte. No se suma.</p>';
@@ -1113,10 +1159,10 @@ function hojaFinCompra(l, refresco) {
   var st = S.compra[l] = S.compra[l] || { ok: {}, tengo: {} }, cb = st.cambio || {};
   var h = "<h2>¿Qué has <em>comprado</em>?</h2><p class='sub'>Marca lo que no cogiste y lo que cogiste en su lugar. Luego cambio los gramos de las recetas y, si a un plato le falta lo principal, te pongo otro que puedas hacer con lo que tienes.</p>";
   h += '<div class="lista">' + listaOriginal(l).map(function (x) {
-    var c = cb[x.id], est = c && c !== "-" ? "otra" : c === "-" ? "no" : st.ok[x.id] ? "si" : "no";
+    var c = cb[x.id], est = c && c !== "-" ? "otra" : c === "-" ? "no" : st.ok[x.id] ? "si" : "";
     var q = x.packs ? x.packs + " " + (x.a.pack.pk || ["envase", "envases"])[x.packs > 1 ? 1 : 0] : cantidad(x.id, x.compra);
     return '<div class="fc-it"><div class="txt"><div class="nm"><span>' + esc(x.a.n) + '</span></div><div class="dt">' + esc(q) +
-      (est === "otra" ? ' · <b>cogí ' + esc(alimento(c).n.toLowerCase()) + "</b>" : "") + "</div></div>" +
+      (est === "otra" ? ' · <b>cogí ' + esc(alimento(c).n.toLowerCase()) + "</b>" : !est ? " · sin marcar" : "") + "</div></div>" +
       '<div class="fila fc-b">' +
       '<button class="chip' + (est === "si" ? " on" : "") + '"' + attrs({ a: "fc-estado", l: l, id: x.id, v: "si" }) + ">Sí</button>" +
       '<button class="chip' + (est === "no" ? " on" : "") + '"' + attrs({ a: "fc-estado", l: l, id: x.id, v: "no" }) + ">No</button>" +
@@ -1609,6 +1655,12 @@ var ACC = {
   },
   "compra-reset": function (e) { if (!confirm("¿Desmarcar toda la lista?")) return false; if (S.compra[e.l]) S.compra[e.l].ok = {}; guardar(); FX.s("uncheck"); },
   tengo: function (e) { hojaTengo(e.l, e.id); return false; },
+  sen: function (e) {
+    var dia = S.semanas[e.l].dias[+e.i]; dia.simple = dia.simple || {};
+    var g = dia.simple[e.k] = dia.simple[e.k] || {};
+    g[e.t] = e.t === "v" ? (e.id || null) : e.id;
+    guardar(); FX.s("tap");
+  },
   "fin-compra": function (e) { hojaFinCompra(e.l); return false; },
   "fc-estado": function (e) {
     var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} }; st.cambio = st.cambio || {};
