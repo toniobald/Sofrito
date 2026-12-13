@@ -788,7 +788,8 @@ function alimentosSencillos(lunes) {
   var ids = deDisp(disponibles(lunes));
   if (ids.length < 4) {
     ids = lunes === lunesDe(new Date()) ? deDisp(disponibles(sumaDias(lunes, 7))) : [];
-    delMenu().forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
+    /* Si ya compraste (para la siguiente), solo eso: nada de proponer lo que no tienes */
+    if (ids.length < 4) delMenu().forEach(function (id) { if (ids.indexOf(id) < 0) ids.push(id); });
   }
   var r = { p: [], c: [], v: [] };
   ids.forEach(function (id) { var t = tipoSencillo(id); if (t) r[t].push(id); });
