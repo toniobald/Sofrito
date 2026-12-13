@@ -29,16 +29,16 @@ var ALIMENTOS = {
   pavo:       { n: "Pechuga de pavo (pieza)", sec: "carne", u: "g", est: "crudo", m: { k: 105, p: 23.5, c: 0, f: 1 } },
   pavo_pic:   { n: "Pavo picado", sec: "carne", u: "g", est: "crudo", m: { k: 120, p: 21, c: 0, f: 4 } },
   ternera:    { n: "Filete de ternera magra", sec: "carne", u: "g", est: "crudo", m: { k: 120, p: 21.5, c: 0, f: 4 } },
-  ternera_pic:{ n: "Carne picada de ternera (100 % carne)", sec: "carne", u: "g", est: "crudo", m: { k: 165, p: 20, c: 0, f: 9.5 }, nota: "Valores de una picada normal (~10 % de grasa). Que ponga «carne picada», no «preparado de carne»." },
-  lomo:       { n: "Lomo de cerdo (cinta)", sec: "carne", u: "g", est: "crudo", m: { k: 140, p: 21, c: 0, f: 6 } },
+  ternera_pic:{ n: "Carne picada de vacuno", sec: "carne", u: "g", est: "crudo", m: { k: 250, p: 18, c: 0, f: 20 }, nota: "Valor típico de BEDCA (~20 % de grasa). Si tu envase dice menos grasa, pon el tuyo en Ajustes › Alimentos. Que ponga «carne picada», no «preparado de carne»." },
+  lomo:       { n: "Lomo de cerdo (cinta)", sec: "carne", u: "g", est: "crudo", m: { k: 145, p: 21, c: 0, f: 6.5 } },
   solomillo:  { n: "Solomillo de cerdo", sec: "carne", u: "g", est: "crudo", m: { k: 115, p: 21, c: 0, f: 3.5 } },
 
   /* Pescado */
   salmon:     { n: "Salmón (lomos)", sec: "pescado", u: "g", est: "crudo", m: { k: 200, p: 20, c: 0, f: 13 } },
-  merluza:    { n: "Lomos de merluza sin espinas", sec: "cong", u: "g", est: "crudo", m: { k: 75, p: 16.5, c: 0, f: 1 }, nota: "Lomos congelados: casi sin espinas." },
+  merluza:    { n: "Lomos de merluza sin espinas", sec: "cong", u: "g", est: "crudo", m: { k: 86, p: 17, c: 0, f: 1.8 }, nota: "Lomos congelados: casi sin espinas." },
   bacalao:    { n: "Lomos de bacalao sin espinas", sec: "cong", u: "g", est: "crudo", m: { k: 75, p: 17.5, c: 0, f: 0.5 } },
   gambas:     { n: "Gambas o langostinos pelados", sec: "cong", u: "g", est: "crudo", m: { k: 80, p: 18, c: 0, f: 1 } },
-  atun:       { n: "Atún en lata al natural", sec: "latas", u: "g", est: "escurrido", m: { k: 110, p: 25, c: 0, f: 1 }, nota: "Gramos escurridos. Si lo compras en aceite, escúrrelo bien: suma unas 80 kcal por lata." },
+  atun:       { n: "Atún en lata al natural", sec: "latas", u: "g", est: "escurrido", m: { k: 116, p: 26, c: 0, f: 1 }, nota: "Gramos escurridos. Si lo compras en aceite, escúrrelo bien: suma unas 80 kcal por lata." },
   caballa:    { n: "Caballa en lata (AOVE)", sec: "latas", u: "g", est: "escurrido", m: { k: 230, p: 21, c: 0, f: 16 }, nota: "Gramos escurridos." },
   sardinas:   { n: "Sardinas en lata (AOVE)", sec: "latas", u: "g", est: "escurrido", m: { k: 210, p: 24, c: 0, f: 12 }, nota: "Gramos escurridos." },
 
@@ -147,7 +147,7 @@ var TURNOS = {
    Valores de referencia por 100 g (o por unidad); en crudo o en seco salvo que diga otra cosa.
    syn: cómo los puedes llamar al escribir. Todos se pueden corregir con la etiqueta en Ajustes › Alimentos */
 var ALIMENTOS_MAS = {
-  picada_mixta: { n: "Carne picada mixta (cerdo y vacuno)", sec: "carne", u: "g", est: "crudo", m: { k: 230, p: 17, c: 0.5, f: 18 }, syn: ["picada mixta", "carne picada mixta", "picada de cerdo"], extra: true },
+  picada_mixta: { n: "Carne picada mixta (cerdo y vacuno)", sec: "carne", u: "g", est: "crudo", m: { k: 270, p: 17, c: 0, f: 22 }, syn: ["picada mixta", "carne picada mixta", "picada de cerdo"], extra: true },
   burger_vacuno: { n: "Burger meat de vacuno", sec: "carne", u: "g", est: "crudo", m: { k: 210, p: 16, c: 2, f: 15 }, syn: ["burger meat", "hamburguesa de vacuno", "hamburguesa", "hamburguesas"], extra: true },
   burger_pollo: { n: "Hamburguesa de pollo", sec: "carne", u: "g", est: "crudo", m: { k: 150, p: 17, c: 3, f: 7 }, syn: ["hamburguesa de pollo", "burger de pollo"], extra: true },
   muslo_pollo: { n: "Muslo de pollo con piel", sec: "carne", u: "g", est: "crudo", m: { k: 215, p: 18, c: 0, f: 15.5 }, syn: ["muslo de pollo", "muslos de pollo", "muslos"], extra: true },
