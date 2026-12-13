@@ -12,6 +12,7 @@ function estadoInicial() {
       cuotas: clone(CUOTAS_DEF), cuotasV: 2,
       tiendas: clone(TIENDA_POR_SECCION),
       turnos: { m: clone(TURNOS.m.h), t: clone(TURNOS.t.h), n: clone(TURNOS.n.h), l: clone(TURNOS.l.h) },
+      sinGym: { m: hSinGym("m"), t: hSinGym("t"), n: hSinGym("n"), l: hSinGym("l") },
       compra: clone(COMPRA_DEF),
       planDia: 4, planHora: "18:00",
       libres: [5, 6], gymDias: [0, 1, 3, 4],
@@ -22,6 +23,7 @@ function estadoInicial() {
   };
 }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function hSinGym(t) { var x = SIN_GYM[t]; return { desayuno: x.desayuno, comida: x.comida, cena: x.cena }; }
 
 var S;
 function cargar() {
@@ -41,6 +43,12 @@ function cargar() {
         if (igual) base.cfg.cuotas = clone(CUOTAS_DEF);
         base.cfg.cuotasV = 2;
       }
+      /* Tarde con gym: desayuno a las 9 y gym a las 10 (antes 8 y 9). Solo si nunca lo has tocado */
+      var tt = base.cfg.turnos && base.cfg.turnos.t;
+      if (!base.cfg.horV && tt && tt.desayuno === "08:00" && tt.gym === "09:00" && tt.post === "10:45" && tt.comida === "13:30") {
+        base.cfg.turnos.t = clone(TURNOS.t.h);
+      }
+      base.cfg.horV = 2;
     }
   } catch (e) {}
   S = base;
@@ -122,7 +130,50 @@ function tipoHorario(lunes, i) {
   var ant = i > 0 ? sem.dias[i - 1] : (S.semanas[sumaDias(lunes, -7)] || { dias: [] }).dias[6];
   return ant && ant.t === "n" ? "pn" : "l";
 }
-function comeEnTrabajo(t, comida) { return TURNOS[t] && TURNOS[t].trabajo === comida; }
+function comeEnTrabajo(t, comida, gym) {
+  if (gym === false && SIN_GYM[t] && SIN_GYM[t].trabajo) return SIN_GYM[t].trabajo === comida;
+  return !!TURNOS[t] && TURNOS[t].trabajo === comida;
+}
+/* Minutos del día con la madrugada al final (las 03:00 cuentan como 27:00) */
+function minD(h) { var m = minutos(h); return m < 360 ? m + 1440 : m; }
+function hhmm(m) { m = ((Math.round(m / 5) * 5) % 1440 + 1440) % 1440; return pad(Math.floor(m / 60)) + ":" + pad(m % 60); }
+/* Horario real de un día:
+   - sin gym: tres comidas con el horario «sin gym» del turno, sin post-entreno;
+   - con gym: el del turno; si ese día has movido la hora del gym, las comidas se recolocan alrededor
+     (desayuno antes, post-entreno al volver) y si la comida cae justo después del gym, la comida hace de post-entreno;
+   - encima, las horas que hayas cambiado a mano ese día. */
+function planDia(lunes, i) {
+  var sem = S.semanas[lunes], dia = sem.dias[i], ht = tipoHorario(lunes, i), base = horario(ht), h = {}, keys, junta = false;
+  if (!dia.gym) {
+    var sg = (S.cfg.sinGym || {})[ht] || SIN_GYM[ht] || SIN_GYM.l;
+    h = { desayuno: sg.desayuno, comida: sg.comida, cena: sg.cena, gym: base.gym };
+    keys = ["desayuno", "comida", "cena"];
+  } else {
+    for (var k in base) h[k] = base[k];
+    keys = ["desayuno", "post", "comida", "cena"];
+    if (dia.gymH && dia.gymH !== base.gym) {
+      var G = minD(dia.gymH), d = minD(base.desayuno), c = minD(base.comida), vuelta = G + 105;
+      h.gym = dia.gymH;
+      /* Gym más tarde: el desayuno se acerca al gym (si la comida no va antes); más temprano: el desayuno se adelanta */
+      if (G < minD(base.gym)) h.desayuno = hhmm(Math.min(d, G - 60));
+      else if (c > G - 90) h.desayuno = hhmm(Math.max(d, G - 150));
+      h.post = hhmm(vuelta);
+      /* La comida cae entre el gym y hasta ~2 h después de volver: la comida es el post-entreno */
+      if (c > G - 90 && c < vuelta + 120) { junta = true; h.comida = h.post; }
+      else if (c > G - 90 && c < vuelta) h.comida = hhmm(vuelta);
+    }
+  }
+  if (junta) keys = ["desayuno", "comida", "cena"];
+  if (dia.horas) for (var kh in dia.horas) if (keys.indexOf(kh) >= 0 || kh === "gym") h[kh] = dia.horas[kh];
+  /* La merienda-cena, al menos 2 h 30 después de la comida anterior */
+  if (dia.gym) {
+    var prev = 0; keys.forEach(function (x) { if (x !== "cena") prev = Math.max(prev, minD(h[x])); });
+    if (minD(h.cena) < prev + 150 && !(dia.horas && dia.horas.cena) && !comeEnTrabajo(dia.t, "cena", true)) h.cena = hhmm(prev + 150);
+  }
+  keys.sort(function (a, b) { return minD(h[a]) - minD(h[b]); });
+  return { h: h, keys: keys, ht: ht, junta: junta };
+}
+function clavesDia(lunes, i) { return S.semanas[lunes] ? planDia(lunes, i).keys : ["desayuno", "post", "comida", "cena"]; }
 function ordenComidas(t, gym, h) {
   h = h || horario(t);
   var lista = ["desayuno", "post", "comida", "cena"];
@@ -253,7 +304,7 @@ function diasPorDefecto(turnoSemana) {
 /* ---------- Comidas de un día, con raciones ajustadas ---------- */
 function comidasDia(lunes, i) {
   var sem = S.semanas[lunes]; if (!sem) return null;
-  var dia = sem.dias[i], ht = tipoHorario(lunes, i), h = horario(ht);
+  var dia = sem.dias[i], P = planDia(lunes, i), ht = P.ht, h = P.h;
   var des = desayuno(dia.des), po = post(dia.post), pc = plato(dia.comida), pn = plato(dia.cena);
   var m = {
     desayuno: { key: "desayuno", ref: des, tipo: "des", items: des.ing.map(clone) },
@@ -263,6 +314,12 @@ function comidasDia(lunes, i) {
   };
   m.comida.items.push(["fruta", 1, "x", "postre"]);
   if (S.cfg.postre) m.cena.items.push(["skyr", 150, "x", "postre"]);
+  /* Tres comidas: fuera el post-entreno, y su proteína se reparte en las demás */
+  if (P.keys.indexOf("post") < 0) {
+    var pPost = sumaMacros(m.post.items).p;
+    delete m.post;
+    reponerProteina(m, pPost, P.junta);
+  }
 
   ajustarHidratos(m, dia);
 
@@ -276,11 +333,11 @@ function comidasDia(lunes, i) {
   }
   if (delta && S.cfg.ajusteHC && S.cfg.kcal) compensar(m, dia, delta);
 
-  var orden = ordenComidas(dia.t, dia.gym, h);
-  var lista = orden.map(function (k) {
+  var lista = P.keys.map(function (k) {
     var x = m[k];
     x.hora = h[k]; x.gymHora = h.gym;
-    x.trabajo = comeEnTrabajo(dia.t, k);
+    x.trabajo = comeEnTrabajo(dia.t, k, !!dia.gym);
+    x.postGym = P.junta && k === "comida";
     x.fuera = !!dia.fuera[k];
     x.hecho = !!dia.hecho[k];
     x.ext = x.fuera ? ext[k] || null : null;
@@ -294,7 +351,26 @@ function comidasDia(lunes, i) {
   });
   var com = { k: 0, p: 0, c: 0, f: 0 };
   lista.forEach(function (x) { if (x.hecho && (!x.fuera || (x.ext && x.ext.mac))) { com.k += x.mac.k; com.p += x.mac.p; com.c += x.mac.c; com.f += x.mac.f; } });
-  return { dia: dia, lista: lista, tot: tot, com: com, pendiente: pendiente, gymHora: h.gym, ht: ht };
+  return { dia: dia, lista: lista, tot: tot, com: com, pendiente: pendiente, gymHora: h.gym, ht: ht, junta: P.junta };
+}
+
+/* Sin post-entreno, su proteína pasa a la proteína de las otras comidas (piezas en gramos, de 10 en 10, hasta +40 %).
+   Si la comida hace de post-entreno, ella se lleva la mayor parte. Lo que no quepa, un skyr de postre en la comida. */
+function reponerProteina(m, falta, junta) {
+  var reparto = junta ? { comida: 0.6, cena: 0.25, desayuno: 0.15 } : { comida: 0.4, cena: 0.4, desayuno: 0.2 };
+  for (var k in reparto) {
+    if (!m[k]) continue;
+    var objetivo = falta * reparto[k], its = m[k].items.filter(function (it) { return it[2] === "p" && alimento(it[0]).u === "g"; });
+    var pTot = 0; its.forEach(function (it) { pTot += macros(it[0], it[1]).p; });
+    if (!pTot) continue;
+    var f = Math.min(1.4, 1 + objetivo / pTot), puesto = 0;
+    its.forEach(function (it) {
+      var nq = Math.round(it[1] * f / 10) * 10, antes = macros(it[0], it[1]).p;
+      it[1] = nq; puesto += macros(it[0], nq).p - antes;
+    });
+    falta -= puesto;
+  }
+  if (falta > 12 && m.comida) m.comida.items.push(["skyr", Math.min(250, Math.round(falta / 11 * 10) * 10), "x", "postre"]);
 }
 
 function ajustarHidratos(m, dia) {
@@ -304,8 +380,14 @@ function ajustarHidratos(m, dia) {
   var pesos = dia.t === "n" ? { desayuno: 0.15, post: 0.25, comida: 0.42, cena: 0.18 } : { desayuno: 0.15, post: 0.25, comida: 0.3, cena: 0.3 };
   /* Sin gimnasio, la merienda no necesita tanto hidrato: pasa a comida y cena */
   if (!dia.gym) { var sobra = pesos.post - 0.1; pesos.post = 0.1; pesos.comida += sobra / 2; pesos.cena += sobra / 2; }
+  /* Sin post-entreno: su parte va a la comida si ella hace de post; si no, se reparte */
+  if (!m.post) {
+    var pp = pesos.post; delete pesos.post;
+    if (dia.gym) pesos.comida += pp; else { pesos.desayuno += pp * 0.3; pesos.comida += pp * 0.35; pesos.cena += pp * 0.35; }
+  }
   function total() { var t = 0; for (var k in m) t += sumaMacros(m[k].items).k; return t; }
   function itemHC(k) {
+    if (!m[k]) return null;
     var its = m[k].items;
     for (var i = 0; i < its.length; i++) if (its[i][2] === "c" && alimento(its[i][0]).sc) return its[i];
     return null;
@@ -392,7 +474,7 @@ function compensar(m, dia, delta) {
   }
   var pesos = { desayuno: 0.15, post: 0.25, comida: 0.3, cena: 0.3 }, sumW = 0, cand = [];
   for (var k in pesos) {
-    if (dia.hecho[k] || dia.fuera[k]) continue;
+    if (!m[k] || dia.hecho[k] || dia.fuera[k]) continue;
     var its = m[k].items, it = null;
     for (var i = 0; i < its.length; i++) if (its[i][2] === "c" && alimento(its[i][0]).sc) { it = its[i]; break; }
     if (it) { cand.push([it, pesos[k]]); sumW += pesos[k]; }
@@ -534,14 +616,16 @@ function diaCompleto(fecha) {
   if (!sem) return false;
   var dia = sem.dias[idxDia(d)];
   /* Para la racha basta con 3 de 4: olvidar marcar una no la rompe */
-  return hechasDia(fecha) >= 3;
+  return hechasDia(fecha) >= Math.max(2, totalDia(fecha) - 1);
 }
+/* Cuántas comidas tiene un día: 4 con gym, 3 sin gym (o si la comida hace de post-entreno) */
+function totalDia(fecha) { var d = deIso(fecha); return clavesDia(lunesDe(d), idxDia(d)).length; }
 function hechasDia(fecha) {
   var d = deIso(fecha), sem = S.semanas[lunesDe(d)];
   if (!sem) return 0;
   var dia = sem.dias[idxDia(d)], n = 0;
   var pasado = fecha < iso(diaActivo());
-  ["desayuno", "post", "comida", "cena"].forEach(function (k) { if (dia.hecho[k] || (pasado && dia.fuera[k])) n++; });
+  clavesDia(lunesDe(d), idxDia(d)).forEach(function (k) { if (dia.hecho[k] || (pasado && dia.fuera[k])) n++; });
   return n;
 }
 /* Días completos seguidos, contando hoy si ya está completo (si no, desde ayer) */

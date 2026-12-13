@@ -107,15 +107,15 @@ function vHoy() {
   }
   var cd = comidasDia(L, i), dia = cd.dia, T = TURNOS[dia.t];
   h += cabecera(kick + " · " + (dia.t === "l" ? "libre" : T.n.toLowerCase()), DIAS[i] + " <em>" + d.getDate() + "</em>",
-    '<div class="fila" style="margin-top:14px"><button class="chip ' + (dia.gym ? "verde" : "") + '"' + attrs({ a: "gym", l: L, i: i }) + ">" + I.gym + (dia.gym ? "Gym " + esc(cd.gymHora) : "Sin gym hoy") + "</button>" +
+    '<div class="fila" style="margin-top:14px"><button class="chip ' + (dia.gym ? "verde" : "") + '"' + attrs({ a: "hoja-dia", l: L, i: i }) + ">" + I.gym + (dia.gym ? "Gym " + esc(cd.gymHora) : "Sin gym · 3 comidas") + "</button>" +
     '<span class="chip turno t' + dia.t + '"><span class="dot" style="background:var(--tc)"></span>' + T.n + "</span>" +
     (T.trabajo ? '<span class="chip">' + I.taper + "Táper: " + (T.trabajo === "comida" ? "comida" : "cena") + "</span>" : "") + "</div>");
 
   /* Hero: progreso del día, racha y macros */
-  var hechas = hechasDia(hoyIso), rch = racha(hoyIso), R = 38, C = 2 * Math.PI * R;
-  var frase = hechas === 0 ? "Hoy toca <em>arrancar</em>" : hechas === 4 ? "Día <em>completo</em>" : hechas >= 2 ? "Vas por la <em>mitad</em>" : "Buen <em>comienzo</em>";
+  var hechas = hechasDia(hoyIso), rch = racha(hoyIso), R = 38, C = 2 * Math.PI * R, nTot = cd.lista.length;
+  var frase = hechas === 0 ? "Hoy toca <em>arrancar</em>" : hechas >= nTot ? "Día <em>completo</em>" : hechas >= 2 ? "Vas por la <em>mitad</em>" : "Buen <em>comienzo</em>";
   var hc = carbsObjetivo(), t = cd.tot, lectura = lecturaDia(cd, hechas);
-  h += '<section class="hero' + (hechas === 4 ? " completo" : "") + '"><div class="hero-top"><div class="anillo"><svg viewBox="0 0 86 86"><circle class="fondo" cx="43" cy="43" r="' + R + '"/><circle class="valor" cx="43" cy="43" r="' + R + '" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - hechas / 4)).toFixed(1) + '"/></svg><div class="dentro"><span data-n="' + hechas + '">' + hechas + "</span><small>DE 4</small></div></div>" +
+  h += '<section class="hero' + (hechas >= nTot ? " completo" : "") + '"><div class="hero-top"><div class="anillo"><svg viewBox="0 0 86 86"><circle class="fondo" cx="43" cy="43" r="' + R + '"/><circle class="valor" cx="43" cy="43" r="' + R + '" stroke-dasharray="' + C.toFixed(1) + '" stroke-dashoffset="' + (C * (1 - hechas / nTot)).toFixed(1) + '"/></svg><div class="dentro"><span data-n="' + hechas + '">' + hechas + "</span><small>DE " + nTot + "</small></div></div>" +
     '<div class="hero-txt"><div class="grande">' + frase + '</div><div class="peq lectura">' + lectura + "</div>" +
     '<span class="racha' + (rch ? " viva" : "") + '">' + I.llama + (rch ? rch + (rch === 1 ? " día seguido" : " días seguidos") : "Hoy empieza tu racha") + "</span></div></div>";
   /* Las barras cuentan lo ya comido (lo marcado), no lo planificado */
@@ -166,8 +166,8 @@ function lecturaDia(cd, hechas) {
   /* La siguiente es la primera sin marcar que aún no ha pasado (con margen); si todas pasaron, la primera sin marcar */
   cd.lista.forEach(function (x) { var xm = minutos(x.hora); if (xm < 360) xm += 1440; if (!sig && !x.hecho && !x.fuera && xm + 75 >= nm) sig = x; });
   if (!sig) cd.lista.forEach(function (x) { if (!sig && !x.hecho && !x.fuera) sig = x; });
-  if (hechas === 0) return "Hoy son " + num(t.p) + " g de proteína en 4 comidas." + (sig ? (sig === cd.lista[0] ? " Empiezas a las " : " La siguiente, a las ") + esc(sig.hora) + "." : "");
-  if (hechas >= 4 || !sig) return co.p >= obj - 5 ? "Proteína cumplida: " + num(co.p) + " g. Así se construye." : "Has cerrado el día con " + num(co.p) + " g de proteína.";
+  if (hechas === 0) return "Hoy son " + num(t.p) + " g de proteína en " + cd.lista.length + " comidas." + (sig ? (sig === cd.lista[0] ? " Empiezas a las " : " La siguiente, a las ") + esc(sig.hora) + "." : "");
+  if (hechas >= cd.lista.length || !sig) return co.p >= obj - 5 ? "Proteína cumplida: " + num(co.p) + " g. Así se construye." : "Has cerrado el día con " + num(co.p) + " g de proteína.";
   var falta = Math.max(0, obj - co.p);
   if (falta <= 5) return "Proteína ya cumplida. Lo que queda es energía para el día.";
   return "Llevas " + num(co.p) + " g de proteína. Te faltan " + num(falta) + " y la siguiente es a las " + esc(sig.hora) + ".";
@@ -277,7 +277,7 @@ function etiquetaComida(x, dia) {
     return ["Desayuno", antes ? "pre-entreno" : ""];
   }
   if (x.key === "post") return dia.gym ? ["Post-entreno", ""] : ["Merienda", ""];
-  if (x.key === "comida") return ["Comida", ""];
+  if (x.key === "comida") return ["Comida", x.postGym ? "post-entreno" : ""];
   return ["Merienda-cena", ""];
 }
 
@@ -779,6 +779,11 @@ function vAjustes() {
     [["desayuno", "Desayuno"], ["gym", "Gimnasio"], ["post", "Post-entreno"], ["comida", "Comida"], ["cena", "Merienda-cena"]].forEach(function (y) {
       x += '<div class="campo"><label>' + y[1] + (TURNOS[t].trabajo === y[0] ? "<small>táper al trabajo</small>" : "") + "</label>" + inHora("turnos." + t + "." + y[0], horario(t)[y[0]]) + "</div>";
     });
+    var sg = (c.sinGym || {})[t] || SIN_GYM[t];
+    x += '<div class="subgrupo">' + TURNOS[t].n + " · sin gym</div>";
+    [["desayuno", "Desayuno"], ["comida", "Comida"], ["cena", "Merienda-cena"]].forEach(function (y) {
+      x += '<div class="campo"><label>' + y[1] + (comeEnTrabajo(t, y[0], false) ? "<small>táper al trabajo</small>" : "") + "</label>" + inHora("sinGym." + t + "." + y[0], sg[y[0]]) + "</div>";
+    });
   });
   G.hor = grupo("Horarios por turno", x);
 
@@ -921,6 +926,23 @@ function hojaPoner(id) {
   });
   if (!n) h += '<p class="peq mut">No hay días planificados por delante. Planifica la semana y vuelve.</p>';
   abrirHoja(h);
+}
+
+/* El día: si vas al gym, a qué hora, y las horas de cada comida. Todo es solo para ese día */
+function hojaDia(l, i, refresco) {
+  var dia = S.semanas[l].dias[i], P = planDia(l, i), f = deIso(sumaDias(l, i)), cd = comidasDia(l, i);
+  var h = "<h2>Tu <em>día</em></h2><p class='sub'>" + DIAS[i] + " " + f.getDate() + " · " + (dia.t === "l" ? "libre" : "turno de " + TURNOS[dia.t].n.toLowerCase()) + ". Lo que cambies aquí vale solo para este día; avisos y widget lo siguen.</p>";
+  h += '<div class="campo"><label>Voy al gym<small>' + (dia.gym ? (P.junta ? "Tres comidas: la comida hace de post-entreno" : "Cuatro comidas, con post-entreno") : "Tres comidas: desayuno, comida y merienda-cena") + '</small></label><label class="sw"><input type="checkbox" switch' + (dia.gym ? " checked" : "") + attrs({ hd: "gym", l: l, i: i }) + "><span></span></label></div>";
+  if (dia.gym) h += '<div class="campo"><label>Hora del gym<small>Las comidas se colocan alrededor</small></label><input class="inp time" type="time" value="' + esc(P.h.gym) + '"' + attrs({ hd: "gymH", l: l, i: i }) + "></div>";
+  h += '<div class="subgrupo">Horas de las comidas</div>';
+  cd.lista.forEach(function (x) {
+    var et = etiquetaComida(x, dia);
+    h += '<div class="campo"><label>' + et[0] + (et[1] ? "<small>" + et[1] + "</small>" : "") + (x.hecho ? "<small>hecha</small>" : "") + '</label><input class="inp time" type="time" value="' + esc(x.hora) + '"' + attrs({ hd: "horas." + x.key, l: l, i: i }) + "></div>";
+  });
+  if (P.junta) h += '<p class="peq mut">La comida cae justo al volver del gym, así que hace de post-entreno: lleva su proteína y su hidrato.</p>';
+  if (dia.gymH || dia.horas) h += '<button class="btn sec ancho mt"' + attrs({ a: "dia-reset", l: l, i: i }) + ">Volver al horario del turno</button>";
+  if (refresco) { var hj = $("#hoja"), y = hj.scrollTop; hj.innerHTML = '<div class="asa"></div>' + h; hj.scrollTop = y; FX.hapticos(hj); }
+  else abrirHoja(h);
 }
 
 /* Solo cuando hay tápers guardados: usar uno o pedir otro plato al azar */
@@ -1098,17 +1120,18 @@ function recolocarTrabajo(sem) {
 
 /* Celebración de día completo: pantalla entera, el anillo se cierra arco a arco con brillo, la racha y confeti.
    Como cuando cierras los anillos del Apple Watch. Se quita sola o tocando */
-function celebrarDia(r) {
+function celebrarDia(r, nT) {
+  nT = nT || 4;
   FX.s("logro");
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { toast("Día completo · " + r + (r === 1 ? " día" : " días") + " de racha"); return; }
-  var R = 70, C = 2 * Math.PI * R, seg = C / 4 - 10, arcos = "";
-  ["var(--c-desayuno)", "var(--c-post)", "var(--c-comida)", "var(--c-cena)"].forEach(function (c, n) {
-    arcos += '<circle cx="90" cy="90" r="' + R + '" stroke="' + c + '" stroke-dasharray="0 ' + C + '" data-s="' + seg + '" data-c="' + C + '" stroke-dashoffset="' + (-(n * C / 4) - 5) + '" style="transition-delay:' + (0.25 + n * 0.22) + 's"/>';
+  var R = 70, C = 2 * Math.PI * R, seg = C / nT - 10, arcos = "";
+  (nT === 4 ? ["var(--c-desayuno)", "var(--c-post)", "var(--c-comida)", "var(--c-cena)"] : ["var(--c-desayuno)", "var(--c-comida)", "var(--c-cena)"]).forEach(function (c, n) {
+    arcos += '<circle cx="90" cy="90" r="' + R + '" stroke="' + c + '" stroke-dasharray="0 ' + C + '" data-s="' + seg + '" data-c="' + C + '" stroke-dashoffset="' + (-(n * C / nT) - 5) + '" style="transition-delay:' + (0.25 + n * 0.22) + 's"/>';
   });
   var o = document.createElement("div");
   o.className = "fiesta";
   o.innerHTML = '<div class="fi-luz"></div><div class="fi-c"><svg viewBox="0 0 180 180">' + '<circle cx="90" cy="90" r="' + R + '" class="fi-pista"/>' + arcos +
-    '</svg><div class="fi-n"><b>4</b><small>de 4</small></div></div><div class="fi-t">Día <em>completo</em></div><div class="fi-s">' + (r === 1 ? "Primer día de racha. Mañana, el segundo." : r + " días seguidos. Así se construye.") + "</div>";
+    '</svg><div class="fi-n"><b>' + nT + '</b><small>de ' + nT + '</small></div></div><div class="fi-t">Día <em>completo</em></div><div class="fi-s">' + (r === 1 ? "Primer día de racha. Mañana, el segundo." : r + " días seguidos. Así se construye.") + "</div>";
   document.body.appendChild(o);
   requestAnimationFrame(function () { requestAnimationFrame(function () {
     o.classList.add("on");
@@ -1217,6 +1240,8 @@ var ACC = {
   "ir-plan": function (e) { UI.tab = "semana"; UI.sem = e.l === lunesDe(diaActivo()) ? "act" : "sig"; UI.plan = null; scrollTo(0, 0); FX.s("tab"); return "entra"; },
   sem: function (e) { UI.sem = e.s; UI.plan = null; FX.s("tap"); return "entra"; },
   gen: function (e) { crearSemana(e.l, e.t); FX.s("logro"); toast("Listo: menú, compra y tanda"); return "entra"; },
+  "hoja-dia": function (e) { hojaDia(e.l, +e.i); return false; },
+  "dia-reset": function (e) { var d = S.semanas[e.l].dias[+e.i]; delete d.gymH; delete d.horas; guardar(); FX.s("tap"); render(); hojaDia(e.l, +e.i, true); return false; },
   gym: function (e) { var d = S.semanas[e.l].dias[+e.i]; d.gym = !d.gym; guardar(); FX.s("tap"); },
   abrir: function (e, el) {
     var card = el.closest(".meal"), abierta = !card.classList.contains("abierta");
@@ -1232,7 +1257,7 @@ var ACC = {
     UI.abiertas[clave] = false; UI.flash = clave;
     if (d.hecho[e.k]) {
       var f = sumaDias(e.l, +e.i);
-      if (hechasDia(f) === 4) celebrarDia(racha(f));
+      if (hechasDia(f) >= totalDia(f)) celebrarDia(racha(f), totalDia(f));
       else FX.s("check");
     } else FX.s("uncheck");
   },
@@ -1245,7 +1270,7 @@ var ACC = {
     });
     guardar();
     var fa = sumaDias(e.l, +e.i);
-    if (hechasDia(fa) === 4) celebrarDia(racha(fa));
+    if (hechasDia(fa) >= totalDia(fa)) celebrarDia(racha(fa), totalDia(fa));
     else { FX.s("check"); toast("Hecho. Bien llevado."); }
   },
   fuera: function (e) { UI.fuFoto = null; hojaFuera(e.l, +e.i, e.k); return false; },
@@ -1487,14 +1512,14 @@ function intro() {
   INTRO = true;
   var d = diaActivo(), hr = ahora().getHours(), L = lunesDe(d), i = idxDia(d), sem = S.semanas[L];
   var saludo = hr >= 6 && hr < 14 ? ["Buenos", "<em>días</em>"] : hr >= 14 && hr < 21 ? ["Buenas", "<em>tardes</em>"] : ["Buenas", "<em>noches</em>"];
-  var k = DIAS[i].toLowerCase() + " " + d.getDate(), linea, hechas = 0, noche = hr >= 23 || hr < 5;
+  var k = DIAS[i].toLowerCase() + " " + d.getDate(), linea, hechas = 0, noche = hr >= 23 || hr < 5, nA = 4;
   if (!sem) linea = "Vamos a montar <b>tu semana</b>";
   else {
     var cd = comidasDia(L, i), T = TURNOS[cd.dia.t], sig = null;
     if (cd.dia.t === "n" || cd.ht === "pn") noche = true;
     k = (cd.dia.t === "l" ? "Día libre" : "Turno de " + T.n.toLowerCase()) + " · " + k;
     ov.style.setProperty("--tc", "var(--t-" + cd.dia.t + ")");
-    hechas = cd.lista.filter(function (x) { return x.hecho; }).length;
+    hechas = cd.lista.filter(function (x) { return x.hecho; }).length; nA = cd.lista.length;
     cd.lista.forEach(function (x) { if (!sig && !x.hecho && !x.fuera) sig = x; });
     var nm = minActivo();
     var sm = sig ? minutos(sig.hora) : 0; if (sm < 360) sm += 1440;
@@ -1505,9 +1530,9 @@ function intro() {
   ov.querySelector(".in-s").innerHTML = saludo.map(function (w, n) { return '<span class="w" style="--n:' + n + '">' + w + "</span>"; }).join(" ");
   ov.querySelector(".in-l").innerHTML = linea;
   /* El aro: cuatro tramos de metal, uno por comida. Se encienden uno tras otro los hechos; el siguiente, late */
-  var C = 2 * Math.PI * 78, gap = 12, seg = C / 4 - gap, svg = "", grados = gap / 2 / C * 360;
-  for (var n = 0; n < 4; n++) {
-    var rot = "rotate(" + (n * 90 + grados) + " 84 84)";
+  var C = 2 * Math.PI * 78, gap = 12, seg = C / nA - gap, svg = "", grados = gap / 2 / C * 360;
+  for (var n = 0; n < nA; n++) {
+    var rot = "rotate(" + (n * 360 / nA + grados) + " 84 84)";
     svg += '<circle class="pista" cx="84" cy="84" r="78" stroke-dasharray="' + seg.toFixed(1) + " " + (C - seg).toFixed(1) + '" transform="' + rot + '"/>';
     if (n < hechas) svg += '<circle class="valor" cx="84" cy="84" r="78" stroke-dasharray="' + seg.toFixed(1) + " " + C.toFixed(1) + '" stroke-dashoffset="' + seg.toFixed(1) + '" transform="' + rot + '" style="transition-delay:' + (1.0 + n * 0.16) + 's"/>';
     else if (n === hechas && sem) svg += '<circle class="toca" cx="84" cy="84" r="78" stroke-dasharray="' + seg.toFixed(1) + " " + (C - seg).toFixed(1) + '" transform="' + rot + '"/>';
@@ -1641,6 +1666,14 @@ function iniciar() {
         try { var d = JSON.parse(t); if (!d.cfg || !d.semanas) throw 0; localStorage.setItem(KEY, JSON.stringify(d)); cargar(); guardar(); render(true); toast("Datos importados"); }
         catch (x) { toast("Ese archivo no es una copia de Lar"); }
       });
+      return;
+    }
+    if (el.dataset.hd) {
+      var dd = S.semanas[el.dataset.l].dias[+el.dataset.i], q = el.dataset.hd;
+      if (q === "gym") { dd.gym = el.checked; delete dd.gymH; delete dd.horas; }
+      else if (q === "gymH") { if (el.value) dd.gymH = el.value; delete dd.horas; }
+      else if (el.value) { dd.horas = dd.horas || {}; dd.horas[q.split(".")[1]] = el.value; }
+      guardar(); FX.s("tap"); render(); hojaDia(el.dataset.l, +el.dataset.i, true);
       return;
     }
     if (!el.dataset.cfg) return;

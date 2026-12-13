@@ -290,7 +290,7 @@ function animoWidget(M, o, ahora, sueno) {
   let atrasada = false;
   if (o.lista) for (const x of o.lista) { if (x.hecho || x.fuera) continue; const tt = fechaHora(M, o.d, x.hora); if ((ahora - tt) / 6e4 > 75) atrasada = true; }
   if (atrasada) return { cara: "avisa", pal: noche ? "N" : "" };
-  if (noche) return { cara: e < 0.3 || (h >= 1 && h < 6) ? "dormida" : o.hechas === 4 ? "feliz" : "atenta", pal: "N" };
+  if (noche) return { cara: e < 0.3 || (h >= 1 && h < 6) ? "dormida" : o.lista && o.hechas >= o.lista.length ? "feliz" : "atenta", pal: "N" };
   if (e < 0.3 || (sueno && sueno.h < 6)) return { cara: "cansada", pal: "C" };
   if (o.lista && o.hechas === o.lista.length) return { cara: "feliz", pal: e > 0.7 ? "E" : "" };
   if (o.sig && (o.sig.t - ahora) / 6e4 <= 15) return { cara: "sorpresa", pal: "" };
@@ -342,7 +342,7 @@ function barra(ancho, alto, frac, claro) {
 }
 /* Cuatro puntos: comidas hechas del día */
 function puntos(lista, siguienteKey) {
-  const d = 7, gap = 5, ctx = new DrawContext(); ctx.size = new Size(4 * d + 3 * gap, d); ctx.opaque = false; ctx.respectScreenScale = true;
+  const d = 7, gap = 5, ctx = new DrawContext(); ctx.size = new Size(lista.length * (d + gap) - gap, d); ctx.opaque = false; ctx.respectScreenScale = true;
   lista.forEach((x, i) => {
     const r = new Rect(i * (d + gap), 0, d, d);
     if (x.hecho) { ctx.setFillColor(P.tinta); ctx.fillEllipse(r); }
@@ -412,7 +412,7 @@ function kicker(st, o, conTurno, conPuntos) {
   txt(f, "LAR", 10, "mono", P.tinta);
   if (o.turno && conTurno) txt(f, "· " + o.turno.toUpperCase(), 10, "mono", P.mute);
   f.addSpacer();
-  if (conPuntos && o.lista) fijo(f.addImage(puntos(o.lista, o.sig && o.sig.x.key)), 43, 7);
+  if (conPuntos && o.lista) fijo(f.addImage(puntos(o.lista, o.sig && o.sig.x.key)), o.lista.length * 12 - 5, 7);
   return f;
 }
 function lineaAviso(st, o, size) {
