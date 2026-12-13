@@ -56,21 +56,36 @@ var FX = (function () {
      Es lo que hace la librería ios-haptics 3.3. El evento sigue llegando al botón como siempre. */
   var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var SELECTOR = "[data-a],[data-tab],.btn,.chip[data-a],.check,.opcion,.slot,.item[data-a],.ibtn,.turno-b,.pd button,.stepper button,.toast button";
-  function capa(el) {
-    if (el.querySelector(":scope > label[data-h]") || el.tagName === "LABEL" || el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA" || el.tagName === "SUMMARY" || el.querySelector("input,select,textarea,label:not([data-h])") || el.querySelector(SELECTOR)) return;
+  /* Dos pasadas: primero se lee todo (qué botones necesitan capa y si están en position: static) y luego se escribe.
+     Mezclar lecturas de estilo con inserciones obligaba al navegador a recalcular estilos una vez por botón:
+     era lo que hacía ir la app a tirones al cambiar de pestaña o al tocar algo. */
+  function necesita(el) {
+    return !(el.tagName === "LABEL" || el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA" || el.tagName === "SUMMARY" ||
+      el.querySelector(":scope > label[data-h]") || el.querySelector("input,select,textarea,label:not([data-h])") || el.querySelector(SELECTOR));
+  }
+  function capa(el, estatico) {
     var l = document.createElement("label"), i = document.createElement("input");
     l.setAttribute("data-h", ""); l.setAttribute("aria-hidden", "true");
     i.type = "checkbox"; i.setAttribute("switch", ""); i.tabIndex = -1;
     i.addEventListener("click", function (e) { e.stopPropagation(); });
     l.appendChild(i);
-    if (getComputedStyle(el).position === "static") el.style.position = "relative";
+    if (estatico) el.style.position = "relative";
     el.appendChild(l);
   }
   /* Pone la capa a todo lo que se pulsa dentro de root (tras cada render, al abrir una hoja…) */
   function hapticos(root) {
     if (!IOS || !S.cfg.vibra) return;
-    (root || document).querySelectorAll(SELECTOR).forEach(capa);
+    var els = [], est = [];
+    /* Lo que está dentro de un desplegable cerrado se deja para cuando se abra (ver «toggle» abajo) */
+    (root || document).querySelectorAll(SELECTOR).forEach(function (el) {
+      var d = el.closest("details:not([open])");
+      if (d && !(el.parentNode && el.parentNode.tagName === "SUMMARY" && el.parentNode.parentNode === d)) return;
+      if (necesita(el)) els.push(el);
+    });
+    els.forEach(function (el) { est.push(getComputedStyle(el).position === "static"); });
+    els.forEach(function (el, i) { capa(el, est[i]); });
   }
+  document.addEventListener("toggle", function (e) { if (e.target.open) hapticos(e.target); }, true);
   function vibra(p) {
     if (!S.cfg.vibra) return;
     if (navigator.vibrate) { try { navigator.vibrate(p || 8); } catch (e) {} }
