@@ -54,6 +54,7 @@ var ALIMENTOS = {
   arroz:      { n: "Arroz blanco ultracongelado (bolsitas)", sec: "cong", u: "ud", ul: ["bolsita", "bolsitas"], est: "envase", m: { k: 217, p: 4.5, c: 47, f: 0.5 },
                 pack: { q: 6, n: "paquete de 1 kg · 6 bolsitas", pk: ["paquete", "paquetes"] }, cn: "de arroz", sc: { step: 0.5, min: 0.5, max: 2.5 },
                 nota: "Bolsita de ~167 g de arroz ya cocido. Macros de referencia: falta la etiqueta." },
+  arroz_seco: { n: "Arroz (peso en seco)", sec: "desp", u: "g", est: "crudo", m: { k: 350, p: 7, c: 78, f: 0.6 }, pack: { q: 1000, n: "paquete de 1 kg", pk: ["paquete", "paquetes"] }, sc: { step: 10, min: 50, max: 150 } },
   pasta:      { n: "Pasta", sec: "desp", u: "g", est: "crudo", m: { k: 355, p: 12.5, c: 71, f: 1.5 }, pack: { q: 500, n: "paquete de 500 g", pk: ["paquete", "paquetes"] }, sc: { step: 10, min: 60, max: 160 } },
   cuscus:     { n: "Cuscús", sec: "desp", u: "g", est: "crudo", m: { k: 360, p: 12.5, c: 72, f: 1.5 }, pack: { q: 500, n: "paquete de 500 g", pk: ["paquete", "paquetes"] }, sc: { step: 10, min: 50, max: 150 } },
   patata:     { n: "Patatas", sec: "verdura", u: "g", est: "crudo", m: { k: 77, p: 2, c: 17, f: 0.1 }, sc: { step: 50, min: 150, max: 600 } },

@@ -74,7 +74,8 @@ function fechaCorta(s) { var d = deIso(s); return d.getDate() + " " + MESES[d.ge
 
 /* ---------- Alimentos (con lo que haya editado el usuario) ---------- */
 function alimento(id) {
-  var a = ALIMENTOS[id], o = S.cfg.alimentos[id];
+  /* Los «propios» son alimentos que no trae la app (los añade la Brasa con IA o tú): mismo formato */
+  var a = ALIMENTOS[id] || (S.cfg.propios || {})[id] || { n: id, sec: "propio", u: "g", m: { k: 0, p: 0, c: 0, f: 0 } }, o = S.cfg.alimentos[id];
   if (!o) return a;
   var r = {}; for (var k in a) r[k] = a[k];
   if (o.m) r.m = o.m;
@@ -374,12 +375,16 @@ function objetivoComida(lunes, i, k) {
 }
 /* Gramos de cada ingrediente para acercarse a la proteína y el hidrato del objetivo (y algo a la grasa).
    Mínimos cuadrados con cantidades no negativas; la verdura va fija (100 g) y lo que va por unidades se redondea. */
-function calcularOtra(ids, obj) {
+function calcularOtra(ids, obj, fijosQ) {
   var fijos = [], vars = [];
+  fijosQ = fijosQ || {};
   ids.forEach(function (id) {
-    var a = alimento(id), m1 = macros(id, a.u === "ud" ? 1 : 1);
+    var a = alimento(id);
     var verdura = a.sec === "verdura" && !a.sc && a.m.k < 60;
-    if (verdura) fijos.push([id, 100]); else vars.push({ id: id, u: a.u, m: a.u === "ud" ? macros(id, 1) : macros(id, 1) });
+    if (fijosQ[id]) fijos.push([id, fijosQ[id]]);
+    else if (id === "aceite") fijos.push([id, 5]);
+    else if (verdura) fijos.push([id, 100]);
+    else vars.push({ id: id, u: a.u, m: macros(id, 1) });
   });
   var base = { p: 0, c: 0, f: 0 }; fijos.forEach(function (x) { var m = macros(x[0], x[1]); base.p += m.p; base.c += m.c; base.f += m.f; });
   var W = [1, 1, 0.35], T = [obj.p - base.p, obj.c - base.c, obj.f - base.f];
@@ -402,11 +407,52 @@ function calcularOtra(ids, obj) {
   }
   var items = fijos.map(function (x) { return [x[0], x[1], "x"]; });
   vars.forEach(function (x, n) {
-    var v = x.u === "ud" ? Math.max(1, Math.round(q[n])) : Math.max(x.u === "g" ? 10 : 1, Math.round(q[n] / 5) * 5);
+    var sc = alimento(x.id).sc, paso = x.u === "g" && sc && sc.step >= 5 ? sc.step : 5;
+    var v = x.u === "ud" ? Math.max(1, Math.round(q[n])) : Math.max(paso, Math.round(q[n] / paso) * paso);
     items.push([x.id, v, "x"]);
   });
   items.sort(function (a, b) { return ids.indexOf(a[0]) - ids.indexOf(b[0]); });
   return { items: items, mac: sumaMacros(items), err: err(q) };
+}
+
+/* Qué alimentos nombras en una frase («cuscús con carne picada», «2 huevos y pan»), sin IA.
+   Devuelve { ids, fijos } (fijos: cantidades que tú dices: «2 huevos», «100 g de atún») */
+var SINONIMOS = {
+  pollo: ["pechuga de pollo", "pollo", "pechuga"], contramuslo: ["contramuslo", "contramuslos"], pavo: ["pechuga de pavo", "pavo"], pavo_pic: ["pavo picado"],
+  ternera: ["filete de ternera", "filete", "ternera"], ternera_pic: ["carne picada", "picada", "picadillo", "carne de hamburguesa"], lomo: ["lomo"], solomillo: ["solomillo"],
+  salmon: ["salmon"], merluza: ["merluza"], bacalao: ["bacalao"], gambas: ["gambas", "langostinos"], atun: ["atun"], caballa: ["caballa"], sardinas: ["sardinas"],
+  huevo: ["tortilla francesa", "huevos", "huevo"], claras: ["claras"], mozzarella: ["mozzarella", "queso rallado"], skyr: ["skyr"], batido: ["queso batido", "queso fresco batido"],
+  yogur: ["yogur", "yogures"], arroz: ["bolsita de arroz", "bolsitas de arroz", "arroz de bolsita"], arroz_seco: ["arroz"], pasta: ["pasta", "macarrones", "espaguetis", "espagueti", "fideos", "tallarines", "spaghetti"], cuscus: ["cuscus", "couscous", "cous cous"],
+  patata: ["patatas", "patata"], batata: ["batata", "boniato"], pan: ["tostadas", "tostada", "pan"], tortilla: ["tortilla de trigo", "tortillas de trigo", "wrap", "wraps"],
+  pita: ["pita"], pan_burger: ["pan de hamburguesa"], cornflakes: ["cornflakes", "copos de maiz", "cereales"], avena: ["avena"], crema_arroz: ["crema de arroz"],
+  lentejas: ["lentejas"], garbanzos: ["garbanzos"], alubias: ["alubias", "judias rojas"], tofu: ["tofu"], brocoli: ["brocoli"], espinacas: ["espinacas"], ensalada: ["ensalada", "lechuga"],
+  cherry: ["cherrys", "cherry", "cherries"], tomate: ["tomate"], champi: ["champinones"], pimiento: ["pimiento"], cebolla: ["cebolla"], calabacin: ["calabacin"], verdura_cong: ["verduras congeladas", "verdura congelada", "salteado de verduras"],
+  pavo_lonchas: ["pavo en lonchas", "fiambre de pavo", "lonchas de pavo"], fruta: ["fruta", "platano", "manzana", "pera", "naranja", "kiwi", "fresas"],
+  whey: ["proteina en polvo", "batido de proteina", "whey"], cacahuete: ["crema de cacahuete", "cacahuete"], miel: ["miel"], maiz: ["maiz"], aceite: ["aceite"]
+};
+function normTxt(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+function alimentosEn(texto) {
+  var q = " " + normTxt(texto).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ") + " ", pares = [];
+  for (var id in SINONIMOS) SINONIMOS[id].forEach(function (s) { pares.push([s, id]); });
+  for (var pid in (S.cfg.propios || {})) pares.push([normTxt(S.cfg.propios[pid].n), pid]);
+  pares.sort(function (a, b) { return b[0].length - a[0].length; });
+  var ids = [], pos = {}, fijos = {}, NUM = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4 };
+  pares.forEach(function (pr) {
+    var re = new RegExp("(?:(\\d+(?:[.,]\\d+)?|un|una|uno|dos|tres|cuatro) ?(g|gr|grs|gramos|kg)? (?:de )?)?\\b" + pr[0] + "\\b");
+    var m = q.match(re);
+    if (!m) return;
+    q = q.slice(0, m.index) + new Array(m[0].length + 1).join(" ") + q.slice(m.index + m[0].length);
+    if (ids.indexOf(pr[1]) < 0) { ids.push(pr[1]); pos[pr[1]] = m.index; }
+    if (m[1]) {
+      var esUd = alimento(pr[1]).u === "ud", n = NUM[m[1]] || parseFloat(m[1].replace(",", "."));
+      if (m[2] === "kg") n *= 1000;
+      /* «un/dos» solo cuenta para lo que va por unidades (2 huevos); «una pechuga» no fija gramos */
+      if ((NUM[m[1]] && !esUd) || (m[2] && esUd)) return;
+      fijos[pr[1]] = esUd ? Math.round(n) : n;
+    }
+  });
+  ids.sort(function (a, b) { return pos[a] - pos[b]; });
+  return { ids: ids, fijos: fijos };
 }
 
 var JUNTA = false; /* qué comida hace de post-entreno mientras se ajustan las raciones */
@@ -547,7 +593,7 @@ function necesidadesSemana(lunes) {
   for (var i = desdeDia(sem); i < 7; i++) {
     var cd = comidasDia(lunes, i); if (!cd) return null;
     cd.lista.forEach(function (x) {
-      if (x.fuera) return;
+      if (x.fuera || x.ref.otra) return;
       x.items.forEach(function (it) { tot[it[0]] = (tot[it[0]] || 0) + it[1]; });
     });
   }

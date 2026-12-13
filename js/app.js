@@ -993,7 +993,9 @@ function resultadoOtra(obj) {
 }
 function listaOtra() {
   var O = UI.otra, q = (O.q || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), r = [];
-  for (var id in ALIMENTOS) {
+  var todos = Object.keys(ALIMENTOS).concat(Object.keys(S.cfg.propios || {}));
+  for (var t0 = 0; t0 < todos.length; t0++) {
+    var id = todos[t0];
     if (O.sel.indexOf(id) >= 0) continue;
     var a = alimento(id), n = a.n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
     if (q && n.indexOf(q) < 0 && id.indexOf(q) < 0) continue;
@@ -1299,6 +1301,21 @@ var ACC = {
   sem: function (e) { UI.sem = e.s; UI.plan = null; FX.s("tap"); return "entra"; },
   gen: function (e) { crearSemana(e.l, e.t); FX.s("logro"); toast("Listo: menú, compra y tanda"); return "entra"; },
   otra: function (e) { UI.otra = null; hojaOtra(e.l, +e.i, e.k); return false; },
+  "otra-chat": function (e, el) {
+    var P = BRASA.pendiente(); if (!P) return false;
+    S.cfg.propios = S.cfg.propios || {}; for (var pid in P.propios) S.cfg.propios[pid] = P.propios[pid];
+    var d = S.semanas[P.l].dias[P.i]; d.otra = d.otra || {};
+    d.otra[P.k] = { n: nombreOtra(P.items), items: P.items.map(function (it) { return [it[0], it[1]]; }) };
+    if (d.real) delete d.real[P.k];
+    guardar(); FX.s("check"); render();
+    var fila = el.closest(".b-acc"); if (fila) fila.innerHTML = '<span class="peq">' + I.check + " Apuntado en tu plan de hoy</span>";
+    return false;
+  },
+  "otra-chat-ajustar": function () {
+    var P = BRASA.pendiente(); if (!P) return false;
+    S.cfg.propios = S.cfg.propios || {}; for (var pid in P.propios) S.cfg.propios[pid] = P.propios[pid];
+    UI.otra = { l: P.l, i: P.i, k: P.k, sel: P.ids.slice(), q: "" }; hojaOtra(P.l, P.i, P.k, true); return false;
+  },
   "otra-anadir": function (e) { var O = UI.otra; if (O.sel.length >= 5) { toast("Como mucho 5 ingredientes"); return false; } O.sel.push(e.id); O.q = ""; FX.s("tap"); hojaOtra(O.l, O.i, O.k, true); return false; },
   "otra-quitar": function (e) { var O = UI.otra; O.sel = O.sel.filter(function (x) { return x !== e.id; }); FX.s("tap"); hojaOtra(O.l, O.i, O.k, true); return false; },
   "otra-ok": function () {
