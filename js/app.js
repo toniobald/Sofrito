@@ -683,6 +683,9 @@ function campoSw(label, sub, path, val) {
 function selDia(path, val) {
   return '<select class="sel"' + attrs({ cfg: path, tipo: "int" }) + ">" + DIAS.map(function (d, i) { return '<option value="' + i + '"' + (i === val ? " selected" : "") + ">" + d + "</option>"; }).join("") + "</select>";
 }
+function selCfg(path, opts, val, tipo) {
+  return '<select class="sel"' + attrs({ cfg: path, tipo: tipo || "" }) + ">" + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(val) ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select>";
+}
 function inHora(path, val) { return '<input class="inp time" type="time" value="' + esc(val) + '"' + attrs({ cfg: path, tipo: "str" }) + ">"; }
 function puntoNube() {
   var e = NUBE.estado(), c = !NUBE.repo() ? "var(--line)" : e.fase === "error" ? "var(--fuego)" : e.fase === "ok" && !NUBE.pendiente() ? "var(--ok)" : "#E8A23A";
@@ -751,14 +754,23 @@ function vAjustes() {
   var h = cabecera("objetivo, rutina y datos", "Los <em>ajustes</em>"), G = {};
 
   var kg = c.peso, porKg = function (g) { return kg ? " · " + num(g / kg, 1) + " g/kg" : ""; };
+  var es = estimacion();
   x = campoNum("Peso", "Con él se comprueba todo por kilo", "peso", c.peso || "", "kg") +
+    campoNum("Altura", "", "talla", c.talla || "", "cm") +
+    campoNum("Edad", "", "edad", c.edad || "", "años") +
+    '<div class="campo"><label>Sexo<small>Cambia la fórmula del gasto en reposo</small></label>' + selCfg("sexo", [["h", "Hombre"], ["m", "Mujer"]], c.sexo || "h", "str") + "</div>" +
+    '<div class="campo"><label>Actividad</label>' + selCfg("actividad", ACTIVIDAD, c.actividad || 1.55, "") + "</div>" +
+    '<div class="campo"><label>Objetivo</label>' + selCfg("meta", [["", "—"]].concat(Object.keys(METAS).map(function (k) { return [k, METAS[k].n]; })), c.meta || "", "str") + "</div>" +
+    (es ? '<div class="est"><p class="peq" style="margin:0">Gastas unas <b>' + num(es.mant, 0) + " kcal</b> al día (±10 %). Para " + es.meta.n.toLowerCase() + ": <b>" + num(es.kcal, 0) + " kcal</b>" + (es.ajuste ? " (" + (es.ajuste > 0 ? "+" : "−") + num(Math.abs(es.ajuste), 0) + ")" : "") + " y <b>" + es.prot + " g</b> de proteína (" + num(es.pKg, 2) + ' g/kg).</p><p class="peq mut" style="margin:4px 0 0">Es una estimación. Pésate 2–3 veces por semana: si en 3 semanas la media no se mueve como toca, sube o baja 150 kcal.</p>' +
+      ((c.kcal !== es.kcal || c.prot !== es.prot) ? '<button class="chip mt"' + attrs({ a: "usar-estimacion" }) + ">Usar " + num(es.kcal, 0) + " kcal y " + es.prot + " g</button>" : '<p class="peq mut" style="margin:4px 0 0">Ya la estás usando.</p>') + "</div>"
+      : '<p class="peq mut" style="margin:0 0 6px">Con peso, altura, edad y objetivo te estimo las calorías.</p>') +
     campoNum("Calorías", "Vacío = hidratos pendientes", "kcal", c.kcal || "", "kcal") +
     campoNum("Proteína", (kg ? "Evidencia: 1,6–2,2 g/kg = " + Math.round(1.6 * kg) + "–" + Math.round(2.2 * kg) + " g" : "Pon tu peso para ver tu rango") + porKg(c.prot), "prot", c.prot, "g") +
     campoNum("Grasa", (c.kcal ? "Guías: 20–35 % de las kcal = " + Math.round(0.2 * c.kcal / 9) + "–" + Math.round(0.35 * c.kcal / 9) + " g" : "Orientativo 70-90 g") + porKg(c.grasa), "grasa", c.grasa, "g") +
     '<div class="campo"><label>Hidratos<small>(kcal − 4×prot − 9×grasa) ÷ 4' + (kg && hc != null ? " · " + num(hc / kg, 1) + " g/kg (fuerza: 3–7 g/kg)" : "") + '</small></label><b class="num">' + (hc == null ? "pendiente" : hc + " g") + "</b></div>" +
     campoSw("Ajustar raciones al objetivo", "Aceite para la grasa; arroz, pasta, patata… para las kcal", "ajusteHC", c.ajusteHC) +
     campoSw("Skyr de postre en la cena", "Si lo quitas, baja la proteína ~16 g", "postre", c.postre) +
-    '<details class="pasos"><summary>De dónde salen estos números</summary><p class="peq">Proteína: 1,6–2,2 g/kg al día. Morton 2018 sitúa la meseta en 1,62 g/kg (IC 95 %: 1,03–2,20) y ve prudente ~2,2 g/kg; ISSN (Jäger 2017) da 1,4–2,0 como suficiente y 2,3–3,1 g/kg en déficit; ACSM/AND/DC 2016, 1,2–2,0. Por toma: 0,25 g/kg o 20–40 g cada 3–4 h (Jäger 2017); 0,4–0,55 g/kg en 4 tomas (Schoenfeld y Aragon 2018). Más por toma no se pierde: 100 g dan una respuesta mayor y más larga que 25 g (Trommelen 2023), así que repartir es práctico, no obligatorio. Después de entrenar: proteína en las 0–2 h siguientes; el momento del hidrato solo importa si vuelves a entrenar en menos de 4 h (ACSM/AND/DC 2016), por eso el post-entreno puede ser la comida. Antes de entrenar: 1–4 h antes, con hidrato y poca grasa, proteína y fibra (ACSM/AND/DC 2016). Ninguna guía da gramos de grasa: el tope de 15 g y los 0,4 g/kg de proteína cuando comes a 2 h 30 o menos son criterio de la app, no cifra de una guía. Hidratos en fuerza: 3–7 g/kg según volumen (los 5–7 g/kg vienen de deportes de resistencia). Grasa: 20–35 % de las kcal. Alimentos: valores típicos de BEDCA; tu etiqueta manda. Las kcal no las calcula la app.</p></details>' +
+    '<details class="pasos"><summary>De dónde salen estos números</summary><p class="peq">Proteína: 1,6–2,2 g/kg al día. Morton 2018 sitúa la meseta en 1,62 g/kg (IC 95 %: 1,03–2,20) y ve prudente ~2,2 g/kg; ISSN (Jäger 2017) da 1,4–2,0 como suficiente y 2,3–3,1 g/kg en déficit; ACSM/AND/DC 2016, 1,2–2,0. Por toma: 0,25 g/kg o 20–40 g cada 3–4 h (Jäger 2017); 0,4–0,55 g/kg en 4 tomas (Schoenfeld y Aragon 2018). Más por toma no se pierde: 100 g dan una respuesta mayor y más larga que 25 g (Trommelen 2023), así que repartir es práctico, no obligatorio. Después de entrenar: proteína en las 0–2 h siguientes; el momento del hidrato solo importa si vuelves a entrenar en menos de 4 h (ACSM/AND/DC 2016), por eso el post-entreno puede ser la comida. Antes de entrenar: 1–4 h antes, con hidrato y poca grasa, proteína y fibra (ACSM/AND/DC 2016). Ninguna guía da gramos de grasa: el tope de 15 g y los 0,4 g/kg de proteína cuando comes a 2 h 30 o menos son criterio de la app, no cifra de una guía. Hidratos en fuerza: 3–7 g/kg según volumen (los 5–7 g/kg vienen de deportes de resistencia). Grasa: 20–35 % de las kcal. Calorías: Mifflin-St Jeor (acierta dentro de ±10 % en la mayoría de adultos, Frankenfield 2005) por factor de actividad; para perder grasa sin perder músculo, 0,5–1 % del peso por semana (Helms 2014); recomposición = el ritmo más lento de ese rango. Ningún plato pasa del ~38 % de las kcal del día (criterio de la app). Alimentos: valores típicos de BEDCA; tu etiqueta manda.</p></details>' +
     '<p class="peq mut" style="margin:8px 0 0">Caseína: opcional, mezclada con el yogur o como toma aparte. No se suma.</p>';
   G.obj = grupo("Objetivo", x, true);
 
@@ -1321,6 +1333,10 @@ var ACC = {
     navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification("Comida a las 14:00", { body: "Así te llegarán los avisos de Lar.", icon: "icon-192.png", badge: "icon-192.png", tag: "prueba", data: { tab: "hoy" } }); })
       .catch(function () { aviMsg("No se pudo mostrar. Revisa el permiso de notificaciones."); });
     return false;
+  },
+  "usar-estimacion": function () {
+    var es = estimacion(); if (!es) return false;
+    S.cfg.kcal = es.kcal; S.cfg.prot = es.prot; guardar(); toast(num(es.kcal, 0) + " kcal y " + es.prot + " g de proteína");
   },
   "probar-sonido": function () {
     var a = FX.audio();

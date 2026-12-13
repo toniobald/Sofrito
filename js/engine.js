@@ -14,7 +14,7 @@ function estadoInicial() {
       turnos: { m: clone(TURNOS.m.h), t: clone(TURNOS.t.h), n: clone(TURNOS.n.h), l: clone(TURNOS.l.h) },
       sinGym: { m: hSinGym("m"), t: hSinGym("t"), n: hSinGym("n"), l: hSinGym("l") },
       compra: clone(COMPRA_DEF),
-      planDia: 4, planHora: "18:00", peso: null,
+      planDia: 4, planHora: "18:00", peso: null, talla: null, edad: null, sexo: "h", actividad: 1.55, meta: null,
       libres: [5, 6], gymDias: [0, 1, 3, 4],
       alimentos: {},
       avisos: { comidas: true, manana: true, compra: true, planificar: true }
@@ -335,6 +335,21 @@ function comidasDia(lunes, i) {
     if (aPoner > 5) reponerProteina(m, aPoner, P.junta);
   }
 
+  /* Si los platos dan bastante más proteína que tu objetivo, se recorta la carne o el pescado de comida y cena
+     (hasta un 25 %): comer más proteína de la que pides solo hace los platos más grandes */
+  if (S.cfg.prot) {
+    var pDia = 0; for (var kp in m) pDia += sumaMacros(m[kp].items).p;
+    var sobraP = pDia - S.cfg.prot;
+    ["comida", "cena"].forEach(function (k) {
+      if (sobraP <= 8 || !m[k] || otra[k] || dia.hecho[k]) return;
+      m[k].items.forEach(function (it) {
+        if (sobraP <= 8 || it[2] !== "p" || alimento(it[0]).u !== "g") return;
+        var pp = macros(it[0], 1).p; if (!pp) return;
+        var nq = Math.max(Math.round(it[1] * 0.75 / 10) * 10, Math.round((it[1] - (sobraP / 2) / pp) / 10) * 10);
+        if (nq < it[1]) { sobraP -= (it[1] - nq) * pp; it[1] = nq; }
+      });
+    });
+  }
   JUNTA = P.junta; ajustarHidratos(m, dia); JUNTA = false;
 
   /* Comidas que no has cocinado tú, ya estimadas: la diferencia con lo previsto
@@ -379,6 +394,24 @@ function comidasDia(lunes, i) {
    y grasa baja (las guías piden comida previa baja en grasa y fibra; el tope de 15 g es nuestra forma de concretarlo).
    La proteína que no entra aquí pasa a la comida siguiente. */
 var PRE = { min: 150, pKg: 0.4, pSinPeso: 40, grasa: 15 };
+/* Estimación de calorías. Gasto en reposo: Mifflin-St Jeor (1990), la ecuación que más veces acierta
+   dentro de un ±10 % (Frankenfield 2005). Por un factor de actividad. Objetivo: ritmo de cambio de peso por
+   semana; para perder grasa conservando músculo, 0,5–1 % del peso a la semana (Helms 2014). ~7.700 kcal por kg.
+   Es una estimación: lo que manda es cómo se mueve tu peso en 2–3 semanas. */
+var METAS = {
+  perder: { n: "Perder grasa", r: -0.0075, pKg: 2.2 },
+  recomp: { n: "Recomposición", r: -0.005, pKg: 1.85 },
+  mantener: { n: "Mantener", r: 0, pKg: 1.8 },
+  ganar: { n: "Ganar músculo", r: 0.0025, pKg: 1.8 }
+};
+var ACTIVIDAD = [[1.375, "Ligera: 1–3 días de ejercicio"], [1.55, "Moderada: 3–5 días"], [1.725, "Alta: 6–7 días"]];
+function estimacion() {
+  var c = S.cfg, me = METAS[c.meta];
+  if (!c.peso || !c.talla || !c.edad || !me) return null;
+  var tmb = 10 * c.peso + 6.25 * c.talla - 5 * c.edad + (c.sexo === "m" ? -161 : 5);
+  var mant = tmb * (c.actividad || 1.55), aj = c.peso * me.r * 7700 / 7;
+  return { tmb: Math.round(tmb), mant: Math.round(mant / 50) * 50, ajuste: Math.round(aj), kcal: Math.round((mant + aj) / 50) * 50, prot: Math.round(me.pKg * c.peso / 5) * 5, pKg: me.pKg, meta: me };
+}
 function topeProtPre() { return S.cfg.peso ? Math.round(PRE.pKg * S.cfg.peso) : PRE.pSinPeso; }
 function objetivoComida(lunes, i, k) {
   var dia = S.semanas[lunes].dias[i], guarda = dia.otra, x = null, cd;
@@ -402,8 +435,11 @@ function proteinaAMover(obj, pReal) {
   var minimo = S.cfg.peso ? 1.6 * S.cfg.peso : S.cfg.prot, queda = obj.diaP - falta;
   return Math.max(0, Math.round(Math.min(falta, minimo - queda)));
 }
+/* Proteína magra: menos de 0,5 g de grasa por gramo de proteína. Subir una picada al 20 % para
+   llegar a la proteína metería grasa de sobra: en ese caso se añade skyr. */
+function magra(id) { var mm = alimento(id).m; return mm.p > 0 && mm.f / mm.p <= 0.5; }
 function sumarProteina(meal, falta) {
-  var its = meal.items.filter(function (it) { return it[2] === "p" && alimento(it[0]).u === "g"; }), pTot = 0;
+  var its = meal.items.filter(function (it) { return it[2] === "p" && alimento(it[0]).u === "g" && magra(it[0]); }), pTot = 0;
   its.forEach(function (it) { pTot += macros(it[0], it[1]).p; });
   if (pTot) { var f = Math.min(1.5, 1 + falta / pTot); its.forEach(function (it) { it[1] = Math.round(it[1] * f / 10) * 10; }); }
   else meal.items.push(["skyr", Math.min(300, Math.round(falta / 11 * 10) * 10), "x", "extra"]);
@@ -503,10 +539,10 @@ function alimentosEn(texto) {
 
 var JUNTA = false; /* qué comida hace de post-entreno mientras se ajustan las raciones */
 function reponerProteina(m, falta, junta) {
-  var reparto = junta === "comida" ? { comida: 0.6, cena: 0.25, desayuno: 0.15 } : junta === "cena" ? { cena: 0.6, comida: 0.25, desayuno: 0.15 } : { comida: 0.4, cena: 0.4, desayuno: 0.2 };
+  var reparto = junta === "comida" ? { comida: 0.45, cena: 0.4, desayuno: 0.15 } : junta === "cena" ? { cena: 0.45, comida: 0.4, desayuno: 0.15 } : { comida: 0.4, cena: 0.4, desayuno: 0.2 };
   for (var k in reparto) {
     if (!m[k]) continue;
-    var objetivo = falta * reparto[k], its = m[k].items.filter(function (it) { return it[2] === "p" && alimento(it[0]).u === "g"; });
+    var objetivo = falta * reparto[k], its = m[k].items.filter(function (it) { return it[2] === "p" && alimento(it[0]).u === "g" && magra(it[0]); });
     var pTot = 0; its.forEach(function (it) { pTot += macros(it[0], it[1]).p; });
     if (!pTot) continue;
     var f = Math.min(1.4, 1 + objetivo / pTot), puesto = 0;
@@ -529,7 +565,9 @@ function ajustarHidratos(m, dia) {
   /* Sin post-entreno: su parte va a la comida si ella hace de post; si no, se reparte */
   if (!m.post) {
     var pp = pesos.post; delete pesos.post;
-    if (dia.gym) pesos[JUNTA || "comida"] += pp; else { pesos.desayuno += pp * 0.3; pesos.comida += pp * 0.35; pesos.cena += pp * 0.35; }
+    /* El momento del hidrato después de entrenar apenas importa si no vuelves a entrenar en menos de 4 h
+       (ACSM/AND/DC 2016): se reparte entre comida y cena en vez de cargarlo todo en una */
+    if (dia.gym) { pesos.comida += pp / 2; pesos.cena += pp / 2; } else { pesos.desayuno += pp * 0.3; pesos.comida += pp * 0.35; pesos.cena += pp * 0.35; }
   }
   function total() { var t = 0; for (var k in m) t += sumaMacros(m[k].items).k; return t; }
   function itemHC(k) {
@@ -600,6 +638,37 @@ function ajustarHidratos(m, dia) {
       var kin = sc2.step * kcalUnidad(hc[0]), kq = sn.step * kcalUnidad(hn[0]), pasos = Math.max(0, Math.round((bal + kq) / kin));
       if (hc[1] + pasos * sc2.step > sc2.max) break;
       hn[1] = +(hn[1] - sn.step).toFixed(2); hc[1] = +(hc[1] + pasos * sc2.step).toFixed(2); bal += kq - pasos * kin;
+    }
+  }
+  topeComidas(m, dia, itemHC);
+}
+
+/* Ningún plato por encima del ~38 % de las kcal del día (45 % la comida fuerte del turno de noche).
+   Lo que sobra pasa a la comida más ligera que tenga hidrato ajustable (nunca al desayuno, que puede
+   ser el pre-entreno). Si nadie puede recibirlo, el día se queda algo por debajo: mejor eso que un
+   plato de 1.400 kcal. Criterio de la app, no cifra de una guía. */
+var TOPE_COMIDA = 0.38, TOPE_NOCHE = 0.45;
+function topeComidas(m, dia, itemHC) {
+  var tope = S.cfg.kcal * (dia.t === "n" ? TOPE_NOCHE : TOPE_COMIDA);
+  function kc(k) { return sumaMacros(m[k].items).k; }
+  for (var z = 0; z < 40; z++) {
+    var big = null, bk = 0;
+    ["post", "comida", "cena"].forEach(function (k) { if (m[k] && itemHC(k) && kc(k) > bk) { bk = kc(k); big = k; } });
+    if (!big || bk <= tope) break;
+    var hb = itemHC(big), sb = alimento(hb[0]).sc;
+    if (hb[1] - sb.step < sb.min) break;
+    hb[1] = +(hb[1] - sb.step).toFixed(2);
+    var kq = sb.step * kcalUnidad(hb[0]), small = null, sk = Infinity;
+    ["post", "comida", "cena"].forEach(function (k) {
+      if (k === big || !m[k]) return;
+      var h = itemHC(k); if (!h) return;
+      var s = alimento(h[0]).sc, kk = kc(k);
+      if (kk < sk && kk + kq <= tope && h[1] + s.step <= s.max) { sk = kk; small = k; }
+    });
+    if (small) {
+      var hs = itemHC(small), ss = alimento(hs[0]).sc, uno = ss.step * kcalUnidad(hs[0]);
+      var n = Math.min(Math.max(1, Math.round(kq / uno)), Math.floor((ss.max - hs[1]) / ss.step + 1e-9));
+      if (n > 0) hs[1] = +(hs[1] + n * ss.step).toFixed(2);
     }
   }
 }
