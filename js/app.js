@@ -311,6 +311,7 @@ function tarjetaComida(L, i, x, dia, abierta, clave) {
     h += '<div class="ings">' + x.items.map(function (it) { return '<span class="ing' + (it[2] === "c" ? " c" : "") + '">' + textoIng(it) + "</span>"; }).join("") + "</div>";
     h += '<div class="acciones"><button class="btn sec"' + attrs({ a: "receta", l: L, i: i, k: x.key }) + ">" + I.libro + "Receta</button>" +
       '<button class="btn sec"' + attrs({ a: "cambiar", l: L, i: i, k: x.key }) + ">" + I.cambiar + "Cambiar</button>" +
+      '<button class="btn sec"' + attrs({ a: "otra", l: L, i: i, k: x.key }) + ">" + I.cambiar + (p.otra ? "Ajustar lo mío" : "Me hago otra cosa") + "</button>" +
       '<button class="btn sec"' + attrs({ a: "fuera", l: L, i: i, k: x.key }) + ">" + I.fuera + "No la cocino yo</button></div>";
   }
   h += "</div></div></div>";
@@ -889,7 +890,9 @@ function hojaReceta(ref, items, ctx) {
 }
 
 function cambiarAlAzar(l, i, k) {
-  var sem = S.semanas[l], dia = sem.dias[i], azar = function (a) { return a[Math.floor(Math.random() * a.length)]; };
+  var sem = S.semanas[l], dia = sem.dias[i];
+  if (dia.otra) delete dia.otra[k];
+  var azar = function (a) { return a[Math.floor(Math.random() * a.length)]; };
   if (k === "desayuno" || k === "post") {
     var campo = k === "desayuno" ? "des" : "post", lista = (k === "desayuno" ? DESAYUNOS : POSTS).filter(function (x) { return x.id !== dia[campo] && enMenu(x); });
     return (dia[campo] = azar(lista).id);
@@ -929,6 +932,14 @@ function hojaPoner(id) {
 }
 
 /* El día: si vas al gym, a qué hora, y las horas de cada comida. Todo es solo para ese día */
+/* «Cuscús con carne picada»: los dos primeros ingredientes, en corto */
+function nombreOtra(items) {
+  var ns = items.slice(0, 3).map(function (it, n) {
+    var a = alimento(it[0]), t = a.n.split(/ \(|,/)[0];
+    return n === 0 ? t : t.charAt(0).toLowerCase() + t.slice(1);
+  });
+  return ns.length === 1 ? ns[0] : ns.slice(0, -1).join(", ") + " con " + ns[ns.length - 1];
+}
 function hojaDia(l, i, refresco) {
   var dia = S.semanas[l].dias[i], P = planDia(l, i), f = deIso(sumaDias(l, i)), cd = comidasDia(l, i);
   var h = "<h2>Tu <em>día</em></h2><p class='sub'>" + DIAS[i] + " " + f.getDate() + " · " + (dia.t === "l" ? "libre" : "turno de " + TURNOS[dia.t].n.toLowerCase()) + ". Lo que cambies aquí vale solo para este día; avisos y widget lo siguen.</p>";
@@ -943,6 +954,53 @@ function hojaDia(l, i, refresco) {
   if (dia.gymH || dia.horas) h += '<button class="btn sec ancho mt"' + attrs({ a: "dia-reset", l: l, i: i }) + ">Volver al horario del turno</button>";
   if (refresco) { var hj = $("#hoja"), y = hj.scrollTop; hj.innerHTML = '<div class="asa"></div>' + h; hj.scrollTop = y; FX.hapticos(hj); }
   else abrirHoja(h);
+}
+
+/* «Me hago otra cosa»: eliges lo que tienes y la app calcula los gramos para que esa comida siga dando
+   la proteína y el hidrato que tocaba. Si tu marca es distinta, sus valores se cambian en Ajustes › Alimentos */
+var NOMBRE_COMIDA = { desayuno: "desayuno", post: "post-entreno", comida: "comida", cena: "merienda-cena" };
+function hojaOtra(l, i, k, refresco) {
+  var dia = S.semanas[l].dias[i], O = UI.otra;
+  if (!O || O.l !== l || O.i !== i || O.k !== k) {
+    var ya = dia.otra && dia.otra[k];
+    O = UI.otra = { l: l, i: i, k: k, sel: ya ? ya.items.map(function (it) { return it[0]; }) : [], q: "" };
+  }
+  var obj = objetivoComida(l, i, k);
+  var h = "<h2>Me hago <em>otra cosa</em></h2><p class='sub'>Elige lo que tienes y te digo cuánto poner para que tu " + NOMBRE_COMIDA[k] + " siga dando lo que tocaba: <b>" + num(obj.p) + " g de proteína</b> y <b>" + num(obj.c) + " g de hidrato</b> (" + num(obj.k) + " kcal).</p>";
+  h += '<div id="ot-res">' + resultadoOtra(obj) + "</div>";
+  h += '<div class="subgrupo">Añadir ingrediente</div><input id="ot-q" class="inp ot-q" type="search" placeholder="Busca: cuscús, picada, atún…" autocomplete="off" value="' + esc(O.q) + '"><div id="ot-lista">' + listaOtra() + "</div>";
+  h += '<p class="peq mut">Los valores son de referencia. Si tu marca da otra cosa, toca el ingrediente arriba y pon los de su etiqueta: todo se recalcula.</p>';
+  if (refresco) { var hj = $("#hoja"), y = hj.scrollTop; hj.innerHTML = '<div class="asa"></div>' + h; hj.scrollTop = y; FX.hapticos(hj); }
+  else abrirHoja(h);
+}
+function resultadoOtra(obj) {
+  var O = UI.otra, dia = S.semanas[O.l].dias[O.i];
+  if (!O.sel.length) return '<p class="peq mut" style="margin:6px 0 0">Aún no has elegido nada.</p>';
+  var r = calcularOtra(O.sel, obj); O.res = r;
+  var h = '<div class="tabla-ing">' + r.items.map(function (it) {
+    return '<div><button class="ot-ing"' + attrs({ a: "alimento", id: it[0], v: "otra" }) + ">" + esc(alimento(it[0]).n) + "</button><b>" + esc(cantidad(it[0], it[1])) + '</b><button class="ot-x" aria-label="Quitar"' + attrs({ a: "otra-quitar", id: it[0] }) + ">×</button></div>";
+  }).join("") + "</div>";
+  var m = r.mac;
+  h += '<div class="meal-r" style="margin:8px 0 4px"><span><b>' + num(m.k) + "</b> kcal</span><span>P <b>" + num(m.p) + "</b>/" + num(obj.p) + "</span><span>HC <b>" + num(m.c) + "</b>/" + num(obj.c) + "</span><span>G <b>" + num(m.f) + "</b></span></div>";
+  var aviso = "";
+  if (m.p < obj.p - 8) aviso = "Con esto te quedas algo corto de proteína: añade algo más proteico (claras, atún, skyr…).";
+  else if (m.c < obj.c - 12) aviso = "Te falta hidrato: añade pan, arroz, cuscús o fruta.";
+  else if (m.f > obj.f + 15) aviso = "Sale con bastante grasa. Si puedes, elige una versión más magra.";
+  if (aviso) h += '<p class="peq" style="margin:4px 0 0;color:var(--fuego)">' + aviso + "</p>";
+  h += '<button class="btn fuego ancho mt"' + attrs({ a: "otra-ok" }) + ">" + I.check + "Me hago esto</button>";
+  if (dia.otra && dia.otra[O.k]) h += '<button class="btn sec ancho mt"' + attrs({ a: "otra-borrar" }) + ">Volver a lo del plan</button>";
+  return h;
+}
+function listaOtra() {
+  var O = UI.otra, q = (O.q || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), r = [];
+  for (var id in ALIMENTOS) {
+    if (O.sel.indexOf(id) >= 0) continue;
+    var a = alimento(id), n = a.n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (q && n.indexOf(q) < 0 && id.indexOf(q) < 0) continue;
+    r.push(id);
+  }
+  if (!q) r = r.filter(function (id) { var a = alimento(id); return a.m.p >= 10 || (a.sc && a.m.c >= 15); }).slice(0, 14);
+  return r.slice(0, 30).map(function (id) { var a = alimento(id); return '<button class="opcion"' + attrs({ a: "otra-anadir", id: id }) + '><span class="n">' + esc(a.n) + "<small>" + (a.u === "ud" ? "por unidad" : "100 g") + ": P " + num(a.m.p) + " · HC " + num(a.m.c) + " · G " + num(a.m.f) + "</small></span></button>"; }).join("") || '<p class="peq mut">Nada con ese nombre.</p>';
 }
 
 /* Solo cuando hay tápers guardados: usar uno o pedir otro plato al azar */
@@ -1240,6 +1298,17 @@ var ACC = {
   "ir-plan": function (e) { UI.tab = "semana"; UI.sem = e.l === lunesDe(diaActivo()) ? "act" : "sig"; UI.plan = null; scrollTo(0, 0); FX.s("tab"); return "entra"; },
   sem: function (e) { UI.sem = e.s; UI.plan = null; FX.s("tap"); return "entra"; },
   gen: function (e) { crearSemana(e.l, e.t); FX.s("logro"); toast("Listo: menú, compra y tanda"); return "entra"; },
+  otra: function (e) { UI.otra = null; hojaOtra(e.l, +e.i, e.k); return false; },
+  "otra-anadir": function (e) { var O = UI.otra; if (O.sel.length >= 5) { toast("Como mucho 5 ingredientes"); return false; } O.sel.push(e.id); O.q = ""; FX.s("tap"); hojaOtra(O.l, O.i, O.k, true); return false; },
+  "otra-quitar": function (e) { var O = UI.otra; O.sel = O.sel.filter(function (x) { return x !== e.id; }); FX.s("tap"); hojaOtra(O.l, O.i, O.k, true); return false; },
+  "otra-ok": function () {
+    var O = UI.otra, d = S.semanas[O.l].dias[O.i];
+    d.otra = d.otra || {};
+    d.otra[O.k] = { n: nombreOtra(O.res.items), items: O.res.items.map(function (it) { return [it[0], it[1]]; }) };
+    if (d.real) delete d.real[O.k];
+    guardar(); cerrarHoja(true); FX.s("cambio"); toast("Hecho: " + d.otra[O.k].n);
+  },
+  "otra-borrar": function () { var O = UI.otra, d = S.semanas[O.l].dias[O.i]; if (d.otra) delete d.otra[O.k]; guardar(); cerrarHoja(true); FX.s("cambio"); toast("Vuelves a lo del plan"); },
   "hoja-dia": function (e) { hojaDia(e.l, +e.i); return false; },
   "dia-reset": function (e) { var d = S.semanas[e.l].dias[+e.i]; delete d.gymH; delete d.horas; guardar(); FX.s("tap"); render(); hojaDia(e.l, +e.i, true); return false; },
   gym: function (e) { var d = S.semanas[e.l].dias[+e.i]; d.gym = !d.gym; guardar(); FX.s("tap"); },
@@ -1331,6 +1400,7 @@ var ACC = {
   elegir: function (e) {
     var d = S.semanas[e.l].dias[+e.i];
     if (e.k === "desayuno") d.des = e.id; else if (e.k === "post") d.post = e.id; else d[e.k] = e.id;
+    if (d.otra) delete d.otra[e.k];
     guardar(); cerrarHoja(true); FX.s("cambio"); toast("Cambiado");
   },
   "usar-taper": function (e) {
@@ -1418,14 +1488,20 @@ var ACC = {
   cal: function (e) { if (S.cal[e.l] === e.t) delete S.cal[e.l]; else S.cal[e.l] = e.t; guardar(); FX.s("tap"); autoPlanificar(); },
   "lista-dia": function (e) { var arr = S.cfg[e.k], i = +e.i, p = arr.indexOf(i); if (p >= 0) arr.splice(p, 1); else arr.push(i); arr.sort(); guardar(); FX.s("tap"); },
   cuota: function (e) { var c = S.cfg.cuotas; c[e.c] = Math.max(0, Math.min(7, c[e.c] + (+e.d))); guardar(); FX.s("tap"); },
-  alimento: function (e) { hojaAlimento(e.id); return false; },
+  alimento: function (e) { UI.volverOtra = e.v === "otra" && !!UI.otra; hojaAlimento(e.id); return false; },
   "alimento-ok": function (e) {
     var g = function (k) { return parseFloat(($("#al-" + k).value || "0").replace(",", ".")) || 0; };
     var o = { m: { k: g("k"), p: g("p"), c: g("c"), f: g("f") }, src: $("#al-src").checked ? "etiqueta" : "ref" };
     var pq = g("pack"); if (pq > 0) o.packQ = pq;
-    S.cfg.alimentos[e.id] = o; guardar(); cerrarHoja(true); FX.s("check"); toast("Guardado");
+    S.cfg.alimentos[e.id] = o; guardar(); FX.s("check"); toast("Guardado");
+    if (UI.volverOtra) { UI.volverOtra = false; hojaOtra(UI.otra.l, UI.otra.i, UI.otra.k, true); return; }
+    cerrarHoja(true);
   },
-  "alimento-reset": function (e) { delete S.cfg.alimentos[e.id]; guardar(); cerrarHoja(true); FX.s("tap"); },
+  "alimento-reset": function (e) {
+    delete S.cfg.alimentos[e.id]; guardar(); FX.s("tap");
+    if (UI.volverOtra) { UI.volverOtra = false; hojaOtra(UI.otra.l, UI.otra.i, UI.otra.k, true); return; }
+    cerrarHoja(true);
+  },
   exportar: function () {
     var b = new Blob([JSON.stringify(S, null, 1)], { type: "application/json" });
     var a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "sofrito-" + iso(new Date()) + ".json"; a.click();
@@ -1646,7 +1722,10 @@ function iniciar() {
     var r = f(el.dataset, el);
     if (r !== false) render(r === "entra");
   });
-  document.addEventListener("input", function (ev) { if (ev.target.id === "rec-q") { UI.recQ = ev.target.value; filtrarRecetario(); } });
+  document.addEventListener("input", function (ev) {
+    if (ev.target.id === "rec-q") { UI.recQ = ev.target.value; filtrarRecetario(); }
+    if (ev.target.id === "ot-q" && UI.otra) { UI.otra.q = ev.target.value; $("#ot-lista").innerHTML = listaOtra(); }
+  });
   document.addEventListener("change", function (ev) {
     var el = ev.target;
     if (el.id === "fu-foto") {

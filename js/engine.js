@@ -314,8 +314,14 @@ function comidasDia(lunes, i) {
     comida: { key: "comida", ref: pc, tipo: "plato", items: pc.ing.map(clone) },
     cena: { key: "cena", ref: pn, tipo: "plato", items: pn.ing.map(clone) }
   };
-  m.comida.items.push(["fruta", 1, "x", "postre"]);
-  if (S.cfg.postre) m.cena.items.push(["skyr", 150, "x", "postre"]);
+  /* «Me hago otra cosa»: lo que has elegido tú, con sus gramos ya calculados (no se reajusta: el resto del día compensa) */
+  var otra = dia.otra || {};
+  for (var ko in otra) if (m[ko] && otra[ko] && otra[ko].items) {
+    m[ko].ref = { id: "otra", n: otra[ko].n, otra: true, ing: otra[ko].items, pasos: ["Lo has elegido tú: cocínalo a tu manera. Las cantidades están calculadas para que esta comida siga dando lo que tocaba."] };
+    m[ko].items = otra[ko].items.map(function (it) { return [it[0], it[1], "x"]; });
+  }
+  if (!otra.comida) m.comida.items.push(["fruta", 1, "x", "postre"]);
+  if (S.cfg.postre && !otra.cena) m.cena.items.push(["skyr", 150, "x", "postre"]);
   /* Tres comidas: fuera el post-entreno, y su proteína se reparte en las demás */
   if (P.keys.indexOf("post") < 0) {
     var pPost = sumaMacros(m.post.items).p;
@@ -358,6 +364,51 @@ function comidasDia(lunes, i) {
 
 /* Sin post-entreno, su proteína pasa a la proteína de las otras comidas (piezas en gramos, de 10 en 10, hasta +40 %).
    Si la comida hace de post-entreno, ella se lleva la mayor parte. Lo que no quepa, un skyr de postre en la comida. */
+/* ---------- Me hago otra cosa ---------- */
+/* Lo que tenía que dar esta comida según el plan (sin tu cambio) */
+function objetivoComida(lunes, i, k) {
+  var dia = S.semanas[lunes].dias[i], guarda = dia.otra, x = null;
+  dia.otra = null;
+  try { comidasDia(lunes, i).lista.forEach(function (y) { if (y.key === k) x = y; }); } finally { dia.otra = guarda; }
+  return x ? { k: x.mac.k, p: x.mac.p, c: x.mac.c, f: x.mac.f, n: x.ref.n } : null;
+}
+/* Gramos de cada ingrediente para acercarse a la proteína y el hidrato del objetivo (y algo a la grasa).
+   Mínimos cuadrados con cantidades no negativas; la verdura va fija (100 g) y lo que va por unidades se redondea. */
+function calcularOtra(ids, obj) {
+  var fijos = [], vars = [];
+  ids.forEach(function (id) {
+    var a = alimento(id), m1 = macros(id, a.u === "ud" ? 1 : 1);
+    var verdura = a.sec === "verdura" && !a.sc && a.m.k < 60;
+    if (verdura) fijos.push([id, 100]); else vars.push({ id: id, u: a.u, m: a.u === "ud" ? macros(id, 1) : macros(id, 1) });
+  });
+  var base = { p: 0, c: 0, f: 0 }; fijos.forEach(function (x) { var m = macros(x[0], x[1]); base.p += m.p; base.c += m.c; base.f += m.f; });
+  var W = [1, 1, 0.35], T = [obj.p - base.p, obj.c - base.c, obj.f - base.f];
+  function err(q) {
+    var e = 0;
+    ["p", "c", "f"].forEach(function (mk, j) { var v = 0; vars.forEach(function (x, n) { v += x.m[mk] * q[n]; }); e += W[j] * Math.pow(v - T[j], 2); });
+    return e;
+  }
+  /* Descenso por coordenadas con proyección a >= 0: con 1-4 ingredientes converge enseguida */
+  var q = vars.map(function () { return 0; });
+  for (var it = 0; it < 400; it++) {
+    vars.forEach(function (x, n) {
+      var num = 0, den = 0;
+      ["p", "c", "f"].forEach(function (mk, j) {
+        var resto = T[j]; vars.forEach(function (y, o) { if (o !== n) resto -= y.m[mk] * q[o]; });
+        num += W[j] * x.m[mk] * resto; den += W[j] * x.m[mk] * x.m[mk];
+      });
+      q[n] = den ? Math.max(0, num / den) : 0;
+    });
+  }
+  var items = fijos.map(function (x) { return [x[0], x[1], "x"]; });
+  vars.forEach(function (x, n) {
+    var v = x.u === "ud" ? Math.max(1, Math.round(q[n])) : Math.max(x.u === "g" ? 10 : 1, Math.round(q[n] / 5) * 5);
+    items.push([x.id, v, "x"]);
+  });
+  items.sort(function (a, b) { return ids.indexOf(a[0]) - ids.indexOf(b[0]); });
+  return { items: items, mac: sumaMacros(items), err: err(q) };
+}
+
 var JUNTA = false; /* qué comida hace de post-entreno mientras se ajustan las raciones */
 function reponerProteina(m, falta, junta) {
   var reparto = junta === "comida" ? { comida: 0.6, cena: 0.25, desayuno: 0.15 } : junta === "cena" ? { cena: 0.6, comida: 0.25, desayuno: 0.15 } : { comida: 0.4, cena: 0.4, desayuno: 0.2 };
