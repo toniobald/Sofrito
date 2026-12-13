@@ -750,12 +750,15 @@ function vAjustes() {
   var c = S.cfg, hc = carbsObjetivo(), x;
   var h = cabecera("objetivo, rutina y datos", "Los <em>ajustes</em>"), G = {};
 
-  x = campoNum("Calorías", "Vacío = hidratos pendientes", "kcal", c.kcal || "", "kcal") +
-    campoNum("Proteína", "Rango práctico 175-215 g", "prot", c.prot, "g") +
-    campoNum("Grasa", "Orientativo 70-90 g", "grasa", c.grasa, "g") +
-    '<div class="campo"><label>Hidratos<small>(kcal − 4×prot − 9×grasa) ÷ 4</small></label><b class="num">' + (hc == null ? "pendiente" : hc + " g") + "</b></div>" +
+  var kg = c.peso, porKg = function (g) { return kg ? " · " + num(g / kg, 1) + " g/kg" : ""; };
+  x = campoNum("Peso", "Con él se comprueba todo por kilo", "peso", c.peso || "", "kg") +
+    campoNum("Calorías", "Vacío = hidratos pendientes", "kcal", c.kcal || "", "kcal") +
+    campoNum("Proteína", (kg ? "Evidencia: 1,6–2,2 g/kg = " + Math.round(1.6 * kg) + "–" + Math.round(2.2 * kg) + " g" : "Pon tu peso para ver tu rango") + porKg(c.prot), "prot", c.prot, "g") +
+    campoNum("Grasa", (c.kcal ? "Guías: 20–35 % de las kcal = " + Math.round(0.2 * c.kcal / 9) + "–" + Math.round(0.35 * c.kcal / 9) + " g" : "Orientativo 70-90 g") + porKg(c.grasa), "grasa", c.grasa, "g") +
+    '<div class="campo"><label>Hidratos<small>(kcal − 4×prot − 9×grasa) ÷ 4' + (kg && hc != null ? " · " + num(hc / kg, 1) + " g/kg (fuerza: 3–7 g/kg)" : "") + '</small></label><b class="num">' + (hc == null ? "pendiente" : hc + " g") + "</b></div>" +
     campoSw("Ajustar raciones al objetivo", "Aceite para la grasa; arroz, pasta, patata… para las kcal", "ajusteHC", c.ajusteHC) +
     campoSw("Skyr de postre en la cena", "Si lo quitas, baja la proteína ~16 g", "postre", c.postre) +
+    '<details class="pasos"><summary>De dónde salen estos números</summary><p class="peq">Proteína: 1,6–2,2 g/kg al día (ISSN 2017; Morton 2018) repartida en 3–4 tomas de 0,25–0,55 g/kg (ISSN 2017; Schoenfeld y Aragon 2018). Antes de entrenar: comer 1–4 h antes, con hidrato y poca grasa y fibra (ACSM/AND/DC 2016); aquí, si comes a 2 h 30 o menos del gym, la proteína se limita a 0,4 g/kg y la grasa a 15 g, y el resto pasa a la comida de después. Grasa: 20–35 % de las kcal. Las kcal dependen de ti: no las calcula la app.</p></details>' +
     '<p class="peq mut" style="margin:8px 0 0">Caseína: opcional, mezclada con el yogur o como toma aparte. No se suma.</p>';
   G.obj = grupo("Objetivo", x, true);
 
@@ -983,7 +986,8 @@ function hojaOtra(l, i, k, refresco) {
     O = UI.otra = { l: l, i: i, k: k, sel: ya ? ya.items.map(function (it) { return it[0]; }) : [], q: "" };
   }
   var obj = objetivoComida(l, i, k);
-  var h = "<h2>Me hago <em>otra cosa</em></h2><p class='sub'>Elige lo que tienes y te digo cuánto poner para que tu " + NOMBRE_COMIDA[k] + " siga dando lo que tocaba: <b>" + num(obj.p) + " g de proteína</b> y <b>" + num(obj.c) + " g de hidrato</b> (" + num(obj.k) + " kcal).</p>";
+  var h = "<h2>Me hago <em>otra cosa</em></h2><p class='sub'>Elige lo que tienes y te digo cuánto poner para que tu " + NOMBRE_COMIDA[k] + " dé <b>" + num(obj.p) + " g de proteína</b> y <b>" + num(obj.c) + " g de hidrato</b>.</p>";
+  if (obj.pre) h += '<p class="peq ot-pre">' + I.gym + "Entrenas " + (obj.pre < 60 ? "en " + obj.pre + " min" : "en " + Math.floor(obj.pre / 60) + " h" + (obj.pre % 60 >= 10 ? " " + obj.pre % 60 : "")) + ": pre-entreno ligero, con proteína moderada (" + num(obj.p) + " g) y poca grasa (máx. " + PRE.grasa + " g) para hacer bien la digestión." + (obj.pPlan - obj.p > 5 ? (proteinaAMover(obj, obj.p) > 3 ? " Lo que quito aquí de proteína pasa a la comida de después." : " Lo que quito aquí de proteína no hace falta recuperarlo: el día sigue por encima de 1,6 g/kg.") : "") + "</p>";
   h += '<div id="ot-res">' + resultadoOtra(obj) + "</div>";
   h += '<div class="subgrupo">Añadir ingrediente</div><input id="ot-q" class="inp ot-q" type="search" placeholder="Busca: cuscús, picada, atún…" autocomplete="off" value="' + esc(O.q) + '"><div id="ot-lista">' + listaOtra() + "</div>";
   h += '<p class="peq mut">Los valores son de referencia. Si tu marca da otra cosa, toca el ingrediente arriba y pon los de su etiqueta: todo se recalcula.</p>';
@@ -995,14 +999,15 @@ function resultadoOtra(obj) {
   if (!O.sel.length) return '<p class="peq mut" style="margin:6px 0 0">Aún no has elegido nada.</p>';
   var r = calcularOtra(O.sel, obj); O.res = r;
   var h = '<div class="tabla-ing">' + r.items.map(function (it) {
-    return '<div><button class="ot-ing"' + attrs({ a: "alimento", id: it[0], v: "otra" }) + ">" + esc(alimento(it[0]).n) + "</button><b>" + esc(cantidad(it[0], it[1])) + '</b><button class="ot-x" aria-label="Quitar"' + attrs({ a: "otra-quitar", id: it[0] }) + ">×</button></div>";
+    var cc = enCocido(it[0], it[1]);
+    return '<div><button class="ot-ing"' + attrs({ a: "alimento", id: it[0], v: "otra" }) + ">" + esc(alimento(it[0]).n) + (cc ? '<small class="mut"> ≈ ' + cc + " g ya hecho</small>" : "") + "</button><b>" + esc(cantidad(it[0], it[1])) + '</b><button class="ot-x" aria-label="Quitar"' + attrs({ a: "otra-quitar", id: it[0] }) + ">×</button></div>";
   }).join("") + "</div>";
   var m = r.mac;
   h += '<div class="meal-r" style="margin:8px 0 4px"><span><b>' + num(m.k) + "</b> kcal</span><span>P <b>" + num(m.p) + "</b>/" + num(obj.p) + "</span><span>HC <b>" + num(m.c) + "</b>/" + num(obj.c) + "</span><span>G <b>" + num(m.f) + "</b></span></div>";
   var aviso = "";
   if (m.p < obj.p - 8) aviso = "Con esto te quedas algo corto de proteína: añade algo más proteico (claras, atún, skyr…).";
   else if (m.c < obj.c - 12) aviso = "Te falta hidrato: añade pan, arroz, cuscús o fruta.";
-  else if (m.f > obj.f + 15) aviso = "Sale con bastante grasa. Si puedes, elige una versión más magra.";
+  else if (m.f > obj.f + (obj.pre ? 3 : 15)) aviso = obj.pre ? "Antes de entrenar, mejor con menos grasa: cambia a una carne más magra (pollo, pavo, picada de pavo) o quita queso, frutos secos o aceite." : "Sale con bastante grasa. Si puedes, elige una versión más magra.";
   if (aviso) h += '<p class="peq" style="margin:4px 0 0;color:var(--fuego)">' + aviso + "</p>";
   h += '<button class="btn fuego ancho mt"' + attrs({ a: "otra-ok" }) + ">" + I.check + "Me hago esto</button>";
   if (dia.otra && dia.otra[O.k]) h += '<button class="btn sec ancho mt"' + attrs({ a: "otra-borrar" }) + ">Volver a lo del plan</button>";
@@ -1334,6 +1339,7 @@ var ACC = {
     S.cfg.propios = S.cfg.propios || {}; for (var pid in P.propios) S.cfg.propios[pid] = P.propios[pid];
     var d = S.semanas[P.l].dias[P.i]; d.otra = d.otra || {};
     d.otra[P.k] = { n: nombreOtra(P.items), items: P.items.map(function (it) { return [it[0], it[1]]; }) };
+    if (P.mover) d.otra[P.k].mover = P.mover;
     if (d.real) delete d.real[P.k];
     guardar(); FX.s("check"); render();
     var fila = el.closest(".b-acc"); if (fila) fila.innerHTML = '<span class="peq">' + I.check + " Apuntado en tu plan de hoy</span>";
@@ -1350,6 +1356,8 @@ var ACC = {
     var O = UI.otra, d = S.semanas[O.l].dias[O.i];
     d.otra = d.otra || {};
     d.otra[O.k] = { n: nombreOtra(O.res.items), items: O.res.items.map(function (it) { return [it[0], it[1]]; }) };
+    var ob = objetivoComida(O.l, O.i, O.k), mv = proteinaAMover(ob, O.res.mac.p);
+    if (mv > 3) d.otra[O.k].mover = { a: ob.sig, p: mv };
     if (d.real) delete d.real[O.k];
     guardar(); cerrarHoja(true); FX.s("cambio"); toast("Hecho: " + d.otra[O.k].n);
   },

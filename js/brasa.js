@@ -401,15 +401,19 @@ var BRASA = (function () {
     /* Los alimentos nuevos (de la IA) se usan ya para el cálculo; se guardan solo si lo apuntas */
     var antes = S.cfg.propios; S.cfg.propios = Object.assign({}, antes || {}, ext.propios || {});
     var obj = objetivoComida(L, i, k), r = calcularOtra(ext.ids, obj, ext.fijos), m = r.mac;
-    var txtIts = r.items.map(function (it) { var ct = cantidad(it[0], it[1]), ya = alimento(it[0]).u === "ud" && norm(ct).indexOf(norm(corto(it[0])).split(" ")[0].slice(0, 4)) >= 0; return "<b>" + esc(ct) + "</b>" + (ya ? "" : " de " + esc(corto(it[0]))); });
+    var txtIts = r.items.map(function (it) { var ct = cantidad(it[0], it[1]), ya = alimento(it[0]).u === "ud" && norm(ct).indexOf(norm(corto(it[0])).split(" ")[0].slice(0, 4)) >= 0, cc = enCocido(it[0], it[1]); return "<b>" + esc(ct) + "</b>" + (ya ? "" : " de " + esc(corto(it[0]))) + (cc ? " (≈ " + cc + " g ya hecho)" : ""); });
     S.cfg.propios = antes;
     PEND = { l: L, i: i, k: k, items: r.items, propios: ext.propios || {}, ids: ext.ids };
+    var mv = proteinaAMover(obj, m.p); if (mv > 3) PEND.mover = { a: obj.sig, p: mv };
     var nombre = { desayuno: "desayuno", post: "post-entreno", comida: "comida", cena: "merienda-cena" }[k];
-    var t = "Para tu <b>" + nombre + "</b> te tocaban " + g(obj.p) + " de proteína y " + g(obj.c) + " de hidrato. Ponte " + lista(txtIts) + ".";
+    var t = obj.pre ? "Es tu pre-entreno (entrenas en " + (obj.pre < 60 ? obj.pre + " min" : Math.round(obj.pre / 6) / 10 + " h") + "): ligero, con " + g(obj.p) + " de proteína, " + g(obj.c) + " de hidrato y poca grasa. Ponte " + lista(txtIts) + "."
+      : "Para tu <b>" + nombre + "</b> te tocaban " + g(obj.p) + " de proteína y " + g(obj.c) + " de hidrato. Ponte " + lista(txtIts) + ".";
     t += "<br>Sale a " + Math.round(m.k) + " kcal · P " + Math.round(m.p) + " · HC " + Math.round(m.c) + " · G " + Math.round(m.f) + ".";
     if (m.p < obj.p - 8) t += " Te quedas algo corto de proteína: súmale claras, atún o un skyr.";
     else if (m.c < obj.c - 12) t += " Falta hidrato: añade pan, arroz o fruta.";
-    else if (m.f > obj.f + 15) t += " Sale grasa; si puedes, versión más magra.";
+    else if (m.f > obj.f + (obj.pre ? 3 : 15)) t += obj.pre ? " Lleva bastante grasa para ir a entrenar: mejor una carne más magra (pollo, pavo)." : " Sale grasa; si puedes, versión más magra.";
+    if (PEND.mover) t += " Paso " + g(PEND.mover.p) + " de proteína a la comida de después para que el día no baje de 1,6 g/kg.";
+    else if (obj.pre && obj.pPlan - m.p > 5) t += " La proteína que quito aquí no hace falta recuperarla: el día sigue por encima de 1,6 g/kg.";
     if (ext.notas) t += "<br><small>" + ext.notas + "</small>";
     else t += "<br><small>Pesado en crudo o en seco. Si tu marca es distinta, pon su etiqueta en Ajustes › Alimentos.</small>";
     t += '<div class="fila b-acc"><button class="btn peq" data-a="otra-chat">Apuntarlo en el plan</button><button class="btn sec peq" data-a="otra-chat-ajustar">Ajustar</button></div>';

@@ -14,7 +14,7 @@ function estadoInicial() {
       turnos: { m: clone(TURNOS.m.h), t: clone(TURNOS.t.h), n: clone(TURNOS.n.h), l: clone(TURNOS.l.h) },
       sinGym: { m: hSinGym("m"), t: hSinGym("t"), n: hSinGym("n"), l: hSinGym("l") },
       compra: clone(COMPRA_DEF),
-      planDia: 4, planHora: "18:00",
+      planDia: 4, planHora: "18:00", peso: null,
       libres: [5, 6], gymDias: [0, 1, 3, 4],
       alimentos: {},
       avisos: { comidas: true, manana: true, compra: true, planificar: true }
@@ -322,12 +322,17 @@ function comidasDia(lunes, i) {
     m[ko].items = otra[ko].items.map(function (it) { return [it[0], it[1], "x"]; });
   }
   if (!otra.comida) m.comida.items.push(["fruta", 1, "x", "postre"]);
+  /* Si lo que te hiciste daba menos proteína que el plan (p. ej. pre-entreno ligero), la diferencia va a la comida siguiente */
+  for (var km in otra) { var mv = otra[km] && otra[km].mover; if (mv && m[mv.a] && !dia.hecho[mv.a]) sumarProteina(m[mv.a], mv.p); }
   if (S.cfg.postre && !otra.cena) m.cena.items.push(["skyr", 150, "x", "postre"]);
   /* Tres comidas: fuera el post-entreno, y su proteína se reparte en las demás */
   if (P.keys.indexOf("post") < 0) {
     var pPost = sumaMacros(m.post.items).p;
     delete m.post;
-    reponerProteina(m, pPost, P.junta);
+    /* Solo lo que falte para llegar a tu objetivo de proteína, no el post entero: si no, los platos crecen sin necesidad */
+    var pResto = 0; for (var kr in m) pResto += sumaMacros(m[kr].items).p;
+    var aPoner = Math.min(pPost, (S.cfg.prot || 0) - pResto);
+    if (aPoner > 5) reponerProteina(m, aPoner, P.junta);
   }
 
   JUNTA = P.junta; ajustarHidratos(m, dia); JUNTA = false;
@@ -347,6 +352,9 @@ function comidasDia(lunes, i) {
     x.hora = h[k]; x.gymHora = h.gym;
     x.trabajo = comeEnTrabajo(dia.t, k, !!dia.gym);
     x.postGym = P.junta === k;
+    /* Minutos que faltan para el gym si esta comida va antes (pre-entreno) */
+    var gap = dia.gym ? minD(h.gym) - minD(h[k]) : -1;
+    x.preGym = gap > 0 && gap <= 180 ? gap : 0;
     x.fuera = !!dia.fuera[k];
     x.hecho = !!dia.hecho[k];
     x.ext = x.fuera ? ext[k] || null : null;
@@ -367,12 +375,42 @@ function comidasDia(lunes, i) {
    Si la comida hace de post-entreno, ella se lleva la mayor parte. Lo que no quepa, un skyr de postre en la comida. */
 /* ---------- Me hago otra cosa ---------- */
 /* Lo que tenía que dar esta comida según el plan (sin tu cambio) */
+/* Pre-entreno (comida a 2 h 30 o menos del gym): proteína como mucho 0,4 g/kg (tope de la dosis por toma de la ISSN, 2017)
+   y grasa baja (las guías piden comida previa baja en grasa y fibra; el tope de 15 g es nuestra forma de concretarlo).
+   La proteína que no entra aquí pasa a la comida siguiente. */
+var PRE = { min: 150, pKg: 0.4, pSinPeso: 40, grasa: 15 };
+function topeProtPre() { return S.cfg.peso ? Math.round(PRE.pKg * S.cfg.peso) : PRE.pSinPeso; }
 function objetivoComida(lunes, i, k) {
-  var dia = S.semanas[lunes].dias[i], guarda = dia.otra, x = null;
+  var dia = S.semanas[lunes].dias[i], guarda = dia.otra, x = null, cd;
   dia.otra = null;
-  try { comidasDia(lunes, i).lista.forEach(function (y) { if (y.key === k) x = y; }); } finally { dia.otra = guarda; }
-  return x ? { k: x.mac.k, p: x.mac.p, c: x.mac.c, f: x.mac.f, n: x.ref.n } : null;
+  try { cd = comidasDia(lunes, i); cd.lista.forEach(function (y) { if (y.key === k) x = y; }); } finally { dia.otra = guarda; }
+  if (!x) return null;
+  var o = { k: x.mac.k, p: x.mac.p, c: x.mac.c, f: x.mac.f, n: x.ref.n, pre: x.preGym && x.preGym <= PRE.min ? x.preGym : 0 };
+  if (o.pre) {
+    o.pPlan = o.p; o.p = Math.min(o.p, topeProtPre()); o.f = Math.min(o.f, PRE.grasa);
+    var idx = cd.lista.indexOf(x), sig = cd.lista[idx + 1];
+    o.sig = sig ? sig.key : null;
+  }
+  o.diaP = cd.tot.p;
+  return o;
 }
+/* Cuánta proteína hay que pasar a la comida siguiente si el pre-entreno da menos: solo la necesaria para que el día
+   no baje de 1,6 g/kg (Morton 2018: por encima de ~1,6 g/kg no se vio más ganancia de masa magra de media) */
+function proteinaAMover(obj, pReal) {
+  if (!obj || !obj.pre || !obj.sig) return 0;
+  var falta = obj.pPlan - pReal; if (falta <= 5) return 0;
+  var minimo = S.cfg.peso ? 1.6 * S.cfg.peso : S.cfg.prot, queda = obj.diaP - falta;
+  return Math.max(0, Math.round(Math.min(falta, minimo - queda)));
+}
+function sumarProteina(meal, falta) {
+  var its = meal.items.filter(function (it) { return it[2] === "p" && alimento(it[0]).u === "g"; }), pTot = 0;
+  its.forEach(function (it) { pTot += macros(it[0], it[1]).p; });
+  if (pTot) { var f = Math.min(1.5, 1 + falta / pTot); its.forEach(function (it) { it[1] = Math.round(it[1] * f / 10) * 10; }); }
+  else meal.items.push(["skyr", Math.min(300, Math.round(falta / 11 * 10) * 10), "x", "extra"]);
+}
+/* Cuánto pesa ya hecho lo que se pesa en seco (aproximado: depende del agua y del punto) */
+var COCIDO = { cuscus: 2.2, arroz_seco: 2.8, arroz_integral: 2.6, arroz_basmati: 2.8, pasta: 2.2, pasta_integral: 2.2, pasta_legumbre: 2.2, quinoa: 2.7, fideos_arroz: 2.5, lentejas_secas: 2.5, garbanzos_secos: 2.2, avena: 0 };
+function enCocido(id, q) { var f = COCIDO[id]; return f ? Math.round(q * f / 10) * 10 : 0; }
 /* Gramos de cada ingrediente para acercarse a la proteína y el hidrato del objetivo (y algo a la grasa).
    Mínimos cuadrados con cantidades no negativas; la verdura va fija (100 g) y lo que va por unidades se redondea. */
 function calcularOtra(ids, obj, fijosQ) {
@@ -387,7 +425,7 @@ function calcularOtra(ids, obj, fijosQ) {
     else vars.push({ id: id, u: a.u, m: macros(id, 1) });
   });
   var base = { p: 0, c: 0, f: 0 }; fijos.forEach(function (x) { var m = macros(x[0], x[1]); base.p += m.p; base.c += m.c; base.f += m.f; });
-  var W = [1, 1, 0.35], T = [obj.p - base.p, obj.c - base.c, obj.f - base.f];
+  var W = [1, 1, obj.pre ? 1.5 : 0.35], T = [obj.p - base.p, obj.c - base.c, obj.f - base.f];
   function err(q) {
     var e = 0;
     ["p", "c", "f"].forEach(function (mk, j) { var v = 0; vars.forEach(function (x, n) { v += x.m[mk] * q[n]; }); e += W[j] * Math.pow(v - T[j], 2); });
