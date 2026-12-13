@@ -451,7 +451,9 @@ function vCompra() {
     "<li>Si algo viene en paquete, te digo cuántos coger y cuánto te sobra para la semana siguiente.</li>" +
     "<li><b>La despensa</b> (aceite, avena, whey…) y <b>las especias</b> solo si te faltan: ábrelas y revisa antes de salir.</li>" +
     "<li>Carne, pescado, patata y verdura se pesan en crudo; las latas, escurridas. Si coges otra marca, pon su etiqueta en Ajustes › Alimentos.</li>" +
-    "<li>«Compartir» manda la lista por mensaje; «Desmarcar» la deja a cero.</li></ol></details>";
+    "<li>Al volver, toca <b>«Ya he comprado»</b>: dime qué no cogiste y qué cogiste en su lugar (pavo por pollo…). Recalculo los gramos de las recetas y cambio los platos que ya no puedas hacer.</li>" +
+    "<li>«Compartir» manda la lista por mensaje; «Desmarcar» la deja a cero.</li>" +
+    "<li>¿Compras y cocinas el mismo día? Pon los dos el mismo día en Ajustes › Compra y tanda.</li></ol></details>";
   h += selectorSemana();
   if (!S.semanas[w]) return h + vacio(w);
   var info = infoCompra(w), lista = listaCompra(w);
@@ -460,7 +462,8 @@ function vCompra() {
   var pct = tot ? Math.round(ok / tot * 100) : 0, dc = deIso(info.compra);
   h += '<section class="hero"><div class="entre" style="align-items:flex-end"><div class="grande-num"><span data-n="' + pct + '">' + pct + "</span><small>%</small></div>" +
     '<div style="text-align:right"><div style="font:400 26px/1.05 var(--serif)">' + DIAS[idxDia(dc)] + " " + dc.getDate() + '</div><div class="peq" style="opacity:.88;margin-top:4px">' + esc(info.compraHora) + " · " + ok + " de " + tot + '</div></div></div><div class="barra-b"><i style="width:' + pct + '%"></i></div>' +
-    '<div class="fila"><button class="btn blanco peq"' + attrs({ a: "compartir", l: w }) + ">" + I.share + 'Compartir</button><button class="btn vidrio peq"' + attrs({ a: "compra-reset", l: w }) + ">Desmarcar</button></div></section>";
+    '<div class="fila"><button class="btn blanco peq"' + attrs({ a: "compartir", l: w }) + ">" + I.share + 'Compartir</button><button class="btn vidrio peq"' + attrs({ a: "compra-reset", l: w }) + ">Desmarcar</button></div>" +
+    (ok ? '<button class="btn blanco ancho mt"' + attrs({ a: "fin-compra", l: w }) + ">Ya he comprado: ajustar a lo que cogí</button>" : "") + "</section>";
 
   var porTienda = {}, ordenT = [];
   compra.forEach(function (x) { if (!porTienda[x.tienda]) { porTienda[x.tienda] = []; ordenT.push(x.tienda); } porTienda[x.tienda].push(x); });
@@ -1097,6 +1100,61 @@ function hojaTengo(l, id) {
   setTimeout(function () { var x = $("#tengo-q"); if (x) x.focus(); }, 350);
 }
 
+/* ---------- Ya he comprado: lo que cogiste de verdad ---------- */
+/* La lista original (sin los cambios aplicados), para poder decir de cada cosa qué pasó */
+function listaOriginal(l) {
+  var st = S.compra[l] || {}, c = st.cambio;
+  delete st.cambio;
+  var L = listaCompra(l) || [];
+  if (c) st.cambio = c;
+  return L.filter(function (x) { return !x.desp && x.falta > 0; });
+}
+function hojaFinCompra(l, refresco) {
+  var st = S.compra[l] = S.compra[l] || { ok: {}, tengo: {} }, cb = st.cambio || {};
+  var h = "<h2>¿Qué has <em>comprado</em>?</h2><p class='sub'>Marca lo que no cogiste y lo que cogiste en su lugar. Luego cambio los gramos de las recetas y, si a un plato le falta lo principal, te pongo otro que puedas hacer con lo que tienes.</p>";
+  h += '<div class="lista">' + listaOriginal(l).map(function (x) {
+    var c = cb[x.id], est = c && c !== "-" ? "otra" : c === "-" ? "no" : st.ok[x.id] ? "si" : "no";
+    var q = x.packs ? x.packs + " " + (x.a.pack.pk || ["envase", "envases"])[x.packs > 1 ? 1 : 0] : cantidad(x.id, x.compra);
+    return '<div class="fc-it"><div class="txt"><div class="nm"><span>' + esc(x.a.n) + '</span></div><div class="dt">' + esc(q) +
+      (est === "otra" ? ' · <b>cogí ' + esc(alimento(c).n.toLowerCase()) + "</b>" : "") + "</div></div>" +
+      '<div class="fila fc-b">' +
+      '<button class="chip' + (est === "si" ? " on" : "") + '"' + attrs({ a: "fc-estado", l: l, id: x.id, v: "si" }) + ">Sí</button>" +
+      '<button class="chip' + (est === "no" ? " on" : "") + '"' + attrs({ a: "fc-estado", l: l, id: x.id, v: "no" }) + ">No</button>" +
+      '<button class="chip' + (est === "otra" ? " on" : "") + '"' + attrs({ a: "fc-otra", l: l, id: x.id }) + ">Otra cosa</button></div></div>";
+  }).join("") + "</div>";
+  h += '<button class="btn fuego ancho mt"' + attrs({ a: "compra-reajustar", l: l }) + ">Reajustar menú y tanda</button>";
+  h += '<p class="peq mut" style="margin:10px 0 0">Si no cogiste algo secundario (un pimiento, la lechuga), el plato sigue igual sin eso. La despensa y las especias no salen aquí: las doy por tenidas.</p>';
+  if (refresco) { var hj = $("#hoja"), y = hj.scrollTop; hj.innerHTML = '<div class="asa"></div>' + h; hj.scrollTop = y; FX.hapticos(hj); }
+  else abrirHoja(h);
+}
+function hojaSustituto(l, id) {
+  var a0 = alimento(id), propios = S.cfg.propios || {};
+  var ids = Object.keys(ALIMENTOS).concat(Object.keys(propios)).filter(function (x) { return x !== id && !alimento(x).desp; });
+  /* Primero los de la misma sección (carne por carne…) */
+  ids.sort(function (x, y) { var a = alimento(x).sec === a0.sec ? 0 : 1, b = alimento(y).sec === a0.sec ? 0 : 1; return a - b || alimento(x).n.localeCompare(alimento(y).n, "es"); });
+  var h = "<h2>¿Qué cogiste en vez de <em>" + esc(a0.n.toLowerCase()) + "</em>?</h2><p class='sub'>Cambio los gramos para que el plato dé lo mismo.</p>" +
+    '<input id="fc-q" class="inp ot-q" type="search" placeholder="Busca: pavo, merluza, arroz…" autocomplete="off">' +
+    '<div class="lista mt">' + ids.map(function (x) {
+      var a = alimento(x);
+      return '<button class="opcion fc-op"' + attrs({ a: "fc-sust", l: l, id: id, n: x, txt: normTxt(a.n + " " + (a.syn || []).join(" ")) }) + (a.sec !== a0.sec ? ' style="display:none" data-otra="1"' : "") + '><span class="n">' + esc(a.n) + "<small>" + esc(SECCIONES[a.sec] ? SECCIONES[a.sec].n : "Tuyo") + " · " + num(a.m.p, 0) + " g prot · " + num(a.m.c, 0) + " g HC por " + (a.u === "ud" ? "ud" : "100 g") + "</small></span></button>";
+    }).join("") + "</div>" +
+    '<button class="btn sec ancho mt"' + attrs({ a: "fin-compra", l: l }) + ">Volver</button>";
+  abrirHoja(h);
+}
+function hojaReajuste(l, r) {
+  var h = "<h2>Menú <em>reajustado</em></h2>";
+  var cb = (S.compra[l] || {}).cambio || {}, subs = Object.keys(cb).filter(function (x) { return cb[x] !== "-"; });
+  if (subs.length) h += "<p class='sub'>" + subs.map(function (x) { return esc(alimento(cb[x]).n) + " en vez de " + esc(alimento(x).n.toLowerCase()); }).join(" · ") + ": gramos recalculados en todas las recetas.</p>";
+  if (!r.length) h += "<p class='sub'>No hace falta cambiar ningún plato: todos se pueden hacer con lo que tienes.</p>";
+  else h += '<div class="lista">' + r.map(function (x) {
+    return '<div class="item"><div class="txt"><div class="nm"><span>' + DIAS[x.d] + " · " + (x.k === "comida" ? "comida" : "cena") + '</span></div><div class="dt">' + esc(x.antes) + " → <b>" + (x.ahora ? esc(x.ahora) : "sin plato posible: falta " + esc(x.falta.map(function (f) { return alimento(f).n.toLowerCase(); }).join(", "))) + "</b></div></div></div>";
+  }).join("") + "</div>";
+  if (r.some(function (x) { return !x.ahora; })) h += '<p class="peq mut">Para esos, cámbialo a mano en Semana o compra lo que falta.</p>';
+  if (r.mas && r.mas.length) h += '<p class="peq" style="margin-top:10px"><b>Ojo:</b> con el cambio necesitas algo más de ' + r.mas.map(function (x) { return esc(alimento(x.id).n.toLowerCase()) + " (unos " + esc(cantidad(x.id, x.q)) + ")"; }).join(", ") + '. Si no te llega, cambia ese plato en Semana o tira de lo que tengas en casa.</p>';
+  h += '<button class="btn fuego ancho mt"' + attrs({ a: "ir-cocina" }) + ">Ver la tanda</button>";
+  abrirHoja(h);
+}
+
 /* ---------- Comidas que no cocinas tú ---------- */
 var RAPIDO = [
   { n: "ligera", k: 550, p: 30, c: 55, f: 20 },
@@ -1551,6 +1609,31 @@ var ACC = {
   },
   "compra-reset": function (e) { if (!confirm("¿Desmarcar toda la lista?")) return false; if (S.compra[e.l]) S.compra[e.l].ok = {}; guardar(); FX.s("uncheck"); },
   tengo: function (e) { hojaTengo(e.l, e.id); return false; },
+  "fin-compra": function (e) { hojaFinCompra(e.l); return false; },
+  "fc-estado": function (e) {
+    var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} }; st.cambio = st.cambio || {};
+    var c = st.cambio[e.id]; if (c && c !== "-") delete st.ok[c];
+    if (e.v === "si") { st.ok[e.id] = true; delete st.cambio[e.id]; } else { delete st.ok[e.id]; st.cambio[e.id] = "-"; }
+    guardar(); FX.s("tap"); hojaFinCompra(e.l, true); return false;
+  },
+  "fc-otra": function (e) { hojaSustituto(e.l, e.id); return false; },
+  "fc-sust": function (e) {
+    var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} }; st.cambio = st.cambio || {};
+    st.cambio[e.id] = e.n; delete st.ok[e.id]; st.ok[e.n] = true;
+    guardar(); FX.s("check"); hojaFinCompra(e.l); return false;
+  },
+  "compra-reajustar": function (e) {
+    var sem = S.semanas[e.l], antes = JSON.stringify(sem.dias.map(function (d) { return [d.comida, d.cena]; }));
+    var tenia = {}; (necesidadesSemana(e.l) ? listaCompra(e.l) : []).forEach(function (x) { tenia[x.id] = x.usa; });
+    var r = reajustarConCompra(e.l), nec = necesidadesSemana(e.l) || {};
+    /* Lo que el menú nuevo pide de más respecto a lo que había en la lista (y por tanto compraste) */
+    r.mas = Object.keys(nec).filter(function (id) { var a = alimento(id); return !a.desp && nec[id] > (tenia[id] || 0) * 1.1 + (a.u === "ud" ? 0.5 : 20); })
+      .map(function (id) { return { id: id, q: nec[id] - (tenia[id] || 0) }; });
+    guardar(); FX.s("logro"); render(); hojaReajuste(e.l, r);
+    if (r.some(function (x) { return x.ahora; })) toast("Platos cambiados", { txt: "Deshacer", fn: function () { JSON.parse(antes).forEach(function (cc, i) { sem.dias[i].comida = cc[0]; sem.dias[i].cena = cc[1]; }); guardar(); render(); } });
+    return false;
+  },
+  "ir-cocina": function () { cerrarHoja(true); UI.tab = "cocina"; scrollTo(0, 0); return "entra"; },
   "tengo-ok": function (e) {
     var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} };
     var v = parseFloat(($("#tengo-q").value || "").replace(",", "."));
@@ -1834,6 +1917,10 @@ function iniciar() {
         sec.style.display = n ? "" : "none"; hay += n;
       });
       $("#al-nada").style.display = hay ? "none" : "";
+    }
+    if (ev.target.id === "fc-q") {
+      var qf = normTxt(ev.target.value.trim());
+      document.querySelectorAll(".fc-op").forEach(function (b) { b.style.display = (qf ? b.dataset.txt.indexOf(qf) >= 0 : !b.dataset.otra) ? "" : "none"; });
     }
     if (ev.target.id === "ot-q" && UI.otra) { UI.otra.q = ev.target.value; $("#ot-lista").innerHTML = listaOtra(); }
   });
