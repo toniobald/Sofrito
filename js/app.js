@@ -443,6 +443,15 @@ function vCompra() {
   if (!UI.sem) UI.sem = semanaPorDefecto();
   var w = semanaElegida();
   var h = cabecera("lista de la compra", "La <em>compra</em>");
+  h += '<details class="pasos como"><summary>Cómo se usa</summary><ol class="peq">' +
+    "<li>Arriba eliges la semana: <b>esta</b> o <b>la que viene</b>. Compra para la que vas a cocinar.</li>" +
+    "<li>Las cantidades ya salen de tus calorías y tu proteína: no hace falta sumar nada.</li>" +
+    "<li>Va separada por tienda (mercado y Lidl) y por pasillo. Toca cada cosa al meterla en el carro.</li>" +
+    "<li>¿Ya lo tienes en casa? Toca «lo tengo…» y dime cuánto: lo descuento.</li>" +
+    "<li>Si algo viene en paquete, te digo cuántos coger y cuánto te sobra para la semana siguiente.</li>" +
+    "<li><b>La despensa</b> (aceite, avena, whey…) y <b>las especias</b> solo si te faltan: ábrelas y revisa antes de salir.</li>" +
+    "<li>Carne, pescado, patata y verdura se pesan en crudo; las latas, escurridas. Si coges otra marca, pon su etiqueta en Ajustes › Alimentos.</li>" +
+    "<li>«Compartir» manda la lista por mensaje; «Desmarcar» la deja a cero.</li></ol></details>";
   h += selectorSemana();
   if (!S.semanas[w]) return h + vacio(w);
   var info = infoCompra(w), lista = listaCompra(w);
@@ -531,6 +540,14 @@ function vCocina() {
   if (!UI.sem) UI.sem = semanaPorDefecto();
   var w = semanaElegida();
   var h = cabecera("tanda y tápers", "La <em>cocina</em>");
+  h += '<details class="pasos como"><summary>Cómo se usa</summary><ol class="peq">' +
+    "<li><b>Día de tanda</b>: los platos que se cocinan juntos, de una vez, ya con los gramos de toda la tanda. Cada plato dice qué día se come y si va a la nevera o al congelador.</li>" +
+    "<li>Lo de los tres primeros días, a la nevera. El resto, al congelador en tápers con nombre y fecha.</li>" +
+    "<li>Lo congelado: pásalo a la nevera la noche antes. Se calienta en el micro tapado, removiendo a mitad.</li>" +
+    "<li>Reparte cada plato en tantos tápers como comidas: si sale «Lun cena · Vie comida», son dos tápers iguales.</li>" +
+    "<li><b>Al momento</b>: platos rápidos que no merece la pena hacer antes (pescado, salteados). Se hacen ese día en 15–25 min.</li>" +
+    "<li>Abre «Pasos» en cada plato: orden, tiempos y especias.</li>" +
+    "<li>Si un día comes fuera y el táper ya estaba hecho, queda en «Tápers guardados» para otro día.</li></ol></details>";
   h += selectorSemana();
   if (!S.semanas[w]) return h + vacio(w);
   var t = tandaSemana(w), dp = deIso(t.info.prep), st = S.tanda[w] || {};
@@ -1264,7 +1281,8 @@ function alScroll() {
       if (ver && barra.dataset.t !== h1.textContent) { barra.dataset.t = h1.textContent; barra.innerHTML = "<span>" + h1.innerHTML + "</span>"; }
       barra.classList.toggle("on", ver && !document.body.classList.contains("con-hoja"));
     } else barra.classList.remove("on");
-    if (hero) hero.style.transform = y > 0 && y < 600 ? "translateY(" + (y * .12) + "px) scale(" + (1 - Math.min(y, 300) / 6000) + ")" : "";
+    /* Solo desplazamiento: escalar el bloque obligaba a repintarlo en cada fotograma del scroll */
+    if (hero) hero.style.transform = y > 0 && y < 600 ? "translate3d(0," + (y * .12).toFixed(1) + "px,0)" : "";
   });
 }
 addEventListener("scroll", alScroll, { passive: true });
