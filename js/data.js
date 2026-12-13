@@ -131,7 +131,7 @@ var TURNOS = {
   m: { n: "Mañana", corto: "M", trabajo: "comida", nota: "Si comiste poco, una fruta o una tostada antes del gym.",
        h: { desayuno: "06:00", comida: "13:30", gym: "16:00", post: "17:30", cena: "21:00" } },
   t: { n: "Tarde", corto: "T", trabajo: "cena", nota: "Si te acostaste tarde, mueve el gym a las 10:00-10:30 antes que dormir menos.",
-       h: { desayuno: "08:00", gym: "09:00", post: "10:45", comida: "13:30", cena: "19:30" } },
+       h: { desayuno: "09:00", gym: "10:00", post: "11:45", comida: "13:45", cena: "19:30" } },
   n: { n: "Noche", corto: "N", trabajo: "cena", nota: "La cena es el táper de la pausa del turno.",
        h: { desayuno: "15:15", gym: "16:00", post: "17:45", comida: "20:00", cena: "03:00" } },
   l: { n: "Libre", corto: "L", trabajo: null, nota: "",
@@ -139,6 +139,16 @@ var TURNOS = {
   /* Primer día libre después de la última noche: se duerme por la mañana y el día empieza tarde (no sale en los selectores) */
   pn: { n: "Libre", corto: "L", trabajo: null, nota: "Vienes de la última noche: duerme por la mañana y esta noche acuéstate a una hora normal.",
         h: { desayuno: "13:30", comida: "15:30", gym: "18:00", post: "19:30", cena: "22:00" } }
+};
+
+/* Días sin gimnasio: tres comidas (desayuno, comida y merienda-cena), sin post-entreno.
+   El desayuno va más tarde porque no hay que llegar al gym. «trabajo» es la que va en táper si cambia. */
+var SIN_GYM = {
+  m: { desayuno: "11:00", comida: "15:30", cena: "21:00", trabajo: "desayuno" },
+  t: { desayuno: "10:00", comida: "13:30", cena: "19:30" },
+  n: { desayuno: "15:30", comida: "20:00", cena: "03:00" },
+  l: { desayuno: "10:30", comida: "14:30", cena: "21:00" },
+  pn: { desayuno: "13:30", comida: "16:00", cena: "21:30" }
 };
 
 /* Compra y tanda de cocina según el turno de la semana en la que compras.

@@ -57,8 +57,8 @@ var BRASA = (function () {
     /* Un día sin nada marcado no es un día de saltos: es un día que no abriste la app */
     r.sinDatos = r.hechas === 0 && !r.fuera.length;
     /* Día completo para medir proteína y kcal: las cuatro registradas y nada de fuera sin calcular.
-       Con 3 de 4 la proteína sale baja por construcción (falta una comida entera), así que no cuenta */
-    r.lleno = r.hechas + r.fuera.length === 4 && !r.sinCalc;
+       Con una sin registrar la proteína sale baja por construcción (falta una comida entera), así que no cuenta */
+    r.lleno = r.hechas + r.fuera.length === cd.lista.length && !r.sinCalc;
     /* Saltos solo en días que usaste la app (2 o más marcadas): con 0 o 1 es más probable que olvidaras marcar */
     if (r.hechas + r.fuera.length < 2) r.saltadas = [];
     return r;
@@ -102,7 +102,7 @@ var BRASA = (function () {
     c.hoyD = sem ? diaInfo(hoy) : null;
     if (c.hoyD) {
       var cd = c.hoyD.cd;
-      c.cd = cd; c.dia = cd.dia; c.t = cd.dia.t; c.hechas = cd.lista.filter(function (x) { return x.hecho; }).length;
+      c.cd = cd; c.dia = cd.dia; c.t = cd.dia.t; c.hechas = cd.lista.filter(function (x) { return x.hecho; }).length; c.nT = cd.lista.length;
       c.atrasadas = []; c.sig = null;
       cd.lista.forEach(function (x) {
         if (x.hecho || x.fuera) return;
@@ -212,11 +212,11 @@ var BRASA = (function () {
       dice: function (c) { return ["Te he echado de menos", c.vacios7 + " días de la última semana sin nada marcado. Si comiste según el plan, márcalos en Semana: sin eso no puedo ver cómo vas."]; } },
 
     /* — Lo que va bien — */
-    { id: "semana-perfecta", p: 44, cara: "feliz", cuando: function (c) { return c.racha >= 7 && c.hechas === 4; },
+    { id: "semana-perfecta", p: 44, cara: "feliz", cuando: function (c) { return c.racha >= 7 && c.hechas >= c.nT; },
       dice: function (c) { return [c.racha + " días seguidos", "Más de una semana entera sin fallar. A estas alturas ya no es fuerza de voluntad: es tu rutina."]; } },
-    { id: "racha", p: 42, cara: "feliz", cuando: function (c) { return c.racha >= 3 && c.hechas === 4; },
+    { id: "racha", p: 42, cara: "feliz", cuando: function (c) { return c.racha >= 3 && c.hechas >= c.nT; },
       dice: function (c) { return [c.racha + " días seguidos", "La constancia pesa más que cualquier día perfecto. Mañana, lo mismo."]; } },
-    { id: "dia-cerrado", p: 40, cara: "feliz", cuando: function (c) { return c.hechas === 4; },
+    { id: "dia-cerrado", p: 40, cara: "feliz", cuando: function (c) { return c.hechas >= c.nT; },
       dice: function (c) { return ["Día cerrado", "Las cuatro comidas marcadas" + (c.cd.com.p >= c.obj.p - 5 ? " y " + g(c.cd.com.p) + " de proteína" : "") + ". Lo difícil no es un día así, es repetirlo: mañana, el mismo plan."]; } },
     { id: "prote-pronto", p: 38, cara: "feliz", cuando: function (c) { return c.hechas >= 2 && c.hechas < 4 && c.hoyD.reg.p >= c.obj.p * 0.75; },
       dice: function (c) { return ["Vas sobrado de proteína", "Llevas " + g(c.hoyD.reg.p) + " y aún queda" + (4 - c.hechas > 1 ? "n " + (4 - c.hechas) + " comidas" : " una") + ". Hoy la cumples seguro."]; } },
@@ -476,7 +476,7 @@ var BRASA = (function () {
     { id: "ahora", si: /(toca|ahora|siguiente|proxima|que hago|que me toca)/, r: function (c) {
       if (!c.cd) return null;
       if (c.atrasadas.length) return { cara: "avisa", t: "Antes: tienes " + lista(c.atrasadas.map(function (x) { return SLOT[x.key]; })) + " sin marcar. " + (c.sig ? "Lo siguiente: " + infoComida(c.sig, c.dia) : ""), chips: ["Me he saltado una comida"] };
-      if (!c.sig) return { cara: "feliz", t: "Nada más por hoy. " + (c.hechas === 4 ? "Día cerrado." : "Lo que falta ya pasó de hora.") };
+      if (!c.sig) return { cara: "feliz", t: "Nada más por hoy. " + (c.hechas >= c.nT ? "Día cerrado." : "Lo que falta ya pasó de hora.") };
       return { cara: "atenta", t: infoComida(c.sig, c.dia) };
     } },
     { id: "semana", si: /(semana|como voy|resumen|que tal voy|progreso|balance)/, r: function (c) {
