@@ -377,6 +377,10 @@ function comidasDia(lunes, i) {
   /* Tu pan: las recetas cuentan en rebanadas de 30 g de pan integral; se pasan a las tuyas (mismo número de rebanadas) */
   for (var kp in m) if (!dia.hecho[kp] && !otra[kp]) panDeCasa(m[kp].items);
 
+  /* Menú sencillo: el día tiene que cerrar en tus kcal. Las raciones de hidrato se mueven de media en media
+     entre comida y cena (lo que aún no has hecho), sin pasar del plato normal */
+  if (S.cfg.sencillo && S.cfg.kcal) cuadrarSencillo(m, dia, ext);
+
   var lista = P.keys.map(function (k) {
     var x = m[k];
     x.hora = h[k]; x.gymHora = h.gym;
@@ -826,9 +830,11 @@ var COCCION = {
   gambas: "Gambas: descongeladas. Sartén con el aceite, sal y ajo en polvo, 3 min hasta que estén rosas. No más, que se quedan duras.",
   huevo: "Huevos: revueltos a fuego medio-bajo, removiendo despacio 2–3 min, y fuera cuando aún brillen. O a la plancha 3 min, tapando la sartén el último minuto para que cuaje la clara.",
   atun: "Atún: escurrido y por encima del plato. No se cocina.",
+  atun_aceite: "Atún en aceite: escúrrelo a conciencia, apretando la tapa contra el atún, y tira el aceite (así ahorras ~150 kcal por lata). Por encima del plato.",
   caballa: "Caballa: escurrida y por encima del plato. No se cocina.",
   pavo_lonchas: "Pavo en lonchas: tal cual, en tiras por encima. Si lo quieres caliente, 1 min por lado en la sartén.",
   arroz: "Arroz: la bolsita entera al micro 2 min sin abrirla (o lo que diga el envase). Ábrela con cuidado, que sale vapor.",
+  arroz_vasito: "Arroz: el vasito, con la tapa entreabierta, 1 min al micro. Suéltalo con un tenedor.",
   patata: "Patata: en dados de 2 cm (con piel, bien lavada, o pelada), en un bol con un chorrito de agua y sal, tapada con un plato: 8–10 min al micro, hasta que se pinche fácil. Si quieres que se dore, después 8 min en la air fryer a 200 °C.",
   batata: "Batata: entera, pinchada con un tenedor por varios sitios, 7–9 min al micro dándole la vuelta a mitad. Ábrela por la mitad, sal y un poco de pimentón o canela.",
   cuscus: "Cuscús: en un bol con el mismo peso de agua hirviendo y una pizca de sal, tapado 5 min. Suéltalo con un tenedor.",
@@ -864,21 +870,51 @@ function minutosCoccion(id) {
   if (id === "arroz" || /atun|caballa|lonchas|ensalada|tomate|cherry|pepino|lentej|garban|alubia/.test(id)) return 1;
   return 6;
 }
+function cuadrarSencillo(m, dia, ext) {
+  var meals = ["comida", "cena"].filter(function (k) { return m[k] && m[k].ref && m[k].ref.sencillo && !dia.hecho[k] && !dia.fuera[k]; });
+  if (!meals.length) return;
+  function total() { var t = 0; for (var k in m) t += dia.fuera[k] && ext[k] && ext[k].mac ? ext[k].mac.k : sumaMacros(m[k].items).k; return t; }
+  function hc(k) { var it = null; m[k].items.forEach(function (x) { if (x[2] === "c" && !x[3]) it = x; }); return it; }
+  function paso(id) { var a = alimento(id), mc = macros(id, 1); return a.u === "ud" ? 0.5 : Math.max(5, Math.round(RACION_C / 2 / (mc.c || 1) / 5) * 5); }
+  for (var n = 0; n < 8; n++) {
+    var d = S.cfg.kcal - total(), mejor = null;
+    meals.forEach(function (k) {
+      var it = hc(k); if (!it) return;
+      var st = paso(it[0]), kSt = macros(it[0], st).k, q = it[1] + (d > 0 ? st : -st);
+      if (Math.abs(d) < kSt * 0.6) return;
+      if (d > 0 && (q > topeSencillo(it[0]) || pesoPlato(m[k].items.map(function (x) { return x === it ? [x[0], q] : x; })) > PLATO_MAX)) return;
+      if (d < 0 && q < st) return;
+      var score = d > 0 ? -pesoPlato(m[k].items) : it[1];
+      if (!mejor || score > mejor.s) mejor = { it: it, q: q, s: score };
+    });
+    if (!mejor) break;
+    mejor.it[1] = mejor.q;
+  }
+  /* Si el plato ya no admite más hidrato y aún faltan kcal, aceite hasta tu grasa (no ocupa sitio en el plato) */
+  var fat = function () { var t = 0; for (var k in m) t += dia.fuera[k] && ext[k] && ext[k].mac ? ext[k].mac.f : sumaMacros(m[k].items).f; return t; };
+  for (var z = 0; z < 6 && S.cfg.kcal - total() > 30 && fat() + 5 <= (S.cfg.grasa || 0); z++) {
+    var k2 = meals[z % meals.length], ac = null;
+    m[k2].items.forEach(function (x) { if (x[0] === "aceite" && !x[3]) ac = x; });
+    if (ac && ac[1] >= 15) continue;
+    if (ac) ac[1] += 5; else m[k2].items.splice(m[k2].items.length - m[k2].items.filter(function (x) { return x[3]; }).length, 0, ["aceite", 5, "x"]);
+  }
+}
 function conArticulo(id) {
   var n = nombreSimple(id).toLowerCase(), w = n.split(" ")[0];
   return (/as$/.test(w) ? "las " : /[oe]s$/.test(w) ? "los " : /a$/.test(w) ? "la " : "el ") + n;
 }
-function pasosSencillos(el) {
+function pasosSencillos(el, items) {
+  var ac = 0; (items || []).forEach(function (it) { if (it[0] === "aceite") ac += it[1]; });
   var ids = [el.p, el.c, el.v].filter(Boolean);
   var orden = ids.slice().sort(function (a, b) { return minutosCoccion(b) - minutosCoccion(a); }), pasos = orden.map(coccion).filter(Boolean);
   if (ids.length > 1 && minutosCoccion(orden[0]) >= 8) pasos.unshift("Empieza por " + conArticulo(orden[0]) + ", que es lo que más tarda; mientras se hace, prepara lo demás.");
-  pasos.push("Al plato: " + (el.c ? conArticulo(el.c) + " de base, " : "") + conArticulo(el.p) + " al lado" + (el.v ? " y " + conArticulo(el.v) : "") + ". El aceite que no hayas usado en la sartén, en crudo por encima (10 g es una cucharada sopera). Sal y especias a tu gusto.");
+  pasos.push("Al plato: " + (el.c ? conArticulo(el.c) + " de base, " : "") + conArticulo(el.p) + " al lado" + (el.v ? " y " + conArticulo(el.v) : "") + ". " + (ac ? "El aceite que no hayas usado en la sartén, en crudo por encima (" + (ac >= 10 ? "10 g es una cucharada sopera" : "5 g es una cucharadita") + ")." : "Hoy sin aceite: " + conArticulo(el.p) + " ya trae su grasa. Si la sartén se pega, unas gotas o espray.") + " Sal y especias a tu gusto.");
   pasos.push("Los pesos son en crudo (pasta y arroz suelto, en seco).");
   return pasos;
 }
 var CORTO = { atun: "Atún", atun_aceite: "Atún en aceite", arroz: "Arroz", ensalada: "Ensalada", lentejas: "Lentejas", garbanzos: "Garbanzos", alubias: "Alubias", huevo: "Huevos",
   lomo: "Lomo de cerdo", pollo: "Pollo", pavo: "Pechuga de pavo", pavo_pic: "Pavo picado", ternera_pic: "Carne picada", ternera: "Ternera", merluza: "Merluza", salmon: "Salmón",
-  pavo_lonchas: "Pavo en lonchas", aceite: "Aceite de oliva", patata: "Patata", batata: "Batata", pan: "Pan integral", pan_barra: "Pan", champi: "Champiñones", judias: "Judías verdes", verdura_cong: "Verdura congelada" };
+  pavo_lonchas: "Pavo en lonchas", arroz_vasito: "Arroz (vasito)", aceite: "Aceite de oliva", patata: "Patata", batata: "Batata", pan: "Pan integral", pan_barra: "Pan", champi: "Champiñones", judias: "Judías verdes", verdura_cong: "Verdura congelada" };
 function nombreSimple(id) {
   if (CORTO[id]) return CORTO[id];
   var n = alimento(id).n.replace(/\s*\(.*?\)/g, "").replace(/^Lomos de /, "").replace(/ sin espinas| en lata| al natural| cocidas?| ultracongelad[oa]s?| o mezcla de ensalada/g, "");
@@ -937,7 +973,10 @@ function repartoSencillo(el, obj, fij, postres) {
   if (obj.pre && mp.p) qp = Math.min(qp, redondeoSencillo(el.p, topeProtPre() / mp.p));
   var items = [[el.p, qp, "p"]];
   for (var id in fij) if (id !== "aceite") items.push([id, fij[id], id === el.v ? "v" : "x"]);
-  items.push(["aceite", fij.aceite <= 5 ? 5 : 10, "x"]);
+  /* El aceite, solo lo que quepa en la grasa que toca: con salmón o picada ya va servida y sobra el chorro */
+  var ac = fij.aceite <= 5 ? 5 : 10;
+  if (obj.f != null) ac = Math.max(0, Math.min(ac, Math.floor((obj.f - sumaMacros(items).f) / 5) * 5));
+  if (ac) items.push(["aceite", ac, "x"]);
   /* Raciones de hidrato que caben en las kcal que tocan, redondeadas a media */
   var kResto = (obj.k || 0) - sumaMacros(items).k, r = mc.k && mc.c ? kResto / mc.k * mc.c / RACION_C : 1;
   r = Math.max(0.5, Math.min(1.5, Math.round(r * 2) / 2));
@@ -981,7 +1020,7 @@ function platoSencillo(meal, lunes, i, k, dia, hrs) {
   }
   meal.items = items.concat(postres);
   var n = nombreSimple(el.p) + " con " + nombreSimple(el.c).toLowerCase() + (el.v ? " y " + nombreSimple(el.v).toLowerCase() : "");
-  var pasos = pasosSencillos(el);
+  var pasos = pasosSencillos(el, meal.items);
   meal.ref = { id: "sencillo", n: n, sencillo: true, el: el, pre: pre, ing: meal.items, pasos: pasos, min: 25, taper: true };
 }
 

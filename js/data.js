@@ -166,6 +166,7 @@ var ALIMENTOS_MAS = {
   chorizo: { n: "Chorizo", sec: "carne", u: "g", est: "crudo", m: { k: 450, p: 24, c: 2, f: 38 }, syn: ["chorizo"], extra: true },
   salchichas: { n: "Salchichas de pavo o pollo", sec: "carne", u: "g", est: "crudo", m: { k: 150, p: 13, c: 3, f: 9 }, syn: ["salchichas", "salchicha"], extra: true },
   bacon: { n: "Bacon", sec: "carne", u: "g", est: "crudo", m: { k: 300, p: 14, c: 0.5, f: 27 }, syn: ["bacon", "beicon"], extra: true },
+  arroz_vasito: { n: "Arroz en vasito listo (125 g)", sec: "desp", u: "ud", ul: ["vasito", "vasitos"], est: "envase", m: { k: 195, p: 4, c: 41, f: 2 }, syn: ["vasito de arroz", "arroz basmati vasito", "tarrina de arroz", "vasitos de arroz"], nota: "Basmati o blanco, 125 g. Al micro 1 min.", extra: true },
   atun_aceite: { n: "Atún en aceite (escurrido)", sec: "latas", u: "g", est: "envase", m: { k: 200, p: 26, c: 0, f: 10 }, syn: ["atun en aceite"], extra: true },
   bonito: { n: "Bonito o atún fresco", sec: "pescado", u: "g", est: "crudo", m: { k: 140, p: 24, c: 0, f: 5 }, syn: ["atun fresco", "bonito"], extra: true },
   dorada: { n: "Dorada", sec: "pescado", u: "g", est: "crudo", m: { k: 130, p: 20, c: 0, f: 5 }, syn: ["dorada"], extra: true },
