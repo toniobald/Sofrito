@@ -381,7 +381,7 @@ function comidasDia(lunes, i) {
   frutaDeCasa(m, lunes, i, dia, h, otra, P);
 
   /* El día cierra en tus objetivos: kcal, proteína y grasa (lo que aún no has comido se ajusta) */
-  cerrarDia(m, dia, ext, otra, P.keys);
+  CIERRE.T = null; cerrarDia(m, dia, ext, otra, P.keys); var objDia = CIERRE.T && CIERRE.T.al ? CIERRE.T : null;
   /* Los pasos del plato sencillo hablan del aceite que de verdad lleva tras el cierre */
   /* y si el cierre ha quitado el hidrato (ya lo habías comido), el nombre y los pasos dejan de nombrarlo */
   for (var ks in m) if (m[ks].ref && m[ks].ref.sencillo && !dia.hecho[ks]) {
@@ -414,7 +414,7 @@ function comidasDia(lunes, i) {
   });
   var com = { k: 0, p: 0, c: 0, f: 0 };
   lista.forEach(function (x) { if (x.hecho && (!x.fuera || (x.ext && x.ext.mac))) { com.k += x.mac.k; com.p += x.mac.p; com.c += x.mac.c; com.f += x.mac.f; } });
-  return { dia: dia, lista: lista, tot: tot, com: com, pendiente: pendiente, gymHora: h.gym, ht: ht, junta: P.junta };
+  return { dia: dia, lista: lista, tot: tot, com: com, pendiente: pendiente, gymHora: h.gym, ht: ht, junta: P.junta, objDia: objDia };
 }
 
 /* Sin post-entreno, su proteína pasa a la proteína de las otras comidas (piezas en gramos, de 10 en 10, hasta +40 %).
@@ -930,6 +930,15 @@ function cerrarDia(m, dia, ext, otra, orden) {
   var T = { k: +S.cfg.kcal || 0, p: +S.cfg.prot || 0, f: +S.cfg.grasa || 0 };
   if (!T.k || S.cfg.ajusteHC === false) return null;
   T.c = Math.max(0, Math.round((T.k - 4 * T.p - 9 * T.f) / 4));
+  /* El alcohol (cerveza…) son kcal que no son ni proteína, ni hidrato, ni grasa (7 kcal/g):
+     salen del hidrato y de la grasa que quedan, a partes según su peso en tus kcal; la proteína no se toca */
+  var alK = 0;
+  Object.keys(m).forEach(function (k) { if (m[k] && !(dia.fuera[k] && ext[k] && ext[k].mac)) m[k].items.forEach(function (it) { alK += (alimento(it[0]).al || 0) * it[1] * 7; }); });
+  if (alK) {
+    var kc = T.c * 4, kf = T.f * 9, sh = kc / (kc + kf || 1);
+    T.c = Math.max(0, Math.round(T.c - alK * sh / 4)); T.f = Math.max(0, Math.round(T.f - alK * (1 - sh) / 9));
+  }
+  T.al = alK; CIERRE.T = T;
   /* Batido: hasta 4 cacitos (120 g), y solo cuando con la comida no se llega: va el último */
   CIERRE.wheyMax = 120;
   var keys = (orden || Object.keys(m)).filter(function (k) { return m[k]; });
@@ -1174,6 +1183,18 @@ function redondearCierre(m, pend, tot, T, tope) {
     }
     if (!cambio) break;
   }
+  /* Un batido de menos de medio cacito no es un batido: su proteína pasa a la carne o el pescado de ese plato (o del otro) */
+  pend.forEach(function (k) {
+    m[k].items.forEach(function (b) {
+      if (b[3] !== "batido" || b[1] <= 0 || b[1] >= 15) return;
+      var pr = macros(b[0], b[1]).p, dest = null;
+      /* Solo a una proteína magra, para no mover la grasa; si no hay, medio cacito */
+      [k].concat(pend).forEach(function (kk) { if (!dest) m[kk].items.forEach(function (it) { if (!dest && it[2] === "p" && !it[3] && alimento(it[0]).u === "g" && magra(it[0])) dest = it; }); });
+      if (!dest) pend.forEach(function (kk) { m[kk].items.forEach(function (it) { if (!dest && it[0] === "skyr") dest = it; }); });
+      if (!dest) { b[1] = b[1] >= 10 ? 15 : 0; return; }
+      dest[1] += Math.round(pr / macros(dest[0], 1).p / 5) * 5; b[1] = 0;
+    });
+  });
   pend.forEach(function (k) { m[k].items = m[k].items.filter(function (it) { return it[1] > 0; }); });
 }
 function nombreSencillo(el) {

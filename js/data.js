@@ -274,7 +274,19 @@ var ALIMENTOS_MAS = {
   alcachofas: { n: "Alcachofas", sec: "verdura", u: "g", est: "crudo", m: { k: 47, p: 3.3, c: 5, f: 0.2 }, syn: ["alcachofas"], extra: true },
   repollo: { n: "Repollo o col", sec: "verdura", u: "g", est: "crudo", m: { k: 25, p: 1.3, c: 4, f: 0.1 }, syn: ["repollo", "col", "lombarda"], extra: true },
   calabaza: { n: "Calabaza", sec: "verdura", u: "g", est: "crudo", m: { k: 26, p: 1, c: 5.5, f: 0.1 }, syn: ["calabaza"], extra: true },
-  zumo: { n: "Zumo de naranja", sec: "fruta", u: "g", est: "crudo", m: { k: 45, p: 0.7, c: 10, f: 0.2 }, syn: ["zumo de naranja", "zumo"], extra: true }
+  zumo: { n: "Zumo de naranja", sec: "fruta", u: "g", est: "crudo", m: { k: 45, p: 0.7, c: 10, f: 0.2 }, syn: ["zumo de naranja", "zumo"], extra: true },
+  /* Cerveza: por tercio o lata de 33 cl (una caña ≈ 0,6). «al» = gramos de alcohol (7 kcal/g, aparte del hidrato).
+     Datos de la tienda oficial de Mahou San Miguel, por 100 ml × 3,3 */
+  mahou_clasica: { n: "Mahou Clásica (tercio o lata)", sec: "latas", u: "ud", ul: ["tercio", "tercios"], est: "envase", m: { k: 139, p: 1, c: 11.2, f: 0 }, al: 12.5, syn: ["mahou clasica", "mahou"], extra: true },
+  mahou_5: { n: "Mahou 5 Estrellas (tercio o lata)", sec: "latas", u: "ud", ul: ["tercio", "tercios"], est: "envase", m: { k: 162, p: 1.3, c: 12.9, f: 0 }, al: 14.3, syn: ["mahou 5 estrellas", "mahou cinco estrellas", "cinco estrellas", "5 estrellas"], extra: true },
+  sanmiguel: { n: "San Miguel Especial (tercio o lata)", sec: "latas", u: "ud", ul: ["tercio", "tercios"], est: "envase", m: { k: 162, p: 1.3, c: 13.5, f: 0 }, al: 14.1, syn: ["san miguel especial", "san miguel"], extra: true },
+  alhambra: { n: "Alhambra Especial (tercio o lata)", sec: "latas", u: "ud", ul: ["tercio", "tercios"], est: "envase", m: { k: 162, p: 1.3, c: 13.9, f: 0 }, al: 14.1, syn: ["alhambra especial", "alhambra"], extra: true },
+  alhambra_1925: { n: "Alhambra Reserva 1925 (tercio)", sec: "latas", u: "ud", ul: ["tercio", "tercios"], est: "envase", m: { k: 185, p: 1.5, c: 14.5, f: 0 }, al: 16.7, syn: ["alhambra 1925", "reserva 1925", "alhambra verde"], extra: true },
+  cerveza: { n: "Cerveza normal (tercio o lata)", sec: "latas", u: "ud", ul: ["tercio", "tercios"], est: "envase", m: { k: 140, p: 1.2, c: 11.5, f: 0 }, al: 13, syn: ["cerveza", "cervezas", "birra", "tercio", "lata de cerveza"], extra: true },
+  cana: { n: "Caña de cerveza (200 ml)", sec: "latas", u: "ud", ul: ["caña", "cañas"], est: "envase", m: { k: 85, p: 0.7, c: 7, f: 0 }, al: 8, syn: ["cana", "canas", "una cana"], extra: true },
+  sanmiguel_00: { n: "San Miguel 0,0 (tercio o lata)", sec: "latas", u: "ud", ul: ["tercio", "tercios"], est: "envase", m: { k: 79, p: 0.7, c: 18.5, f: 0 }, syn: ["san miguel 0,0", "san miguel 00", "san miguel sin"], extra: true },
+  sanmiguel_00t: { n: "San Miguel 0,0 Tostada (tercio o lata)", sec: "latas", u: "ud", ul: ["tercio", "tercios"], est: "envase", m: { k: 69, p: 0.7, c: 16.5, f: 0 }, syn: ["0,0 tostada", "00 tostada", "tostada sin alcohol"], extra: true },
+  cerveza_sin: { n: "Cerveza sin alcohol (tercio o lata)", sec: "latas", u: "ud", ul: ["tercio", "tercios"], est: "envase", m: { k: 70, p: 0.7, c: 15, f: 0 }, syn: ["cerveza sin", "sin alcohol", "cerveza 0,0", "00"], extra: true },
 };
 for (var _k in ALIMENTOS_MAS) if (!ALIMENTOS[_k]) ALIMENTOS[_k] = ALIMENTOS_MAS[_k];
 
