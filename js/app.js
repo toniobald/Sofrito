@@ -125,7 +125,7 @@ function vHoy() {
   else if (cd.lista.some(function (x) { return x.ext && x.ext.mac; }) && t.p < S.cfg.prot - 15)
     h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Con lo de fuera te faltan <b>~' + num(S.cfg.prot - t.p) + " g de proteína</b>: un skyr (150 g, 16 g) o un batido de whey (~25 g).</p>";
   if (!cd.pendiente && S.cfg.kcal && t.k > S.cfg.kcal + 150)
-    h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Hoy vas <b>~' + num(t.k - S.cfg.kcal) + " kcal por encima</b> aunque ya he quitado aceite e hidrato de lo que queda. Un día así no estropea la semana: mañana, normal.</p>";
+    h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Aunque comas solo lo que queda en el plan (ya recortado), el día cerraría <b>~' + num(t.k - S.cfg.kcal) + " kcal por encima</b>" + (t.f > S.cfg.grasa + 5 ? ", sobre todo por la grasa (" + num(t.f) + " de " + S.cfg.grasa + " g)" : "") + ". Un día así no estropea la semana: mañana, normal.</p>";
   h += "</section>";
 
   h += avisosHoy(d);
@@ -329,7 +329,11 @@ function tarjetaComida(L, i, x, dia, abierta, clave) {
 
 /* Lo que va aparte del plato: el postre, el batido de proteína y el puñado de frutos secos */
 function aparteHTML(items) {
-  var de = function (it) { return cantidad(it[0], it[1]) + " de " + nombreSimple(it[0]).toLowerCase(); };
+  var de = function (it) {
+    var c = cantidad(it[0], it[1]), n = nombreSimple(it[0]).toLowerCase().replace(/ \(.*\)/, "");
+    /* «1 kaki» ya dice qué es */
+    return normTxt(c).indexOf(normTxt(n).split(" ")[0].replace(/s$/, "")) >= 0 ? c : c + " de " + n;
+  };
   var h = "", pos = items.filter(function (it) { return it[3] === "postre"; });
   if (pos.length) h += '<p class="peq mut" style="margin:4px 0 0">De postre: ' + esc(pos.map(de).join(" y ")) + "</p>";
   items.forEach(function (it) {
@@ -356,7 +360,10 @@ function sencilloHTML(L, i, x) {
     return '<div class="sen-f"><span>' + tit + '</span><div class="sen-c">' + (sinOpc ? '<button class="chip' + (!actual ? " on" : "") + '"' + attrs({ a: "sen", l: L, i: i, k: x.key, t: t, id: "" }) + ">Sin</button>" : "") +
       lista.map(function (id) { return '<button class="chip' + (id === actual ? " on" : "") + '"' + attrs({ a: "sen", l: L, i: i, k: x.key, t: t, id: id }) + ">" + esc(nombreSimple(id)) + "</button>"; }).join("") + "</div></div>";
   }
-  h += fila("p", "Proteína", A.p, p.el.p) + fila("c", "Hidrato", A.c, p.el.c) + fila("v", "Verdura", A.v, p.el.v, true);
+  /* Si el cierre del día le ha quitado el hidrato (ya lo comiste antes), no se marca como si lo llevara */
+  var conC = p.el.c && x.items.some(function (it) { return it[0] === p.el.c && !it[3]; });
+  h += fila("p", "Proteína", A.p, p.el.p) + fila("c", "Hidrato", A.c, conC ? p.el.c : null) + fila("v", "Verdura", A.v, p.el.v, true);
+  if (p.el.c && !conC) h += '<p class="peq mut" style="margin:6px 0 0">Hoy este plato va sin hidrato: el del día ya lo has comido antes.</p>';
   h += '<div class="acciones"><button class="btn sec"' + attrs({ a: "otra", l: L, i: i, k: x.key }) + ">" + I.cambiar + "Me hago otra cosa</button>" +
     '<button class="btn sec"' + attrs({ a: "fuera", l: L, i: i, k: x.key }) + ">" + I.fuera + "No la cocino yo</button></div>";
   return h;
