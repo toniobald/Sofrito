@@ -814,23 +814,23 @@ var DESAYUNOS = [
   { id: "clasico", n: "Claras, 2 huevos y tostadas", peso: 4,
     ing: [["claras", 200, "p"], ["huevo", 2, "p"], ["pan", 60, "c"], ["fruta", 1, "x"]],
     esp: ["pimienta", "oregano"],
-    pasos: ["Bate claras y huevos con sal, pimienta y una pizca de orégano.", "Sartén antiadherente a fuego medio-bajo, removiendo despacio y sácalo cuando aún brille: queda cremoso.", "Tuesta 2 rebanadas de pan integral y pon el revuelto encima. Si quieres, frota antes medio tomate en el pan (casi no suma). Una fruta de postre."] },
+    pasos: ["Bate en un bol las claras y los huevos con sal, pimienta y una pizca de orégano.", "Sartén antiadherente a fuego medio-bajo (sin aceite o con unas gotas). Echa el huevo y remueve despacio con una espátula 2–3 min. Sácalo cuando aún brille: así queda cremoso y no seco.", "Mientras, tuesta el pan (2 rebanadas). Si quieres, frota medio tomate en el pan antes; casi no suma.", "Pon el revuelto encima de las tostadas. La fruta, de postre."] },
   { id: "tortitas", n: "Tortitas de avena y claras", peso: 2,
     ing: [["claras", 200, "p"], ["huevo", 1, "p"], ["avena", 50, "c"], ["fruta", 1, "x"], ["cacahuete", 10, "x"]],
     esp: ["canela"],
-    pasos: ["Tritura avena, claras, el huevo y ½ cdta de canela. Deja 2 min que la avena se hidrate.", "Sartén antiadherente a fuego medio: tortitas pequeñas, vuelta cuando salgan burbujas, 1 min más.", "Con la fruta en rodajas y la crema de cacahuete."] },
+    pasos: ["Tritura con la batidora la avena, las claras, el huevo y ½ cucharadita de canela. Deja la masa 2 min para que la avena se hidrate.", "Sartén antiadherente a fuego medio con unas gotas de aceite. Echa la masa a cucharones, tortitas del tamaño de la palma.", "Cuando salgan burbujas por encima (1–2 min), dales la vuelta y 1 min más.", "Encima, la fruta en rodajas y la crema de cacahuete (una cucharadita)."] },
   { id: "cilbir", n: "Huevos a la turca con yogur y pan", peso: 1,
     ing: [["huevo", 2, "p"], ["claras", 120, "p"], ["skyr", 100, "p"], ["pan", 60, "c"]],
     esp: ["ajo", "pimenton", "chile", "vinagre", "limon_r"],
-    pasos: ["Skyr con un poco de ajo rallado, sal y limón, extendido en un plato.", "Claras y huevos revueltos (o huevos escalfados: 3 min en agua hirviendo con un chorrito de vinagre).", "Encima del yogur, pimentón y una pizca de chile. Pan tostado para mojar."] },
+    pasos: ["Mezcla el skyr con un poco de ajo rallado (o ajo en polvo), sal y unas gotas de limón. Extiéndelo en el fondo del plato.", "Bate las claras y los huevos con sal y haz un revuelto a fuego medio-bajo, 2–3 min, sacándolo cuando aún brille.", "Pon el revuelto encima del yogur, con pimentón y una pizca de chile por encima.", "Tuesta el pan y úsalo para mojar."] },
   { id: "wrap_claras", n: "Wrap de claras a la mexicana", peso: 1,
     ing: [["claras", 200, "p"], ["huevo", 1, "p"], ["tortilla", 2, "c"], ["tomate", 60, "v"], ["cebolla", 20, "v"]],
     esp: ["comino", "chile", "oregano"],
-    pasos: ["Tomate y cebolla picados 2 min en la sartén.", "Claras y huevo batidos con sal, comino, orégano y chile: revuelto 2 min.", "En las tortillas calientes, enrolladas."] },
+    pasos: ["Pica el tomate y la cebolla en trocitos y ponlos 2 min en la sartén con unas gotas de aceite.", "Bate las claras y el huevo con sal, comino, orégano y un poco de chile. Échalos a la sartén con el tomate y remueve 2 min.", "Calienta las tortillas 20 segundos en otra sartén sin aceite (o 15 s al micro entre dos platos).", "Reparte el revuelto en las tortillas y enróllalas."] },
   { id: "porridge", n: "Porridge proteico de avena", peso: 1,
     ing: [["avena", 60, "c"], ["whey", 30, "p"], ["skyr", 100, "p"], ["fruta", 1, "x"]],
     esp: ["canela"],
-    pasos: ["Avena con 200 ml de agua o leche y canela: 2 min al micro, remueve y 1 min más.", "Deja templar 1 min y mezcla la whey (en caliente hace grumos).", "Skyr y fruta troceada por encima."] }
+    pasos: ["En un bol grande: la avena con 200 ml de agua o leche y una pizca de canela.", "Al micro 2 min, remueve y 1 min más (vigila que no se salga).", "Deja templar 1 min y mezcla la proteína en polvo. Si la echas muy caliente, hace grumos.", "Encima, el skyr y la fruta troceada."] }
 ];
 
 /* Post-entreno (o merienda los días sin gym) */
@@ -838,26 +838,26 @@ var POSTS = [
   { id: "batido_crema", n: "Batido + crema de arroz", peso: 3,
     ing: [["whey", 40, "p"], ["crema_arroz", 50, "c"], ["cacahuete", 5, "x"]],
     esp: ["canela"],
-    pasos: ["Crema de arroz con 200 ml de agua o leche: 1 min al micro, remueve, 1 min más. Canela.", "Batido de whey con agua. Una cucharadita de crema de cacahuete en la crema."] },
+    pasos: ["En un bol: la crema de arroz con 200 ml de agua o leche. Al micro 1 min, remueve, y 1 min más. Canela por encima.", "Mezcla una cucharadita de crema de cacahuete en la crema.", "Aparte, la proteína en polvo en el vaso mezclador con 250–300 ml de agua, agitada 10 segundos."] },
   { id: "batido_avena", n: "Batido + avena con canela", peso: 2,
     ing: [["whey", 40, "p"], ["avena", 50, "c"]],
     esp: ["canela"],
-    pasos: ["Avena con agua al micro 2 min y canela.", "Batido de whey con agua (o mézclalo con la avena al templarse)."] },
+    pasos: ["En un bol: la avena con 200 ml de agua y canela. Al micro 2 min.", "Aparte, la proteína en polvo con 250–300 ml de agua en el vaso mezclador. O, cuando la avena se temple, mézclala dentro: queda como unas natillas."] },
   { id: "arroz_atun", n: "Bolsita de arroz con atún", peso: 1,
     ing: [["atun", 100, "p"], ["arroz", 1, "c"]],
     esp: ["pimenton", "soja"],
-    pasos: ["Arroz al micro según el envase y el atún escurrido por encima.", "Pimentón y unas gotas de soja."] },
+    pasos: ["La bolsita de arroz al micro sin abrir, lo que diga el envase (unos 2 min).", "Abre la lata de atún y escúrrela.", "Arroz en el plato, el atún por encima, una pizca de pimentón y unas gotas de soja."] },
   { id: "skyr_avena", n: "Skyr con avena y fruta", peso: 1,
     ing: [["skyr", 250, "p"], ["avena", 40, "c"], ["fruta", 1, "x"]],
     esp: ["canela"],
-    pasos: ["Skyr con la avena cruda, la fruta troceada y canela. Sin cocinar."] },
+    pasos: ["En un bol: el skyr, la avena cruda, la fruta troceada y canela por encima. Remueve y listo, sin cocinar."] },
   { id: "batido_tostadas", n: "Batido + tostadas con miel", peso: 1,
     ing: [["whey", 40, "p"], ["pan", 60, "c"], ["miel", 10, "x"]],
-    pasos: ["Batido de whey con agua.", "2 tostadas con la miel."] },
+    pasos: ["La proteína en polvo con 250–300 ml de agua en el vaso mezclador, agitada 10 segundos.", "Tuesta el pan (2 rebanadas) y extiende la miel por encima."] },
   { id: "batido_skyr", n: "Batido de skyr, avena y plátano", peso: 1,
     ing: [["skyr", 200, "p"], ["whey", 15, "p"], ["avena", 40, "c"], ["fruta", 1, "x"]],
     esp: ["canela"],
-    pasos: ["Todo a la batidora con 100 ml de agua o leche y canela. Mejor con plátano."] }
+    pasos: ["En el vaso de la batidora: el skyr, la proteína, la avena, el plátano y 100 ml de agua o leche, con canela.", "Bate 20–30 segundos hasta que quede sin grumos. Si queda muy espeso, un chorrito más de agua."] }
 ];
 
 /* ======================================================================
@@ -871,7 +871,7 @@ PLATOS.forEach(function (p) { if (!p.nivel) p.nivel = 2; });
 DESAYUNOS.forEach(function (p) { if (!p.nivel) p.nivel = 2; });
 POSTS.forEach(function (p) { if (!p.nivel) p.nivel = 2; });
 
-var ARROZ = "Arroz: la bolsita al micro, lo que diga el envase (3-4 min).";
+var ARROZ = "Arroz: la bolsita al micro sin abrir, lo que diga el envase (unos 2 min).";
 var CUSCUS = "Cuscús: en un bol con el mismo volumen de agua hirviendo y una pizca de sal, tapado 5 min. Suéltalo con un tenedor.";
 var PASTA = "Pasta: agua abundante con sal; cuando hierva, la pasta el tiempo del paquete y escúrrela.";
 var PATATA_MICRO = "Patata en dados en un bol con un chorrito de agua y sal, tapada: 7-8 min al micro, hasta que se pinche fácil.";
@@ -1003,13 +1003,13 @@ var GAJOS = { t: "Patata en gajos con un poco del aceite, sal y pimentón:", af:
 [
   { id: "s_tostadas_pavo", n: "Tostadas con pavo y un plátano", peso: 3,
     ing: [["pan", 60, "c"], ["pavo_lonchas", 80, "p"], ["skyr", 150, "p"], ["fruta", 1, "x"]],
-    pasos: ["2 tostadas con el pavo en lonchas.", "Un plátano y el skyr."] },
+    pasos: ["Tuesta el pan (2 rebanadas). Si quieres, frota medio tomate o pon unas gotas de aceite.", "Pon las lonchas de pavo encima de las tostadas.", "Aparte, el skyr y el plátano (o la fruta que tengas)."] },
   { id: "s_skyr_avena", n: "Skyr con avena, plátano y miel", peso: 2,
     ing: [["skyr", 250, "p"], ["avena", 50, "c"], ["fruta", 1, "x"], ["miel", 10, "x"]],
-    pasos: ["Todo en un bol: skyr, avena, el plátano en rodajas y la miel. Sin cocinar."] },
+    pasos: ["En un bol: el skyr, la avena cruda, el plátano en rodajas y la miel por encima. Remueve y listo, sin cocinar.", "Si lo prefieres más blando, prepáralo la noche antes y déjalo en la nevera."] },
   { id: "s_huevos_tostada", n: "Huevos revueltos con tostadas", peso: 2,
     ing: [["huevo", 2, "p"], ["claras", 150, "p"], ["pan", 60, "c"], ["fruta", 1, "x"]],
-    pasos: ["Huevos y claras batidos con sal; sartén a fuego medio-bajo removiendo 2 min.", "El revuelto encima de 2 tostadas (con tomate frotado si quieres) y una fruta."] }
+    pasos: ["Bate los huevos y las claras con sal y pimienta.", "Sartén antiadherente a fuego medio-bajo, removiendo despacio 2–3 min. Sácalo cuando aún brille.", "Tuesta el pan (2 rebanadas), con medio tomate frotado si quieres, y pon el revuelto encima.", "La fruta, de postre."] }
 ].forEach(function (d) { d.nivel = 1; DESAYUNOS.push(d); });
 
 /* Post-entrenos: los de antes ya eran sencillos; se añaden dos de huevo */
@@ -1017,8 +1017,8 @@ POSTS.forEach(function (p) { p.nivel = 1; });
 [
   { id: "s_francesa_cherries", n: "Tortilla francesa con cherries y pan", peso: 2,
     ing: [["huevo", 2, "p"], ["claras", 150, "p"], ["pan", 60, "c"], ["cherry", 100, "x"]],
-    pasos: ["Huevos y claras batidos con sal. Sartén con unas gotas de aceite a fuego medio: 2 min, dobla y 1 min más.", "Con los cherries partidos y el pan."] },
+    pasos: ["Bate los huevos y las claras con sal.", "Sartén con unas gotas de aceite a fuego medio. Echa el huevo, déjalo 2 min sin tocar, dobla la tortilla por la mitad y 1 min más.", "Tuesta el pan y acompaña con los cherries partidos por la mitad, con sal."] },
   { id: "s_huevo_pavo", n: "Huevo a la plancha con pavo y tostadas", peso: 1,
     ing: [["huevo", 2, "p"], ["pavo_lonchas", 80, "p"], ["pan", 60, "c"]],
-    pasos: ["Dos huevos a la plancha (tapa la sartén 1 min para que cuaje la clara).", "Con el pavo y las tostadas."] }
+    pasos: ["Sartén con unas gotas de aceite a fuego medio. Casca los dos huevos, sal, y tapa la sartén el último minuto para que cuaje la clara (3 min en total).", "Tuesta el pan (2 rebanadas) y pon encima el pavo en lonchas.", "Los huevos al lado, o encima de las tostadas para mojar la yema."] }
 ].forEach(function (p) { p.nivel = 1; POSTS.push(p); });

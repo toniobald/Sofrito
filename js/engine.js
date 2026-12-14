@@ -806,23 +806,72 @@ function eleccionSencilla(lunes, i, k) {
   };
 }
 /* Cómo se cocina cada cosa, en una línea */
+/* Cómo se cocina cada cosa, explicado para no tener que preguntar: técnica, tiempo y cómo saber que está */
+var COCCION = {
+  lomo: "Lomo de cerdo: sécalo con papel y ponle sal y ajo en polvo. Sartén muy caliente con unas gotas del aceite: 2 min por lado si son finos, 3 si son gruesos. Está cuando por dentro ya no es rosa intenso.",
+  pollo: "Pollo: en filetes finos, con sal, pimienta y ajo en polvo. Sartén bien caliente con unas gotas del aceite, 3–4 min por lado sin moverlo. Está cuando por dentro es blanco del todo.",
+  pavo: "Pechuga de pavo: en filetes finos, con sal y orégano. Sartén bien caliente con unas gotas del aceite, 3 min por lado. Está cuando por dentro es blanca del todo.",
+  contramuslo: "Contramuslos: con sal y pimentón, en la air fryer a 200 °C 18–20 min (o sartén tapada 6 min por lado).",
+  ternera: "Ternera: sécala con papel y ponle sal. Sartén muy caliente, 1½–2 min por lado. Déjala 2 min en el plato antes de cortar para que no suelte el jugo.",
+  solomillo: "Solomillo: en medallones de 2 cm con sal. Sartén muy caliente, 3 min por lado.",
+  ternera_pic: "Carne picada: sartén caliente con sal, pimentón y comino. No la toques los 2 primeros minutos para que se dore; luego deshazla con la cuchara 6 min más, hasta que no quede nada rosa.",
+  picada_mixta: "Carne picada: sartén caliente con sal, pimentón y comino. No la toques los 2 primeros minutos para que se dore; luego deshazla con la cuchara 6 min más, hasta que no quede nada rosa.",
+  pavo_pic: "Pavo picado: sartén caliente con unas gotas del aceite, sal y pimentón. Deshazlo con la cuchara 6–7 min, hasta que esté blanco.",
+  salmon: "Salmón: con sal, con la piel hacia abajo en la sartén caliente sin aceite, 4 min; dale la vuelta y 2 min más. (O air fryer a 200 °C, 10–12 min.) Unas gotas de limón al final.",
+  merluza: "Merluza: si es congelada, pásala la noche antes a la nevera. Sécala con papel, sal, y a la plancha con unas gotas del aceite 3 min por lado. Ajo en polvo y limón por encima.",
+  bacalao: "Bacalao: descongelado la noche antes en la nevera. Sécalo, sal, y a la plancha con unas gotas del aceite 3–4 min por lado.",
+  gambas: "Gambas: descongeladas. Sartén con el aceite, sal y ajo en polvo, 3 min hasta que estén rosas. No más, que se quedan duras.",
+  huevo: "Huevos: revueltos a fuego medio-bajo, removiendo despacio 2–3 min, y fuera cuando aún brillen. O a la plancha 3 min, tapando la sartén el último minuto para que cuaje la clara.",
+  atun: "Atún: escurrido y por encima del plato. No se cocina.",
+  caballa: "Caballa: escurrida y por encima del plato. No se cocina.",
+  pavo_lonchas: "Pavo en lonchas: tal cual, en tiras por encima. Si lo quieres caliente, 1 min por lado en la sartén.",
+  arroz: "Arroz: la bolsita entera al micro 2 min sin abrirla (o lo que diga el envase). Ábrela con cuidado, que sale vapor.",
+  patata: "Patata: en dados de 2 cm (con piel, bien lavada, o pelada), en un bol con un chorrito de agua y sal, tapada con un plato: 8–10 min al micro, hasta que se pinche fácil. Si quieres que se dore, después 8 min en la air fryer a 200 °C.",
+  batata: "Batata: entera, pinchada con un tenedor por varios sitios, 7–9 min al micro dándole la vuelta a mitad. Ábrela por la mitad, sal y un poco de pimentón o canela.",
+  cuscus: "Cuscús: en un bol con el mismo peso de agua hirviendo y una pizca de sal, tapado 5 min. Suéltalo con un tenedor.",
+  brocoli: "Brócoli: en ramitos, en un bol con 2 cucharadas de agua, tapado: 4 min al micro. Sal.",
+  judias: "Judías verdes: en un bol con 2 cucharadas de agua, tapadas: 5 min al micro. Sal.",
+  verdura_cong: "Verdura congelada: directa del congelador a la sartén caliente, 5–6 min removiendo (o al micro, lo que diga la bolsa). Sal.",
+  zanahoria: "Zanahoria: rallada en crudo, o en rodajas en un bol tapado con un poco de agua, 4 min al micro.",
+  ensalada: "Ensalada: de bolsa, tal cual, con sal, el aceite y un chorrito de vinagre o limón.",
+  tomate: "Tomate: en rodajas o gajos, con sal, orégano y el aceite.",
+  cherry: "Cherries: partidos por la mitad, con sal y el aceite.",
+  pepino: "Pepino: en rodajas, con sal, el aceite y unas gotas de limón o vinagre."
+};
 function coccion(id) {
+  if (COCCION[id]) return COCCION[id];
   var a = alimento(id), n = nombreSimple(id);
-  if (/pic|hamburg|albond/.test(id)) return n + ": en sartén, deshecha, 8–10 min hasta que no quede rosa.";
-  if (id === "huevo") return "Huevos: a la plancha o revueltos, 3–4 min.";
-  if (/atun|caballa|sardin|lonchas|jamon/.test(id) || a.sec === "latas" && tipoSencillo(id) === "p") return n + ": tal cual, escurrido.";
-  if (a.sec === "pescado" || /merluza|bacalao|salmon|gamba|langost|calamar|sepia/.test(id)) return n + ": al horno a 200 °C 12–15 min, o a la plancha 3–4 min por lado.";
-  if (a.sec === "carne" || a.sec === "cong" && tipoSencillo(id) === "p") return n + ": a la plancha con la sartén muy caliente, 3–5 min por lado según grosor.";
-  if (/patata|batata|boniato/.test(id)) return n + ": en dados, al horno a 200 °C 35–40 min (o al micro, tapadas, 8–10 min).";
-  if (id === "arroz") return "Arroz: la bolsita, 2 min al micro.";
-  if (/arroz|quinoa/.test(id)) return n + ": hervido 15–18 min y escurrido (el peso es en seco).";
-  if (/pasta|espagu|macarr|fideo/.test(id)) return n + ": hervida 9–11 min (el peso es en seco).";
-  if (/cuscus/.test(id)) return "Cuscús: el mismo peso de agua hirviendo, 5 min tapado y suéltalo con un tenedor.";
-  if (/lentej|garban|alubia/.test(id)) return n + ": del bote, enjuagadas; calientes 2 min en la sartén con lo demás.";
-  if (a.sec === "pan") return n + ": tal cual o tostado.";
-  if (/ensalada|lechuga|tomate|pepino|canonig|rucula/.test(id)) return n + ": en crudo, aliñado con el aceite.";
-  if (tipoSencillo(id) === "v") return n + ": salteado 5 min o al micro 3–4 min.";
+  if (/pic|hamburg|albond/.test(id)) return n + ": sartén caliente con sal. No la toques 2 min para que se dore y luego deshazla con la cuchara 6 min más, hasta que no quede rosa.";
+  if (/sardin|lonchas|jamon/.test(id) || a.sec === "latas" && tipoSencillo(id) === "p") return n + ": escurrido y por encima del plato. No se cocina.";
+  if (a.sec === "pescado" || /langost|calamar|sepia/.test(id)) return n + ": seco con papel y con sal, a la plancha con unas gotas del aceite 3–4 min por lado (o al horno a 200 °C 12–15 min). Limón al final.";
+  if (a.sec === "carne" || a.sec === "cong" && tipoSencillo(id) === "p") return n + ": seco con papel y con sal. Sartén muy caliente con unas gotas del aceite, 3–5 min por lado según grosor, sin moverlo.";
+  if (/arroz|quinoa/.test(id)) return n + ": en agua abundante con sal, 15–18 min, y escurrido. El peso es en seco.";
+  if (/pasta|espagu|macarr|fideo/.test(id)) return n + ": en agua abundante con sal; cuando hierva, el tiempo del paquete (9–11 min) y escúrrela. El peso es en seco.";
+  if (/lentej|garban|alubia/.test(id)) return n + ": del bote, enjuagadas en un colador. 2–3 min en la sartén con sal, pimentón y comino (o frías, en ensalada).";
+  if (a.sec === "pan") return n + ": tostado, con tomate frotado si quieres.";
+  if (/lechuga|canonig|rucula/.test(id)) return n + ": en crudo, con sal, el aceite y un chorrito de vinagre.";
+  if (tipoSencillo(id) === "v") return n + ": en tiras o rodajas, a la sartén caliente con unas gotas del aceite 5 min (o al micro, tapado con un poco de agua, 3–4 min). Sal.";
   return null;
+}
+/* Cuánto tarda cada cosa, para decir por dónde empezar */
+function minutosCoccion(id) {
+  if (/patata|batata|boniato/.test(id)) return 10;
+  if (/pasta|espagu|macarr|fideo|quinoa/.test(id) || /arroz/.test(id) && id !== "arroz") return 12;
+  if (id === "contramuslo") return 20;
+  if (id === "arroz" || /atun|caballa|lonchas|ensalada|tomate|cherry|pepino|lentej|garban|alubia/.test(id)) return 1;
+  return 6;
+}
+function conArticulo(id) {
+  var n = nombreSimple(id).toLowerCase(), w = n.split(" ")[0];
+  return (/as$/.test(w) ? "las " : /[oe]s$/.test(w) ? "los " : /a$/.test(w) ? "la " : "el ") + n;
+}
+function pasosSencillos(el) {
+  var ids = [el.p, el.c, el.v].filter(Boolean);
+  var orden = ids.slice().sort(function (a, b) { return minutosCoccion(b) - minutosCoccion(a); }), pasos = orden.map(coccion).filter(Boolean);
+  if (ids.length > 1 && minutosCoccion(orden[0]) >= 8) pasos.unshift("Empieza por " + conArticulo(orden[0]) + ", que es lo que más tarda; mientras se hace, prepara lo demás.");
+  pasos.push("Al plato: " + (el.c ? conArticulo(el.c) + " de base, " : "") + conArticulo(el.p) + " al lado" + (el.v ? " y " + conArticulo(el.v) : "") + ". El aceite que no hayas usado en la sartén, en crudo por encima (10 g es una cucharada sopera). Sal y especias a tu gusto.");
+  pasos.push("Los pesos son en crudo (pasta y arroz suelto, en seco).");
+  return pasos;
 }
 var CORTO = { atun: "Atún", atun_aceite: "Atún en aceite", arroz: "Arroz", ensalada: "Ensalada", lentejas: "Lentejas", garbanzos: "Garbanzos", alubias: "Alubias", huevo: "Huevos",
   lomo: "Lomo de cerdo", pollo: "Pollo", pavo: "Pechuga de pavo", pavo_pic: "Pavo picado", ternera_pic: "Carne picada", ternera: "Ternera", merluza: "Merluza", salmon: "Salmón",
@@ -929,8 +978,7 @@ function platoSencillo(meal, lunes, i, k, dia, hrs) {
   }
   meal.items = items.concat(postres);
   var n = nombreSimple(el.p) + " con " + nombreSimple(el.c).toLowerCase() + (el.v ? " y " + nombreSimple(el.v).toLowerCase() : "");
-  var pasos = [el.p, el.c, el.v].filter(Boolean).map(coccion).filter(Boolean);
-  pasos.push("Pésalo en crudo (o en seco), cocínalo así de simple y al plato con el aceite. Sal y especias a tu gusto.");
+  var pasos = pasosSencillos(el);
   meal.ref = { id: "sencillo", n: n, sencillo: true, el: el, pre: pre, ing: meal.items, pasos: pasos, min: 25, taper: true };
 }
 
