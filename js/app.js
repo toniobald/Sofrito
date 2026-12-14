@@ -125,7 +125,7 @@ function vHoy() {
   else if (cd.lista.some(function (x) { return x.ext && x.ext.mac; }) && t.p < S.cfg.prot - 15)
     h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Con lo de fuera te faltan <b>~' + num(S.cfg.prot - t.p) + " g de proteína</b>: un skyr (150 g, 16 g) o un batido de whey (~25 g).</p>";
   if (!cd.pendiente && S.cfg.kcal && t.k > S.cfg.kcal + 150)
-    h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Hoy vas <b>~' + num(t.k - S.cfg.kcal) + " kcal por encima</b> aunque ya he quitado aceite e hidrato de lo que queda. Un día así no estropea la semana: mañana, normal.</p>";
+    h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Aunque comas solo lo que queda en el plan (ya recortado), el día cerraría <b>~' + num(t.k - S.cfg.kcal) + " kcal por encima</b>" + (t.f > S.cfg.grasa + 5 ? ", sobre todo por la grasa (" + num(t.f) + " de " + S.cfg.grasa + " g)" : "") + ". Un día así no estropea la semana: mañana, normal.</p>";
   h += "</section>";
 
   h += avisosHoy(d);
