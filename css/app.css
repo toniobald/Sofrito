@@ -739,6 +739,6 @@ input, select, textarea, .inp, .sel { font-size: 16px; }
 .sen-pasos li { margin: 3px 0; }
 .sen-f { margin-top: 10px; }
 .sen-f > span { display: block; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--mute); margin-bottom: 4px; }
-.sen-c { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.sen-c { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 4px; }
 .sen-c::-webkit-scrollbar { display: none; }
 .sen-c .chip { flex-shrink: 0; }

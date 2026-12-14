@@ -329,7 +329,11 @@ function tarjetaComida(L, i, x, dia, abierta, clave) {
 
 /* Lo que va aparte del plato: el postre, el batido de proteína y el puñado de frutos secos */
 function aparteHTML(items) {
-  var de = function (it) { return cantidad(it[0], it[1]) + " de " + nombreSimple(it[0]).toLowerCase(); };
+  var de = function (it) {
+    var c = cantidad(it[0], it[1]), n = nombreSimple(it[0]).toLowerCase().replace(/ \(.*\)/, "");
+    /* «1 kaki» ya dice qué es */
+    return normTxt(c).indexOf(normTxt(n).split(" ")[0].replace(/s$/, "")) >= 0 ? c : c + " de " + n;
+  };
   var h = "", pos = items.filter(function (it) { return it[3] === "postre"; });
   if (pos.length) h += '<p class="peq mut" style="margin:4px 0 0">De postre: ' + esc(pos.map(de).join(" y ")) + "</p>";
   items.forEach(function (it) {
