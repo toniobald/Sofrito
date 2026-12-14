@@ -14,7 +14,7 @@ function estadoInicial() {
       turnos: { m: clone(TURNOS.m.h), t: clone(TURNOS.t.h), n: clone(TURNOS.n.h), l: clone(TURNOS.l.h) },
       sinGym: { m: hSinGym("m"), t: hSinGym("t"), n: hSinGym("n"), l: hSinGym("l") },
       compra: clone(COMPRA_DEF),
-      planDia: 4, planHora: "18:00", sencillo: true, peso: null, talla: null, edad: null, sexo: "h", actividad: 1.55, meta: null,
+      planDia: 4, planHora: "18:00", sencillo: true, pan: "pan", rebanada: 30, peso: null, talla: null, edad: null, sexo: "h", actividad: 1.55, meta: null,
       libres: [5, 6], gymDias: [0, 1, 3, 4],
       alimentos: {},
       avisos: { comidas: true, manana: true, compra: true, planificar: true }
@@ -373,6 +373,9 @@ function comidasDia(lunes, i) {
   if (S.cfg.sencillo) ["comida", "cena"].forEach(function (k) {
     if (m[k] && !otra[k] && !dia.hecho[k] && !dia.fuera[k]) platoSencillo(m[k], lunes, i, k, dia, h);
   });
+
+  /* Tu pan: las recetas cuentan en rebanadas de 30 g de pan integral; se pasan a las tuyas (mismo número de rebanadas) */
+  for (var kp in m) if (!dia.hecho[kp] && !otra[kp]) panDeCasa(m[kp].items);
 
   var lista = P.keys.map(function (k) {
     var x = m[k];
@@ -985,6 +988,16 @@ function platoSencillo(meal, lunes, i, k, dia, hrs) {
 /* ---------- Lo que de verdad has comprado ---------- */
 /* Gramos del sustituto que dan lo mismo que el original: proteína si era la proteína del plato,
    hidrato si era el hidrato; lo demás, los mismos gramos (o las mismas kcal si cambia la unidad) */
+function panDeCasa(items) {
+  var id = S.cfg.pan || "pan", g = +S.cfg.rebanada || 30;
+  if (id === "pan" && g === 30) return;
+  items.forEach(function (it) { if (it[0] === "pan") { it[0] = id; it[1] = Math.max(1, Math.round(it[1] / 30)) * g; } });
+}
+function rebanadas(id, q) {
+  var a = alimento(id); if (a.sec !== "pan" || a.u !== "g" || /tortitas|biscotes|pan_burger|pita|tortilla/.test(id)) return 0;
+  var g = id === (S.cfg.pan || "pan") ? +S.cfg.rebanada || 30 : 30, n = Math.round(q / g);
+  return n >= 1 && Math.abs(q / g - n) < 0.25 ? n : 0;
+}
 function cantidadEquivalente(de, a, q, rol) {
   var m0 = macros(de, 1), m1 = macros(a, 1), r = rol === "p" ? "p" : rol === "c" ? "c" : null, n;
   if (r && m0[r] > 0 && m1[r] > 0) n = q * m0[r] / m1[r];
@@ -1130,7 +1143,8 @@ function cantidad(id, q) {
     return s + " " + pl;
   }
   if (q >= 1000) return num(q / 1000, 2) + " kg";
-  return num(q, 0) + " g";
+  var rb = rebanadas(id, q);
+  return num(q, 0) + " g" + (rb ? " (" + rb + (rb > 1 ? " rebanadas)" : " rebanada)") : "");
 }
 
 /* ---------- Progreso y racha ---------- */

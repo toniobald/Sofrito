@@ -308,6 +308,13 @@ var BRASA = (function () {
 
   /* Una pregunta: tu burbuja, la Brasa «pensando», y su respuesta con la cara que toca.
      Si las reglas no la entienden y hay IA conectada, contesta Gemini con tus datos como contexto */
+  /* Con Gemini conectado, las respuestas fijas solo para preguntas cortas y directas («¿qué ceno?», «¿cuánta proteína me falta?»).
+     Si hay un «si», un «puedo», un porqué o más contexto, contesta Gemini con todos tus datos */
+  var RE_RAZONA = /\b(si|puedo|podria|deberia|debo|por que|porque|mejor|peor|cambi\w*|en vez|en lugar|sustitu\w*|vale la pena|seria|pasa|explica\w*|entiendo|pero|aunque|normal|bien|mal|demasiad\w*|mucho|poco|suficiente|compre|comprado|tengo|me queda|sobra|añad\w*|anad\w*|quit\w*|sin)\b/;
+  function directa(q, r) {
+    if (!r || r.id === "nada") return false;
+    return q.split(" ").length <= 7 && !RE_RAZONA.test(q);
+  }
   function enviar(texto) {
     var chat = document.getElementById("bchat"); texto = String(texto || "").trim();
     if (!chat || !texto) return;
@@ -334,7 +341,7 @@ var BRASA = (function () {
       }, function () { mostrar(r); });
       return;
     }
-    if (r.id === "nada" && typeof IA !== "undefined" && IA.activa()) {
+    if ((r.id === "nada" || !directa(norm(texto), r)) && typeof IA !== "undefined" && IA.activa()) {
       IA.preguntar(texto, contexto()).then(function (t) {
         mostrar({ cara: "atenta", t: IA.html(t), ia: true });
       }, function (e) {
@@ -344,7 +351,7 @@ var BRASA = (function () {
           : e.status >= 500 ? "Gemini está saturado ahora mismo. Prueba en un rato; lo de tus datos te lo digo yo sin IA."
           : e.status === 400 || e.status === 403 ? "Gemini no acepta la clave. Revísala en Ajustes › La Brasa · IA."
           : "La IA no me ha contestado. " + r.t;
-        mostrar({ cara: "avisa", t: m });
+        mostrar(r.id !== "nada" ? r : { cara: "avisa", t: m });
       });
       return;
     }
