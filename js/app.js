@@ -356,7 +356,10 @@ function sencilloHTML(L, i, x) {
     return '<div class="sen-f"><span>' + tit + '</span><div class="sen-c">' + (sinOpc ? '<button class="chip' + (!actual ? " on" : "") + '"' + attrs({ a: "sen", l: L, i: i, k: x.key, t: t, id: "" }) + ">Sin</button>" : "") +
       lista.map(function (id) { return '<button class="chip' + (id === actual ? " on" : "") + '"' + attrs({ a: "sen", l: L, i: i, k: x.key, t: t, id: id }) + ">" + esc(nombreSimple(id)) + "</button>"; }).join("") + "</div></div>";
   }
-  h += fila("p", "Proteína", A.p, p.el.p) + fila("c", "Hidrato", A.c, p.el.c) + fila("v", "Verdura", A.v, p.el.v, true);
+  /* Si el cierre del día le ha quitado el hidrato (ya lo comiste antes), no se marca como si lo llevara */
+  var conC = p.el.c && x.items.some(function (it) { return it[0] === p.el.c && !it[3]; });
+  h += fila("p", "Proteína", A.p, p.el.p) + fila("c", "Hidrato", A.c, conC ? p.el.c : null) + fila("v", "Verdura", A.v, p.el.v, true);
+  if (p.el.c && !conC) h += '<p class="peq mut" style="margin:6px 0 0">Hoy este plato va sin hidrato: el del día ya lo has comido antes.</p>';
   h += '<div class="acciones"><button class="btn sec"' + attrs({ a: "otra", l: L, i: i, k: x.key }) + ">" + I.cambiar + "Me hago otra cosa</button>" +
     '<button class="btn sec"' + attrs({ a: "fuera", l: L, i: i, k: x.key }) + ">" + I.fuera + "No la cocino yo</button></div>";
   return h;

@@ -383,7 +383,14 @@ function comidasDia(lunes, i) {
   /* El día cierra en tus objetivos: kcal, proteína y grasa (lo que aún no has comido se ajusta) */
   cerrarDia(m, dia, ext, otra, P.keys);
   /* Los pasos del plato sencillo hablan del aceite que de verdad lleva tras el cierre */
-  for (var ks in m) if (m[ks].ref && m[ks].ref.sencillo && !dia.hecho[ks]) m[ks].ref.pasos = pasosSencillos(m[ks].ref.el, m[ks].items.filter(function (it) { return !it[3]; }));
+  /* y si el cierre ha quitado el hidrato (ya lo habías comido), el nombre y los pasos dejan de nombrarlo */
+  for (var ks in m) if (m[ks].ref && m[ks].ref.sencillo && !dia.hecho[ks]) {
+    var rf = m[ks].ref, its = m[ks].items, lleva = function (id) { return id && its.some(function (it) { return it[0] === id && !it[3]; }); };
+    var el2 = { p: lleva(rf.el.p) ? rf.el.p : null, c: lleva(rf.el.c) ? rf.el.c : null, v: lleva(rf.el.v) ? rf.el.v : null };
+    if (el2.p) rf.n = nombreSencillo(el2);
+    rf.pasos = pasosSencillos(el2.p ? el2 : rf.el, its.filter(function (it) { return !it[3]; }));
+    rf.ing = its;
+  }
 
   var lista = P.keys.map(function (k) {
     var x = m[k];
@@ -1169,6 +1176,10 @@ function redondearCierre(m, pend, tot, T, tope) {
   }
   pend.forEach(function (k) { m[k].items = m[k].items.filter(function (it) { return it[1] > 0; }); });
 }
+function nombreSencillo(el) {
+  var r = [el.c, el.v].filter(Boolean).map(function (x) { return nombreSimple(x).toLowerCase(); });
+  return nombreSimple(el.p) + (r.length ? " con " + r.join(" y ") : "");
+}
 function conArticulo(id) {
   var n = nombreSimple(id).toLowerCase(), w = n.split(" ")[0];
   return (/as$/.test(w) ? "las " : /[oe]s$/.test(w) ? "los " : /a$/.test(w) ? "la " : "el ") + n;
@@ -1178,8 +1189,9 @@ function pasosSencillos(el, items) {
   var ids = [el.p, el.c, el.v].filter(Boolean);
   var orden = ids.slice().sort(function (a, b) { return minutosCoccion(b) - minutosCoccion(a); }), pasos = orden.map(coccion).filter(Boolean);
   if (ids.length > 1 && minutosCoccion(orden[0]) >= 8) pasos.unshift("Empieza por " + conArticulo(orden[0]) + ", que es lo que más tarda; mientras se hace, prepara lo demás.");
-  pasos.push("Al plato: " + (el.c ? conArticulo(el.c) + " de base, " : "") + conArticulo(el.p) + " al lado" + (el.v ? " y " + conArticulo(el.v) : "") + ". " + (ac ? "El aceite que no hayas usado en la sartén, en crudo por encima (" + (ac >= 10 ? "10 g es una cucharada sopera" : "5 g es una cucharadita") + ")." : "Hoy sin aceite: " + conArticulo(el.p) + " ya trae su grasa. Si la sartén se pega, unas gotas o espray.") + " Sal y especias a tu gusto.");
-  pasos.push("Los pesos son en crudo (pasta y arroz suelto, en seco).");
+  var sinAc = magra(el.p) ? "Hoy sin aceite: la grasa del día ya la llevas. Sartén antiadherente o unas gotas de espray." : "Hoy sin aceite: " + conArticulo(el.p) + " ya trae su grasa. Si la sartén se pega, unas gotas o espray.";
+  pasos.push("Al plato: " + (el.c ? conArticulo(el.c) + " de base, " + conArticulo(el.p) + " al lado" + (el.v ? " y " + conArticulo(el.v) : "") : conArticulo(el.p) + (el.v ? " con " + conArticulo(el.v) : "")) + ". " + (ac ? "El aceite que no hayas usado en la sartén, en crudo por encima (" + (ac >= 10 ? "10 g es una cucharada sopera" : "5 g es una cucharadita") + ")." : sinAc) + " Sal y especias a tu gusto.");
+  pasos.push(el.c && alimento(el.c).u === "g" && alimento(el.c).est === "crudo" ? "Los pesos son en crudo (pasta y arroz suelto, en seco)." : "Los pesos son en crudo.");
   return pasos;
 }
 var CORTO = { atun: "Atún", atun_aceite: "Atún en aceite", arroz: "Arroz", ensalada: "Ensalada", lentejas: "Lentejas", garbanzos: "Garbanzos", alubias: "Alubias", huevo: "Huevos",
@@ -1289,7 +1301,7 @@ function platoSencillo(meal, lunes, i, k, dia, hrs) {
     if (sobra > 0) { var pu = pesoHecho([ic[0], 1]); ic[1] = Math.max(alimento(ic[0]).u === "ud" ? 0.5 : 30, redondeoSencillo(ic[0], ic[1] - sobra / pu)); }
   }
   meal.items = items.concat(postres);
-  var n = nombreSimple(el.p) + " con " + nombreSimple(el.c).toLowerCase() + (el.v ? " y " + nombreSimple(el.v).toLowerCase() : "");
+  var n = nombreSencillo(el);
   var pasos = pasosSencillos(el, meal.items);
   meal.ref = { id: "sencillo", n: n, sencillo: true, el: el, pre: pre, ing: meal.items, pasos: pasos, min: 25, taper: true };
 }
