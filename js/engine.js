@@ -932,6 +932,10 @@ function cerrarDia(m, dia, ext, otra, orden) {
   var esPre = function (k) { return !!(m[k].ref && m[k].ref.pre); };
   /* Suelo de hidrato: ningún plato pendiente con menos de media ración, venga de donde venga */
   pend.forEach(function (k) { m[k].items.forEach(function (it) { if (it[2] === "c" && !it[3] && it[1] < minHidrato(it[0])) it[1] = minHidrato(it[0]); }); });
+  /* Si con lo ya comido más media ración por plato te pasas del hidrato del día, el suelo se quita */
+  var fijoC = 0; keys.forEach(function (k) { if (pend.indexOf(k) < 0) fijoC += (dia.fuera[k] && ext[k] && ext[k].mac ? ext[k].mac : sumaMacros(m[k].items)).c; });
+  var sueloC = 0; pend.forEach(function (k) { m[k].items.forEach(function (it) { if (it[2] === "c" && !it[3]) sueloC += macros(it[0], minHidrato(it[0])).c; }); });
+  CIERRE.sinSuelo = fijoC + sueloC > T.c + CIERRE.tolC;
   /* Quien come más necesita platos más grandes: el tope de 450 g es para ~2.300 kcal */
   var maxPlato = Math.round(PLATO_MAX * Math.max(1, T.k / 2300));
   function tot() {
@@ -958,7 +962,8 @@ function cerrarDia(m, dia, ext, otra, orden) {
     var a = alimento(x.it[0]);
     if (x.it[2] === "p") return a.u === "ud" ? 1 : Math.min(x.it[1], apretado ? 60 : x.k === "comida" || x.k === "cena" ? CIERRE.protMin : 60);
     /* Hidrato: nunca menos de media ración por comida, pase lo que pase. Lo demás (postre, extras) puede bajar a 0 */
-    return x.it[2] === "c" && !x.it[3] ? Math.min(x.it[1], minHidrato(x.it[0])) : 0;
+    /* …salvo que lo ya comido traiga casi todo el hidrato del día: manda el total, no el plato */
+    return x.it[2] === "c" && !x.it[3] && !CIERRE.sinSuelo ? Math.min(x.it[1], minHidrato(x.it[0])) : 0;
   }
   /* Reparte un cambio de «falta» unidades de macro (cual) entre los candidatos, respetando topes */
   function mover(cands, cual, falta) {
@@ -1087,7 +1092,7 @@ function redondearCierre(m, pend, tot, T, tope) {
   /* Cuánto hidrato pueden aún subir (o bajar) los que van al gramo */
   function holgura(hs, sube) {
     return hs.reduce(function (s, x) {
-      var q = x.it[1], lim = sube ? tope(x.it, x.k) : minHidrato(x.it[0]);
+      var q = x.it[1], lim = sube ? tope(x.it, x.k) : CIERRE.sinSuelo ? 0 : minHidrato(x.it[0]);
       return s + Math.max(0, sube ? lim - q : q - lim) * macros(x.it[0], 1).c;
     }, 0);
   }
@@ -1098,7 +1103,7 @@ function redondearCierre(m, pend, tot, T, tope) {
       var fruta = alimento(it[0]).sec === "fruta" && it[0] !== "limon";
       if (alimento(it[0]).u !== "ud" || !fruta && (it[2] !== "c" || it[3])) return;
       [0.5, -0.5].forEach(function (d) {
-        var q = it[1] + d; if (q < (fruta ? 0 : minHidrato(it[0])) || q > tope(it, k)) return;
+        var q = it[1] + d; if (q < (fruta || CIERRE.sinSuelo ? 0 : minHidrato(it[0])) || q > tope(it, k)) return;
         var r = dK - macros(it[0], d).c;
         /* Lo que quede tras mover la media: ¿lo cuadran los del gramo? Si sí, coste 0 */
         var cabe = Math.abs(r) - 2 <= holgura(hs, r > 0) + mielHolgura(r > 0);
@@ -1150,11 +1155,12 @@ function redondearCierre(m, pend, tot, T, tope) {
     var hs = []; pend.forEach(function (k) { m[k].items.forEach(function (it) { if (it[2] === "c" && !it[3] && alimento(it[0]).u === "g") hs.push({ it: it, k: k }); }); });
     if (Math.abs(dK) > 2) {
       /* Hidrato: el que tenga sitio (subir) o el más grande (bajar), de 5 en 5 g */
-      var hh = hs.filter(function (x) { return dK > 0 ? tope(x.it, x.k) >= x.it[1] + 5 : x.it[1] - 5 >= minHidrato(x.it[0]); }).sort(function (a, b) { return b.it[1] - a.it[1]; })[0];
+      var suelo = function (id) { return CIERRE.sinSuelo ? 0 : minHidrato(id); };
+      var hh = hs.filter(function (x) { return dK > 0 ? tope(x.it, x.k) >= x.it[1] + 5 : x.it[1] - 5 >= suelo(x.it[0]); }).sort(function (a, b) { return b.it[1] - a.it[1]; })[0];
       if (hh) {
         var k5 = macros(hh.it[0], 5).c, n = Math.round(dK / k5);
         if (dK > 0) n = Math.min(n, Math.floor((tope(hh.it, hh.k) - hh.it[1]) / 5));
-        if (n) { var q1 = Math.max(minHidrato(hh.it[0]), hh.it[1] + n * 5); if (q1 !== hh.it[1]) { hh.it[1] = q1; cambio = true; } }
+        if (n) { var q1 = Math.max(suelo(hh.it[0]), hh.it[1] + n * 5); if (q1 !== hh.it[1]) { hh.it[1] = q1; cambio = true; } }
       }
       t = tot(); dK = T.c - t.c;
       if (!cambio && Math.abs(dK) > 2) cambio = ajusteUd(dK, hs) || miel(dK);
