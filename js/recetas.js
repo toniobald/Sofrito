@@ -814,7 +814,7 @@ var DESAYUNOS = [
   { id: "clasico", n: "Claras, 2 huevos y tostadas", peso: 4,
     ing: [["claras", 200, "p"], ["huevo", 2, "p"], ["pan", 60, "c"], ["fruta", 1, "x"]],
     esp: ["pimienta", "oregano"],
-    pasos: ["Bate claras y huevos con sal, pimienta y una pizca de orégano.", "Sartén antiadherente a fuego medio-bajo, removiendo despacio y sácalo cuando aún brille: queda cremoso.", "2 tostadas de pan integral y una fruta."] },
+    pasos: ["Bate claras y huevos con sal, pimienta y una pizca de orégano.", "Sartén antiadherente a fuego medio-bajo, removiendo despacio y sácalo cuando aún brille: queda cremoso.", "Tuesta 2 rebanadas de pan integral y pon el revuelto encima. Si quieres, frota antes medio tomate en el pan (casi no suma). Una fruta de postre."] },
   { id: "tortitas", n: "Tortitas de avena y claras", peso: 2,
     ing: [["claras", 200, "p"], ["huevo", 1, "p"], ["avena", 50, "c"], ["fruta", 1, "x"], ["cacahuete", 10, "x"]],
     esp: ["canela"],
@@ -1009,7 +1009,7 @@ var GAJOS = { t: "Patata en gajos con un poco del aceite, sal y pimentón:", af:
     pasos: ["Todo en un bol: skyr, avena, el plátano en rodajas y la miel. Sin cocinar."] },
   { id: "s_huevos_tostada", n: "Huevos revueltos con tostadas", peso: 2,
     ing: [["huevo", 2, "p"], ["claras", 150, "p"], ["pan", 60, "c"], ["fruta", 1, "x"]],
-    pasos: ["Huevos y claras batidos con sal; sartén a fuego medio-bajo removiendo 2 min.", "2 tostadas y una fruta."] }
+    pasos: ["Huevos y claras batidos con sal; sartén a fuego medio-bajo removiendo 2 min.", "El revuelto encima de 2 tostadas (con tomate frotado si quieres) y una fruta."] }
 ].forEach(function (d) { d.nivel = 1; DESAYUNOS.push(d); });
 
 /* Post-entrenos: los de antes ya eran sencillos; se añaden dos de huevo */
