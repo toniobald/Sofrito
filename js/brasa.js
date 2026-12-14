@@ -365,14 +365,21 @@ var BRASA = (function () {
   /* «mañana» como día siguiente, no «por la mañana» ni «turno de mañana» */
   function esManana(q) { return /\bmanana\b/.test(q.replace(/(por|de|esta|a) la manana|esta manana|turno de manana/g, "")); }
   function lista(arr) { return arr.length < 2 ? arr.join("") : arr.slice(0, -1).join(", ") + " y " + arr[arr.length - 1]; }
-  function infoComida(x, dia) {
+  function llevaUno(it) {
+    var c = cantidad(it[0], it[1]), n = nombreSimple(it[0]).toLowerCase();
+    return esc(/(\d\s*(g|ml)|kg)$/.test(c) || norm(c).indexOf(norm(n).split(" ")[0].replace(/s$/, "")) < 0 ? c + " de " + n : c);
+  }
+  function textoPaso(p) { return typeof p === "string" ? p : p ? p.t + " air fryer " + p.af + "; horno " + p.ho + "." : ""; }
+  function infoComida(x, dia, pasos) {
     var et = etiquetaComida(x, dia)[0], m = x.mac;
     var t = "<b>" + et + " · " + esc(x.hora) + "</b>: " + esc(x.ref.n) + ". " + num(m.k) + " kcal, " + g(m.p) + " de proteína, " + g(m.c) + " de hidrato.";
+    if (!x.fuera && x.items && x.items.length) t += "<br>Lleva: " + x.items.map(llevaUno).join(", ") + ".";
     if (x.hecho) t += " Ya la tienes marcada.";
     else if (x.fuera) t += x.ext && x.ext.mac ? " La comes fuera y ya está calculada." : " La comes fuera y aún no está calculada.";
     else if (x.trabajo) t += " Va en táper al trabajo" + (x.ref.batch ? ", sale de la tanda." : ".");
     else if (x.ref.batch) t += " Sale de la tanda: solo calentar.";
     else if (x.ref.min) t += " Son " + x.ref.min + " min de cocina.";
+    if (pasos && !x.fuera && x.ref.pasos && x.ref.pasos.length) t += "<br><br>" + x.ref.pasos.map(function (p, n) { return (n + 1) + ". " + esc(textoPaso(p)); }).join("<br>");
     return t;
   }
   function dia(off) {
@@ -535,12 +542,19 @@ var BRASA = (function () {
       var pm = paraManana(c.d); if (pm.length) t += "<br><br>Esta noche: " + pm.map(esc).join(" ");
       return { cara: m.cd.dia.t === "n" ? "dormida" : "atenta", t: t };
     } },
+    { id: "receta", si: /(como (lo |la |las |los |se )?(hago|preparo|cocino|hace|monto)|receta|pasos|instrucciones|van sol|a palo seco|con que (lo |la |las |los )?(acompan|como))/, r: function (c, q) {
+      if (!c.cd) return null;
+      var k = slotDe(q) || (c.sig && c.sig.key), x = null;
+      c.cd.lista.forEach(function (y) { if (y.key === k) x = y; });
+      if (!x) return null;
+      return { cara: "atenta", t: infoComida(x, c.dia, true), chips: ["¿Qué hay mañana?", "¿Cuánta proteína me falta?"] };
+    } },
     { id: "slot", si: /(desayun|post|merienda|comida|cena|ceno|ceno|como hoy|que como)/, r: function (c, q) {
       if (!c.cd) return null;
       var k = slotDe(q) || (c.sig && c.sig.key), x = null;
       c.cd.lista.forEach(function (y) { if (y.key === k) x = y; });
       if (!x) return null;
-      return { cara: "atenta", t: infoComida(x, c.dia), chips: ["¿Qué hay mañana?", "¿Cuánta proteína me falta?"] };
+      return { cara: "atenta", t: infoComida(x, c.dia), chips: ["¿Cómo lo hago?", "¿Qué hay mañana?"] };
     } },
     { id: "ahora", si: /(toca|ahora|siguiente|proxima|que hago|que me toca)/, r: function (c) {
       if (!c.cd) return null;
