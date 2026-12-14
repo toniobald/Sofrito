@@ -381,7 +381,7 @@ function comidasDia(lunes, i) {
   frutaDeCasa(m, lunes, i, dia, h, otra, P);
 
   /* El día cierra en tus objetivos: kcal, proteína y grasa (lo que aún no has comido se ajusta) */
-  CIERRE.T = null; cerrarDia(m, dia, ext, otra, P.keys, h, lunes); var objDia = CIERRE.T && CIERRE.T.al ? CIERRE.T : null;
+  CIERRE.T = null; cerrarDia(m, dia, ext, otra, P.keys, h, lunes); var objDia = CIERRE.T && (CIERRE.T.al || CIERRE.T.sobraF) ? CIERRE.T : null;
   /* Los pasos del plato sencillo hablan del aceite que de verdad lleva tras el cierre */
   /* y si el cierre ha quitado el hidrato (ya lo habías comido), el nombre y los pasos dejan de nombrarlo */
   for (var ks in m) if (m[ks].ref && m[ks].ref.sencillo && !dia.hecho[ks]) {
@@ -943,6 +943,15 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     var kc = T.c * 4, kf = T.f * 9, sh = kc / (kc + kf || 1);
     T.c = Math.max(0, Math.round(T.c - alK * sh / 4)); T.f = Math.max(0, Math.round(T.f - alK * (1 - sh) / 9));
   }
+  /* Si lo ya comido (hecho o de fuera) se pasa de grasa, esa grasa ya no se puede quitar: sus kcal de más salen del hidrato
+     que queda, para que el día no se dispare. La proteína sigue igual */
+  var fijoF = 0;
+  Object.keys(m).forEach(function (k) {
+    if (!m[k] || !(dia.hecho[k] || dia.fuera[k] || (otra && otra[k]))) return;
+    fijoF += (dia.fuera[k] && ext[k] && ext[k].mac ? ext[k].mac : sumaMacros(m[k].items)).f;
+  });
+  T.sobraF = 0;
+  if (fijoF > T.f + CIERRE.tolF) { T.sobraF = Math.round(fijoF - T.f); T.c = Math.max(0, Math.round(T.c - T.sobraF * 9 / 4)); T.f = Math.round(fijoF); }
   T.al = alK; CIERRE.T = T;
   /* Batido: hasta 4 cacitos (120 g), y solo cuando con la comida no se llega: va el último */
   CIERRE.wheyMax = 120;

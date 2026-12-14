@@ -123,7 +123,8 @@ function vHoy() {
   /* Con cerveza (alcohol), el hidrato y la grasa del día bajan para dejar sitio a sus kcal */
   var od = cd.objDia;
   h += '<div class="hero-mac">' + hm("Prot", co.p, S.cfg.prot, true) + hm("kcal", co.k, S.cfg.kcal) + hm("HC", co.c, od ? od.c : hc) + hm("Grasa", co.f, od ? od.f : S.cfg.grasa) + "</div>";
-  if (od) h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Hoy llevas <b>' + num(od.al / 7) + " g de alcohol</b> (" + num(od.al) + " kcal): he bajado el hidrato a " + od.c + " g y la grasa a " + od.f + " g para que cuadren tus kcal. La proteína, igual.</p>";
+  if (od && od.al) h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Hoy llevas <b>' + num(od.al / 7) + " g de alcohol</b> (" + num(od.al) + " kcal): he bajado el hidrato y la grasa para que cuadren tus kcal. La proteína, igual.</p>";
+  if (od && od.sobraF) h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Lo comido ya lleva <b>' + od.sobraF + " g de grasa de más</b>: lo que queda va con menos hidrato (" + od.c + " g en el día) para que las kcal sigan en " + num(S.cfg.kcal) + ".</p>";
   if (cd.pendiente) h += '<p class="peq" style="margin:12px 0 0;opacity:.85">Hay una comida de fuera sin calcular. Hasta entonces, sus macros no cuentan.</p>';
   else if (cd.lista.some(function (x) { return x.ext && x.ext.mac; }) && t.p < S.cfg.prot - 15)
     h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Con lo de fuera te faltan <b>~' + num(S.cfg.prot - t.p) + " g de proteína</b>: un skyr (150 g, 16 g) o un batido de whey (~25 g).</p>";

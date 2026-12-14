@@ -16,8 +16,12 @@ var IA = (function () {
   function uso() { try { var u = JSON.parse(ls(KU) || "{}"); return u.f === hoy() ? u.n : 0; } catch (e) { return 0; } }
   function sumaUso() { ls(KU, JSON.stringify({ f: hoy(), n: uso() + 1 })); }
 
+  /* Sin respuesta en 25 s (cobertura mala, servidor lento), se corta: la Brasa contesta con lo suyo en vez de quedarse pensando */
+  var ESPERA = 25000;
   function pedir(ruta, k, cuerpo) {
-    return fetch(BASE + ruta, { method: cuerpo ? "POST" : "GET", headers: { "Content-Type": "application/json", "x-goog-api-key": k }, body: cuerpo ? JSON.stringify(cuerpo) : undefined })
+    var ctl = typeof AbortController !== "undefined" ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, ESPERA) : null;
+    return fetch(BASE + ruta, { method: cuerpo ? "POST" : "GET", headers: { "Content-Type": "application/json", "x-goog-api-key": k }, body: cuerpo ? JSON.stringify(cuerpo) : undefined, signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); if (e && e.name === "AbortError") { var x = new Error("Gemini no ha contestado a tiempo"); x.status = 0; throw x; } throw e; })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error((j.error && j.error.message) || "Error " + r.status); e.status = r.status; throw e; } return j; }); });
   }
   /* El Flash más nuevo de la lista: «flash-latest» si existe; si no, el de versión más alta (sin lite, preview, imagen ni voz) */
