@@ -292,6 +292,8 @@ var BRASA = (function () {
       c.cd.lista.forEach(function (x) {
         var est = x.hecho ? "hecha" : x.fuera ? (x.ext && x.ext.mac ? "fuera, calculada" : "fuera, sin calcular") : c.atrasadas.indexOf(x) >= 0 ? "pasó la hora y sin marcar" : "pendiente";
         L.push("- " + x.hora + " " + SLOT_C[x.key] + ": " + x.ref.n + " (" + Math.round(x.mac.k) + " kcal, " + Math.round(x.mac.p) + " g prot, " + Math.round(x.mac.c) + " g HC) · " + est + ".");
+        if (!x.fuera && x.items && x.items.length) L.push("  Lleva: " + x.items.map(function (it) { return llevaUno(it).replace(/&amp;/g, "&"); }).join(", ") + ".");
+        if (!x.fuera && !x.hecho && x.ref.pasos && x.ref.pasos.length) L.push("  Cómo se hace: " + x.ref.pasos.map(textoPaso).join(" "));
       });
       L.push("Registrado hoy: " + Math.round(c.hoyD.reg.p) + " g proteína, " + Math.round(c.hoyD.reg.k) + " kcal. Plan del día entero: " + Math.round(c.cd.tot.p) + " g proteína, " + Math.round(c.cd.tot.k) + " kcal.");
     } else L.push("Hoy no hay semana planificada.");
