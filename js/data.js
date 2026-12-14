@@ -254,6 +254,7 @@ var ALIMENTOS_MAS = {
   croquetas: { n: "Croquetas", sec: "cong", u: "g", est: "envase", m: { k: 250, p: 7, c: 22, f: 15 }, syn: ["croquetas"], extra: true },
   gazpacho: { n: "Gazpacho", sec: "huevos", u: "g", est: "envase", m: { k: 40, p: 0.8, c: 4, f: 2.5 }, syn: ["gazpacho", "salmorejo"], extra: true },
   platano: { n: "Plátano", sec: "fruta", u: "ud", est: "crudo", m: { k: 105, p: 1.3, c: 24, f: 0.4 }, syn: ["platanos", "platano"], ul: ["plátano", "plátanos"], extra: true },
+  kaki: { n: "Kaki (caqui)", sec: "fruta", u: "ud", est: "crudo", m: { k: 120, p: 1, c: 31, f: 0.3 }, syn: ["kakis", "kaki", "caqui", "caquis", "persimon"], ul: ["kaki", "kakis"], extra: true, nota: "Uno mediano, unos 170 g sin piel." },
   manzana: { n: "Manzana", sec: "fruta", u: "ud", est: "crudo", m: { k: 80, p: 0.4, c: 19, f: 0.3 }, syn: ["manzanas", "manzana"], ul: ["manzana", "manzanas"], extra: true },
   naranja: { n: "Naranja", sec: "fruta", u: "ud", est: "crudo", m: { k: 70, p: 1.3, c: 15, f: 0.2 }, syn: ["naranjas", "naranja", "mandarinas", "mandarina"], ul: ["naranja", "naranjas"], extra: true },
   pera: { n: "Pera", sec: "fruta", u: "ud", est: "crudo", m: { k: 85, p: 0.5, c: 20, f: 0.2 }, syn: ["peras", "pera"], ul: ["pera", "peras"], extra: true },

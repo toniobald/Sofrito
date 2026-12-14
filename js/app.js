@@ -285,8 +285,11 @@ function etiquetaComida(x, dia) {
 }
 
 function textoIng(it) {
-  var a = alimento(it[0]);
-  return "<b>" + esc(cantidad(it[0], it[1])) + "</b>" + (a.cn !== undefined ? (a.cn ? " " + esc(a.cn) : "") : " " + esc(nombreCorto(a.n)));
+  var a = alimento(it[0]), c = cantidad(it[0], it[1]), n = nombreCorto(a.n);
+  /* «1 plátano» ya dice qué es: no repetir el nombre */
+  var dice = a.u === "ud" && a.ul && normTxt(c).indexOf(normTxt(n).split(" ")[0].replace(/s$/, "")) >= 0;
+  var tag = it[3] === "batido" ? " (batido)" : it[3] === "postre" ? " (postre)" : it[3] === "extra" ? " (aparte)" : "";
+  return "<b>" + esc(c) + "</b>" + (dice ? "" : a.cn !== undefined ? (a.cn ? " " + esc(a.cn) : "") : " " + esc(n)) + (tag ? '<span class="mut">' + tag + "</span>" : "");
 }
 function nombreCorto(n) { return n.replace(/ \(.*\)$/, "").replace("Lomos de ", "").replace(" sin espinas", "").toLowerCase(); }
 
@@ -324,18 +327,28 @@ function tarjetaComida(L, i, x, dia, abierta, clave) {
   return h + "</article>";
 }
 
+/* Lo que va aparte del plato: el postre, el batido de proteína y el puñado de frutos secos */
+function aparteHTML(items) {
+  var de = function (it) { return cantidad(it[0], it[1]) + " de " + nombreSimple(it[0]).toLowerCase(); };
+  var h = "", pos = items.filter(function (it) { return it[3] === "postre"; });
+  if (pos.length) h += '<p class="peq mut" style="margin:4px 0 0">De postre: ' + esc(pos.map(de).join(" y ")) + "</p>";
+  items.forEach(function (it) {
+    if (it[3] === "batido") h += '<p class="peq" style="margin:4px 0 0"><b>Batido:</b> ' + esc(cantidad(it[0], it[1])) + " de proteína en polvo con agua (o leche si te cabe). Es lo que falta para llegar a tu proteína.</p>";
+    if (it[3] === "extra") h += '<p class="peq" style="margin:4px 0 0"><b>Aparte:</b> ' + esc(de(it)) + ", es la grasa que te falta para el día.</p>";
+  });
+  return h;
+}
 /* Plato sencillo: gramos, cómo hacerlo y elegir proteína, hidrato y verdura entre lo que tienes */
 function sencilloHTML(L, i, x) {
   var p = x.ref, A = alimentosSencillos(L), h = "";
-  h += '<div class="sen-g">' + x.items.filter(function (it) { return it[3] !== "postre"; }).map(function (it) {
+  h += '<div class="sen-g">' + x.items.filter(function (it) { return !it[3]; }).map(function (it) {
     var c = enCocido(it[0], it[1]);
     return '<div><b>' + esc(cantidad(it[0], it[1])) + "</b><span>" + esc(nombreSimple(it[0])) + (c ? ' <small>≈ ' + c + " g hecho</small>" : "") + "</span></div>";
   }).join("") + "</div>";
-  var plato = x.items.filter(function (it) { return it[3] !== "postre"; }), hecho = 0;
+  var plato = x.items.filter(function (it) { return !it[3]; }), hecho = 0;
   plato.forEach(function (it) { hecho += pesoHecho(it); });
   h += '<p class="peq mut" style="margin:6px 0 0">En el plato, ya hecho: unos <b>' + Math.round(hecho / 10) * 10 + " g</b> · " + num(sumaMacros(plato).k) + " kcal</p>";
-  var pos = x.items.filter(function (it) { return it[3] === "postre"; });
-  if (pos.length) h += '<p class="peq mut" style="margin:4px 0 0">De postre: ' + pos.map(function (it) { return esc(cantidad(it[0], it[1]) + " de " + nombreSimple(it[0]).toLowerCase()); }).join(" y ") + "</p>";
+  h += aparteHTML(x.items);
   if (p.pre) h += '<p class="peq" style="margin:6px 0 0">Antes del gym: poca grasa y la proteína justa; lo demás va a la cena.</p>';
   h += '<ul class="sen-pasos">' + p.pasos.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>";
   function fila(t, tit, lista, actual, sinOpc) {
@@ -970,7 +983,7 @@ function hojaReceta(ref, items, ctx) {
   h += "<h2>" + esc(ref.n) + "</h2>";
   var its = items || ref.ing, m = sumaMacros(its);
   h += '<div class="tabla-ing">' + its.map(function (it) {
-    return "<div><span>" + esc(alimento(it[0]).n) + (it[3] === "postre" ? ' <span class="mut">(postre)</span>' : "") + "</span><b>" + esc(cantidad(it[0], it[1])) + "</b></div>";
+    return "<div><span>" + esc(alimento(it[0]).n) + (it[3] ? ' <span class="mut">(' + (it[3] === "extra" ? "aparte" : it[3]) + ")</span>" : "") + "</span><b>" + esc(cantidad(it[0], it[1])) + "</b></div>";
   }).join("") + "</div>";
   h += '<div class="meal-r" style="margin-bottom:6px"><span><b>' + num(m.k) + "</b> kcal</span><span>P <b>" + num(m.p) + "</b></span><span>HC <b>" + num(m.c) + "</b></span><span>G <b>" + num(m.f) + "</b></span></div>";
   if (ref.esp && ref.esp.length) h += '<div class="esp-r"><div class="sec-t" style="margin:14px 0 8px">Especias y aliño</div><div class="fila">' + ref.esp.map(function (e) { return '<span class="chip esp">' + esc(ESPECIAS[e] ? ESPECIAS[e].n : e) + "</span>"; }).join("") + "</div></div>";
@@ -1151,10 +1164,11 @@ function hojaTengo(l, id) {
 /* ---------- Ya he comprado: lo que cogiste de verdad ---------- */
 /* La lista original (sin los cambios aplicados), para poder decir de cada cosa qué pasó */
 function listaOriginal(l) {
-  var st = S.compra[l] || {}, c = st.cambio;
-  delete st.cambio;
+  var st = S.compra[l] || {}, c = st.cambio, fr = st.frutas;
+  delete st.cambio; delete st.frutas;
   var L = listaCompra(l) || [];
   if (c) st.cambio = c;
+  if (fr) st.frutas = fr;
   return L.filter(function (x) { return !x.desp && x.falta > 0; });
 }
 function hojaFinCompra(l, refresco) {
@@ -1168,12 +1182,21 @@ function hojaFinCompra(l, refresco) {
       '<div class="fila fc-b">' +
       '<button class="chip' + (est === "si" ? " on" : "") + '"' + attrs({ a: "fc-estado", l: l, id: x.id, v: "si" }) + ">Sí</button>" +
       '<button class="chip' + (est === "no" ? " on" : "") + '"' + attrs({ a: "fc-estado", l: l, id: x.id, v: "no" }) + ">No</button>" +
-      '<button class="chip' + (est === "otra" ? " on" : "") + '"' + attrs({ a: "fc-otra", l: l, id: x.id }) + ">Otra cosa</button></div></div>";
+      '<button class="chip' + (est === "otra" ? " on" : "") + '"' + attrs({ a: "fc-otra", l: l, id: x.id }) + ">Otra cosa</button></div>" +
+      (x.id === "fruta" ? frutasChips(l) : "") + "</div>";
   }).join("") + "</div>";
   h += '<button class="btn fuego ancho mt"' + attrs({ a: "compra-reajustar", l: l }) + ">Reajustar menú y tanda</button>";
   h += '<p class="peq mut" style="margin:10px 0 0">Si no cogiste algo secundario (un pimiento, la lechuga), el plato sigue igual sin eso. La despensa y las especias no salen aquí: las doy por tenidas.</p>';
   if (refresco) { var hj = $("#hoja"), y = hj.scrollTop; hj.innerHTML = '<div class="asa"></div>' + h; hj.scrollTop = y; FX.hapticos(hj); }
   else abrirHoja(h);
+}
+/* Qué fruta has cogido: puede ser más de una. El plátano va al entreno; las demás se turnan */
+function frutasChips(l) {
+  var fr = (S.compra[l] || {}).frutas || [];
+  return '<div class="fc-frutas" style="flex-basis:100%;margin-top:8px"><div class="peq mut" style="margin-bottom:6px">¿Cuál? Marca todas las que tengas:</div><div class="fila" style="flex-wrap:wrap;gap:6px">' +
+    FRUTAS.map(function (id) {
+      return '<button class="chip' + (fr.indexOf(id) >= 0 ? " on" : "") + '"' + attrs({ a: "fc-fruta", l: l, id: id }) + ">" + esc(nombreSimple(id).replace(/ \(.*\)/, "")) + "</button>";
+    }).join("") + "</div></div>";
 }
 function hojaSustituto(l, id) {
   var a0 = alimento(id), propios = S.cfg.propios || {};
@@ -1667,10 +1690,16 @@ var ACC = {
   "fc-estado": function (e) {
     var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} }; st.cambio = st.cambio || {};
     var c = st.cambio[e.id]; if (c && c !== "-") delete st.ok[c];
-    if (e.v === "si") { st.ok[e.id] = true; delete st.cambio[e.id]; } else { delete st.ok[e.id]; st.cambio[e.id] = "-"; }
+    if (e.v === "si") { st.ok[e.id] = true; delete st.cambio[e.id]; } else { delete st.ok[e.id]; st.cambio[e.id] = "-"; if (e.id === "fruta") delete st.frutas; }
     guardar(); FX.s("tap"); hojaFinCompra(e.l, true); return false;
   },
   "fc-otra": function (e) { hojaSustituto(e.l, e.id); return false; },
+  "fc-fruta": function (e) {
+    var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} }, fr = st.frutas = st.frutas || [], j = fr.indexOf(e.id);
+    if (j >= 0) { fr.splice(j, 1); delete st.ok[e.id]; } else { fr.push(e.id); st.ok[e.id] = true; }
+    if (fr.length) { st.ok.fruta = true; if (st.cambio) delete st.cambio.fruta; } else delete st.frutas;
+    guardar(); FX.s("tap"); hojaFinCompra(e.l, true); return false;
+  },
   "fc-sust": function (e) {
     var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} }; st.cambio = st.cambio || {};
     st.cambio[e.id] = e.n; delete st.ok[e.id]; st.ok[e.n] = true;
