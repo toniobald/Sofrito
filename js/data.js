@@ -298,6 +298,11 @@ var ALIMENTOS_MAS = {
       "Trocea el chocolate y mételo en la masa (deja unos trozos para ponerlos encima).",
       "Molde con papel de horno. Horno a 180 °C, 25–30 min, hasta que al pinchar salga casi limpio.",
       "Deja que enfríe del todo antes de cortar en 8: en caliente se rompe."] },
+  yogur_cafe_chia: { n: "Yogur griego con café y chía", sec: "huevos", u: "ud", ul: ["bol", "boles"], est: "envase", m: { k: 229, p: 7, c: 12, f: 16 }, syn: ["yogur con cafe y chia", "yogur cafe chia", "postre de cafe"], extra: true, postre: true,
+    receta: ["Ingredientes (1 bol): 1 yogur griego (125 g), 1 cucharada de chía (~12 g), un chorrito de café (frío o templado) y miel al gusto (calculado con 1 cucharadita, 7 g).",
+      "Pon el yogur en un bol y añade la chía.",
+      "Agrega el café y la miel, y mezcla hasta que quede todo integrado.",
+      "A la nevera mínimo 30 min, para que la chía se hidrate. Puedes dejarlo hecho de la noche antes."] },
   /* Cerveza: por tercio o lata de 33 cl (una caña ≈ 0,6). «al» = gramos de alcohol (7 kcal/g, aparte del hidrato).
      Datos de la tienda oficial de Mahou San Miguel, por 100 ml × 3,3 */
   mahou_clasica: { n: "Mahou Clásica (tercio o lata)", sec: "latas", u: "ud", ul: ["tercio", "tercios"], est: "envase", m: { k: 139, p: 1, c: 11.2, f: 0 }, al: 12.5, syn: ["mahou clasica", "mahou"], extra: true },
