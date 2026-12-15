@@ -654,7 +654,7 @@ function ajustarHidratos(m, dia) {
     for (var i = 0; i < its.length; i++) if (its[i][0] === "aceite") return its[i];
     var nuevo = ["aceite", 0, "x"]; its.push(nuevo); return nuevo;
   }
-  if (cfg.grasa) {
+  if (cfg.grasa && cfg.aceite !== false) {
     var ac = aceite("comida"), an = aceite("cena");
     /* Los caprichos ya llevan su grasa: como mucho 10 g de aceite añadido */
     var noche = dia.t === "n";
@@ -999,6 +999,8 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
   CIERRE.wheyMax = 120;
   var keys = (orden || Object.keys(m)).filter(function (k) { return m[k]; });
   var pend = keys.filter(function (k) { return !dia.hecho[k] && !dia.fuera[k] && !(otra && otra[k]) && !racion(k); });
+  /* Sin aceite (solo spray, que no cuenta): fuera de todo lo que queda por comer */
+  if (S.cfg.aceite === false) pend.forEach(function (k) { m[k].items = m[k].items.filter(function (it) { return it[0] !== "aceite" || it[3]; }); });
   if (!pend.length) return null;
   var platos = pend.filter(function (k) { return k === "comida" || k === "cena"; }), platosTodos = platos;
   var esPre = function (k) { return !!(m[k].ref && m[k].ref.pre); };
@@ -1072,6 +1074,7 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
   function aceites() {
     /* Todos los platos que quedan llevan su mando de aceite; el de antes del gym, con poco (grasa = digestión lenta) */
     var r = [];
+    if (S.cfg.aceite === false) return r;
     platos.forEach(function (k) {
       /* Platos que no llevan aceite (burritos…): su grasa la ponen sus ingredientes; el resto del día compensa */
       if (m[k].ref && m[k].ref.sinAceite) return;
@@ -1112,7 +1115,7 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
       var mandos = aceites().map(function (x) { return { it: x.it, max: esPre(x.k) ? Math.max(x.it[1], 10) : deMadrugada(x.k) ? NOCHE.aceite : CIERRE.aceiteMax }; });
       /* Primero los platos que no van antes del gym */
       mandos.sort(function (a, b) { return a.max - b.max; }).reverse();
-      if (pend.indexOf("desayuno") >= 0 && m.desayuno.items.some(function (it) { return alimento(it[0]).sec === "pan"; })) {
+      if (S.cfg.aceite !== false && pend.indexOf("desayuno") >= 0 && m.desayuno.items.some(function (it) { return alimento(it[0]).sec === "pan"; })) {
         var ad = null; m.desayuno.items.forEach(function (it) { if (it[0] === "aceite") ad = it; });
         if (!ad && dF > 0) { ad = ["aceite", 0, "x"]; m.desayuno.items.push(ad); }
         if (ad) mandos.push({ it: ad, max: 10 });
@@ -1120,6 +1123,15 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
       var fs = busca(pend, function (it) { return it[3] === "extra"; })[0];
       if (!fs && dF > 0) { var kf = ["post", "desayuno", "comida", "cena"].filter(function (x) { return pend.indexOf(x) >= 0; })[0]; if (kf) { var itf = [CIERRE.secos, 0, "x", "extra"]; m[kf].items.push(itf); fs = { it: itf }; } }
       if (fs) mandos.push({ it: fs.it, max: CIERRE.secosMax });
+      /* Sin aceite, un segundo puñado (nueces) en la comida o la cena: con uno solo la grasa no llega */
+      if (S.cfg.aceite === false) {
+        var fs2 = busca(pend, function (it) { return it[3] === "extra" && it[0] === "nueces"; })[0];
+        if (!fs2 && dF > 0) {
+          var k2 = ["comida", "cena"].filter(function (x) { return pend.indexOf(x) >= 0 && !deMadrugada(x) && !(fs && fs.k === x); })[0];
+          if (k2) { var itn = ["nueces", 0, "x", "extra"]; m[k2].items.push(itn); fs2 = { it: itn }; }
+        }
+        if (fs2) mandos.push({ it: fs2.it, max: 30 });
+      }
       var resto = dF;
       if (resto < 0) mandos.reverse();
       mandos.forEach(function (x) {
