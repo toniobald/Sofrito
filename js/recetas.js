@@ -894,7 +894,14 @@ var DESAYUNOS = [
   { id: "porridge", n: "Porridge de avena con whey y skyr", peso: 1,
     ing: [["avena", 60, "c"], ["whey", 30, "p"], ["skyr", 100, "p"], ["fruta", 1, "x"]],
     esp: ["canela"],
-    pasos: ["En un bol grande: la avena con 200 ml de agua o leche y una pizca de canela.", "Al micro 2 min, remueve y 1 min más (vigila que no se salga).", "Deja templar 1 min y mezcla la proteína en polvo. Si la echas muy caliente, hace grumos.", "Encima, el skyr y la fruta troceada."] }
+    pasos: ["En un bol grande: la avena con 200 ml de agua o leche y una pizca de canela.", "Al micro 2 min, remueve y 1 min más (vigila que no se salga).", "Deja templar 1 min y mezcla la proteína en polvo. Si la echas muy caliente, hace grumos.", "Encima, el skyr y la fruta troceada."] },
+  { id: "bizcocho_avena_micro", n: "Bizcocho de avena, plátano y whey al micro", peso: 1,
+    ing: [["avena", 40, "c"], ["whey", 30, "p"], ["platano", 1, "x"], ["leche_entera", 80, "x"], ["miel", 15, "x"], ["chocolate", 10, "x"]],
+    pasos: ["Bate la avena, medio plátano, la leche, la proteína (mejor de vainilla), la miel y 1 cucharadita de polvo de hornear.",
+      "Echa la mezcla en un cuenco grande: tiene que sobrar espacio, porque va a subir en el microondas.",
+      "Corta en rodajas la otra mitad del plátano y ponla por encima.",
+      "Trocea el chocolate y repártelo por encima.",
+      "Microondas 2 minutos. Vigílalo para que no se salga del cuenco."] }
 ];
 
 /* Post-entreno (o merienda los días sin gym) */
@@ -903,10 +910,15 @@ var POSTS = [
     ing: [["whey", 40, "p"], ["crema_arroz", 50, "c"], ["cacahuete", 5, "x"]],
     esp: ["canela"],
     pasos: ["En un bol: la crema de arroz con 200 ml de agua o leche. Al micro 1 min, remueve, y 1 min más. Canela por encima.", "Mezcla una cucharadita de crema de cacahuete en la crema.", "Aparte, la proteína en polvo en el vaso mezclador con 250–300 ml de agua, agitada 10 segundos."] },
-  { id: "batido_avena", n: "Batido de whey + avena con canela", peso: 2,
+  { id: "batido_avena", n: "Natillas de avena y whey con canela", peso: 2,
     ing: [["whey", 40, "p"], ["avena", 50, "c"]],
     esp: ["canela"],
-    pasos: ["En un bol: la avena con 200 ml de agua y canela. Al micro 2 min.", "Aparte, la proteína en polvo con 250–300 ml de agua en el vaso mezclador. O, cuando la avena se temple, mézclala dentro: queda como unas natillas."] },
+    pasos: ["En un bol grande (sube al hervir): la avena con el doble de agua que de avena (100 g → 200 ml), una pizca de sal y canela.",
+      "Al micro 1 min, remueve; 1 min más, remueve; y de 30 en 30 s hasta que no quede agua suelta y esté espesa (unos 3 min en total).",
+      "Para que quede lisa, como una natilla de verdad: 20 s con la batidora. Si te gusta con textura, sáltate esto.",
+      "La proteína en un vaso con los mismos ml de agua que gramos de whey (60 g → 60 ml), ni una gota más. Remueve con una cuchara hasta que sea una crema espesa sin grumos; si no se deja, una cucharada de agua más y ya.",
+      "Deja la avena 2–3 min a que se temple (si está hirviendo, el whey hace grumos) y mezcla la crema de proteína dentro.",
+      "Canela por encima, y la crema de cacahuete si lleva. A la nevera 30 min: espesa más y queda como natilla fría. Templada también se come."] },
   { id: "arroz_atun", n: "Bolsita de arroz con atún", peso: 1,
     ing: [["atun", 100, "p"], ["arroz", 1, "c"]],
     esp: ["pimenton", "soja"],

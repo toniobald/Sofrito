@@ -409,6 +409,24 @@ function comidasDia(lunes, i) {
     if (m[k] && !otra[k] && !dia.hecho[k] && !dia.fuera[k] && !(dia.receta && dia.receta[k])) platoSencillo(m[k], lunes, i, k, dia, h);
   });
 
+  /* La toma de madrugada (el tupper de las 03:00) es lo más simple que hay: una tarrina de skyr y fruta, nada
+     que cocinar. Solo sacia; lo gordo va al post-entreno y a la comida de casa, que recogen lo que aquí no se come */
+  if (S.cfg.sencillo) for (var kn in m) {
+    if (!m[kn] || otra[kn] || dia.hecho[kn] || dia.fuera[kn] || (dia.receta && dia.receta[kn]) || !h[kn] || minD(h[kn]) < 1440) continue;
+    if (!P.keys.some(function (o) { return o !== kn && m[o] && !dia.fuera[o] && minD(h[o] || "00:00") < minD(h[kn]); })) continue;
+    /* El postre que llevara (el skyr) se queda en la comida de casa, junto al resto de lo gordo */
+    var dest = ["comida", "post", "desayuno"].filter(function (o) { return o !== kn && m[o] && !dia.hecho[o] && !dia.fuera[o] && !otra[o]; })[0];
+    if (dest) m[kn].items.forEach(function (it) {
+      if (it[3] !== "postre") return;
+      var ya = m[dest].items.filter(function (x) { return x[0] === it[0] && x[3] === "postre"; })[0];
+      if (ya) ya[1] = Math.min(TOPE_SENCILLO[it[0]] || Infinity, ya[1] + it[1]); else m[dest].items.push(it);
+    });
+    var tn = tentempieNoche(lunes, i);
+    m[kn].items = tn.its;
+    m[kn].ref = { id: "tentempie", n: tn.n, ing: m[kn].items, taper: true, min: 0, tentempie: true,
+      pasos: /huevos cocidos/.test(tn.n) ? ["Huevos cocidos: al agua ya hirviendo, 10 min; a agua fría y pélalos. Puedes dejarlos hechos el día antes en la nevera.", "Al táper con lo demás, tal cual."] : ["Nada que cocinar: al táper tal cual."] };
+  }
+
   /* Tu pan: las recetas cuentan en rebanadas de 30 g de pan integral; se pasan a las tuyas (mismo número de rebanadas) */
   for (var kp in m) if (!dia.hecho[kp] && !otra[kp]) panDeCasa(m[kp].items);
 
@@ -419,7 +437,7 @@ function comidasDia(lunes, i) {
   CIERRE.huevosDia = huevosDelDia(sumaDias(lunes, i)); CIERRE.clarasDia = clarasDelDia(sumaDias(lunes, i));
   CIERRE.T = null; cerrarDia(m, dia, ext, otra, P.keys, h, lunes); var objDia = CIERRE.T && (CIERRE.T.al || CIERRE.T.sobraF || CIERRE.T.ajusteF) ? CIERRE.T : null;
   /* El nombre dice los huevos que lleva de verdad: si el cierre ha cambiado claras por huevos, el título cambia con él */
-  for (var kh in m) if (m[kh].ref && !dia.hecho[kh] && !(dia.fuera && dia.fuera[kh]) && /huevo|claras|whey|skyr|pavo/i.test(m[kh].ref.n || "")) {
+  for (var kh in m) if (m[kh].ref && m[kh].ref.id !== "tentempie" && !dia.hecho[kh] && !(dia.fuera && dia.fuera[kh]) && /huevo|claras|whey|skyr|pavo/i.test(m[kh].ref.n || "")) {
     var ih = m[kh].items, nh = 0, cl = 0;
     ih.forEach(function (it) { if (it[3]) return; if (it[0] === "huevo") nh += it[1]; if (it[0] === "claras") cl += it[1]; });
     var n0 = m[kh].ref.n, n1 = n0;
@@ -875,9 +893,8 @@ function alimentosSencillos(lunes) {
      si no, al marcar la compra el plan cambia (el pavo del desayuno pasa a la comida…) y gasta lo que no compraste.
      Lo que has dicho que tienes en casa también entra */
   if (ids.length >= 4) {
-    /* Del menú sale todo salvo lo que dijiste que no compraste («-», ya quitado en delMenu): lo que no se usa
-       tampoco está en la lista, y quitarlo movería la rotación */
-    var tg = (S.compra[lunes] || {}).tengo || {}, menu = delMenu(), solo = menu.slice();
+    /* Solo lo que has comprado: nada de calabacín si no lo marcaste */
+    var tg = (S.compra[lunes] || {}).tengo || {}, menu = delMenu(), solo = menu.filter(function (x) { return ids.indexOf(x) >= 0; });
     ids.forEach(function (x) { if (tg[x] > 0 && solo.indexOf(x) < 0) solo.push(x); });
     var ts = solo.map(tipoSencillo);
     if (ts.indexOf("p") >= 0 && ts.indexOf("c") >= 0) ids = solo;
@@ -1050,6 +1067,35 @@ function repartoDia(n, dias, d, paso) {
 function huevosDelDia(fecha) { var x = porDiaDespensa("huevo", fecha, null); return !x ? 4 : x.fijo != null ? Math.min(4, Math.round(x.fijo)) : Math.min(4, repartoDia(x.n, x.dias, x.d, 1)); }
 /* Claras: gramos al día que salen de lo que queda (de 25 en 25); null = sin límite */
 function clarasDelDia(fecha) { var x = porDiaDespensa("claras", fecha, null); return !x ? null : x.fijo != null ? x.fijo : repartoDia(x.n, x.dias, x.d, 25); }
+/* Tentempié de madrugada: algo sin cocinar con lo que tienes en casa, distinto cada día.
+   Solo sacia y termina de rellenar; lo gordo va en el post-entreno y en la comida de casa */
+/* Lo más que lleva el tentempié de cada cosa: un tentempié, no un plato */
+var TOPE_NOCHE = { jamon_serrano: 60, jamon_york: 120, pavo_lonchas: 150, atun: 120, atun_aceite: 120, skyr: 250, yogur_prot: 250, kefir: 500, whey: 45, pan: 90, pan_centeno: 90 };
+var TENTEMPIES = [
+  { n: "Pan con pavo en lonchas", its: [["pan", 60, "c"], ["pavo_lonchas", 100, "p"]] },
+  { n: "Skyr con fruta", its: [["skyr", 150, "p"], ["fruta", 1, "x", "noche"]] },
+  { n: "Batido de whey y una pieza de fruta", its: [["whey", 30, "p"], ["fruta", 1, "x", "noche"]] },
+  { n: "Pavo en lonchas y fruta", its: [["pavo_lonchas", 120, "p"], ["fruta", 1, "x", "noche"]] },
+  { n: "Pan con atún", its: [["pan", 60, "c"], ["atun", 80, "p"]] },
+  { n: "Yogur de proteína con fruta", its: [["yogur_prot", 250, "p"], ["fruta", 1, "x", "noche"]] },
+  { n: "Kéfir con fruta", its: [["kefir", 250, "p"], ["fruta", 1, "x", "noche"]] },
+  { n: "2 huevos cocidos con jamón", its: [["huevo", 2, "x", "noche"], ["jamon_serrano", 40, "p"]] },
+  { n: "2 huevos cocidos con jamón york", its: [["huevo", 2, "x", "noche"], ["jamon_york", 80, "p"]] }
+];
+function tentempieNoche(lunes, i) {
+  var d = disponibles(lunes), fr = frutasCompradas(lunes).length > 0;
+  /* El atún: el que tengas (natural o en aceite); el pan, cualquiera */
+  var tiene = function (id) {
+    if (id === "fruta") return fr || d.fruta;
+    if (id === "pan") return Object.keys(d).some(function (x) { return alimento(x).sec === "pan" && /^pan/.test(x) && x !== "pan_burger"; });
+    if (id === "atun") return d.atun || d.atun_aceite;
+    return !!d[id];
+  };
+  var ok = TENTEMPIES.filter(function (t) { return t.its.every(function (it) { return tiene(it[0]); }); });
+  if (!ok.length) ok = [TENTEMPIES[1]];
+  var t = ok[i % ok.length];
+  return { n: t.n, its: t.its.map(function (it) { var id = it[0] === "atun" && !d.atun && d.atun_aceite ? "atun_aceite" : it[0]; return [id, it[1], it[2], it[3]]; }) };
+}
 /* Si el cierre ha quitado el whey, el skyr o el pavo, el nombre deja de nombrarlos */
 function sinLoQueFalta(n, items) {
   function hay(ids) { return items.some(function (it) { return ids.indexOf(it[0]) >= 0 && it[1] > 0 && !it[3]; }); }
@@ -1105,8 +1151,9 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
   T.sobraF = 0;
   if (fijoF > T.f + CIERRE.tolF) { T.sobraF = Math.round(fijoF - T.f); T.c = Math.max(0, Math.round(T.c - T.sobraF * 9 / 4)); T.f = Math.round(fijoF); }
   T.al = alK; CIERRE.T = T;
-  /* Batido: hasta 4 cacitos (120 g), y solo cuando con la comida no se llega: va el último */
-  CIERRE.wheyMax = 120;
+  /* Batido: hasta 2 cacitos (60 g), y solo cuando con la comida no se llega: va el último.
+     Lo que no llegue, el skyr del tupper de la noche (de tarrina en tarrina) */
+  CIERRE.wheyMax = 60;
   var keys = (orden || Object.keys(m)).filter(function (k) { return m[k]; });
   var pend = keys.filter(function (k) { return !dia.hecho[k] && !dia.fuera[k] && !(otra && otra[k]) && !racion(k); });
   /* Aceite: solo el del spray, contado abajo; ni cucharadas ni chorros para cuadrar */
@@ -1196,6 +1243,8 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
   }
   function maxDe1(x) {
     if (alimento(x.it[0]).sec === "fruta") return Math.max(x.it[1], deMadrugada(x.k) ? 1 : 2);
+    if (deMadrugada(x.k) && TOPE_NOCHE[x.it[0]] && x.it[1] >= TOPE_NOCHE[x.it[0]]) return x.it[1];
+    if (deMadrugada(x.k) && TOPE_NOCHE[x.it[0]]) return Math.min(TOPE_NOCHE[x.it[0]], maxDe0(x));
     if (capNoche.has(x.it) && !(x.it[2] === "p" ? libreProtNoche : libreNoche)) return Math.max(x.it[1], capNoche.get(x.it));
     if (deMadrugada(x.k) && !libreNoche && x.it[2] === "c" && !x.it[3]) {
       var cg = macros(x.it[0], 1).c, capN = cg ? Math.max(minHidrato(x.it[0]), NOCHE.hc / cg) : x.it[1];
@@ -1597,7 +1646,7 @@ function nombreSimple(id) {
   return n.charAt(0).toUpperCase() + n.slice(1);
 }
 /* Topes de un plato normal: nadie se come 700 g de lentejas ni 6 huevos en una cena */
-var TOPE_SENCILLO = { huevo: 4, skyr: 250, claras: 350, arroz: 2, patata: 400, batata: 350, lentejas: 250, garbanzos: 250, alubias: 250 };
+var TOPE_SENCILLO = { huevo: 4, skyr: 250, claras: 350, whey: 60, pan_centeno: 150, arroz: 2, patata: 400, batata: 350, lentejas: 250, garbanzos: 250, alubias: 250 };
 function topeSencillo(id) {
   if (TOPE_SENCILLO[id] != null) return TOPE_SENCILLO[id];
   var a = alimento(id); if (a.u === "ud") return 3;
