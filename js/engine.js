@@ -417,6 +417,16 @@ function comidasDia(lunes, i) {
 
   /* El día cierra en tus objetivos: kcal, proteína y grasa (lo que aún no has comido se ajusta) */
   CIERRE.T = null; cerrarDia(m, dia, ext, otra, P.keys, h, lunes); var objDia = CIERRE.T && (CIERRE.T.al || CIERRE.T.sobraF || CIERRE.T.ajusteF) ? CIERRE.T : null;
+  /* El nombre dice los huevos que lleva de verdad: si el cierre ha cambiado claras por huevos, el título cambia con él */
+  for (var kh in m) if (m[kh].ref && !dia.hecho[kh] && !(dia.fuera && dia.fuera[kh]) && /huevo|claras/i.test(m[kh].ref.n || "")) {
+    var ih = m[kh].items, nh = 0, cl = 0;
+    ih.forEach(function (it) { if (it[3]) return; if (it[0] === "huevo") nh += it[1]; if (it[0] === "claras") cl += it[1]; });
+    var n0 = m[kh].ref.n, n1 = n0.replace(/\b\d+ huevos?\b/, nh ? (nh === 1 ? "1 huevo" : num(nh) + " huevos") : "");
+    if (!cl) n1 = n1.replace(/^Claras,?\s*(de huevo,?\s*)?/i, "").replace(/,?\s*claras( de huevo)?/i, "");
+    n1 = n1.replace(/^\s*y\s+/, "").replace(/\s*,\s*,/g, ",").replace(/\s+/g, " ").trim();
+    n1 = n1.charAt(0).toUpperCase() + n1.slice(1);
+    if (n1 && n1 !== n0) { m[kh].ref = Object.create(m[kh].ref); m[kh].ref.n = n1; }
+  }
   /* Los pasos del plato sencillo hablan del aceite que de verdad lleva tras el cierre */
   /* y si el cierre ha quitado el hidrato (ya lo habías comido), el nombre y los pasos dejan de nombrarlo */
   for (var ks in m) if (m[ks].ref && m[ks].ref.sencillo && !dia.hecho[ks]) {
@@ -1260,6 +1270,23 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     paso();
     var t = tot();
     if (Math.abs(T.c - t.c) <= 0.5 && Math.abs(T.p - t.p) <= 0.5 && Math.abs(T.f - t.f) <= 0.5) break;
+  }
+  /* Claras sueltas de menos de 75 g (dos claras y poco) junto a huevos: o un huevo más, o fuera. Nadie bate 25 g de claras */
+  var limpio = false;
+  pend.forEach(function (k) {
+    var its = m[k].items, cl = null, hv = null;
+    its.forEach(function (it) { if (it[3]) return; if (it[0] === "claras") cl = it; if (it[0] === "huevo") hv = it; });
+    if (!cl || !hv || cl[1] <= 0 || cl[1] >= 75) return;
+    var pCl = macros("claras", cl[1]).p, pHv = macros("huevo", 1).p;
+    if (hv[1] < 4 && pCl >= pHv * 0.6) hv[1] += 1;
+    cl[1] = 0;
+    m[k].items = its.filter(function (it) { return it[1] > 0; }); limpio = true;
+  });
+  /* …y lo que eso mueva se vuelve a cuadrar con lo demás */
+  if (limpio) for (var r3 = 0; r3 < 30; r3++) {
+    paso();
+    var t3 = tot();
+    if (Math.abs(T.c - t3.c) <= 0.5 && Math.abs(T.p - t3.p) <= 0.5 && Math.abs(T.f - t3.f) <= 0.5) break;
   }
   /* La proteína manda: si con el tupper de madrugada recortado no se llega (has comido fuera…), ese tope se suelta */
   if (capNoche.size && T.p - tot().p > CIERRE.tolP) {
