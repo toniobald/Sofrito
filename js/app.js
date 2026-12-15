@@ -1761,18 +1761,18 @@ var ACC = {
     UI.plan = null; scrollTo(0, 0); return "entra";
   },
   "compra-ok": function (e) {
-    var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} };
-    st.ok[e.id] = !st.ok[e.id]; guardar(); UI.flash = "c|" + e.id;
+    var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} }, antes = listaCompra(e.l);
+    st.ok[e.id] = !st.ok[e.id]; fijarComprado(e.l, antes); guardar(); UI.flash = "c|" + e.id;
     if (st.ok[e.id]) {
       var faltan = listaCompra(e.l).filter(function (x) { return !x.desp && x.compra > 0 && !x.ok; }).length;
       if (!faltan) celebrar("¡Compra hecha!"); else FX.s("check");
     } else FX.s("uncheck");
   },
   "compra-todo": function (e) {
-    var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} }, antes = JSON.stringify(st.ok);
-    listaCompra(e.l).forEach(function (x) { if (!x.desp && x.compra > 0) st.ok[x.id] = true; });
-    guardar(); FX.s("logro"); FX.confeti();
-    toast("Compra hecha", { txt: "Deshacer", fn: function () { st.ok = JSON.parse(antes); guardar(); render(); } });
+    var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} }, antes = JSON.stringify(st.ok), lc = listaCompra(e.l);
+    lc.forEach(function (x) { if (!x.desp && x.compra > 0) st.ok[x.id] = true; });
+    fijarComprado(e.l, lc); guardar(); FX.s("logro"); FX.confeti();
+    toast("Compra hecha", { txt: "Deshacer", fn: function () { st.ok = JSON.parse(antes); fijarComprado(e.l); guardar(); render(); } });
   },
   "tanda-todo": function (e) {
     var st = S.tanda[e.l] = S.tanda[e.l] || {}, antes = JSON.stringify(st);
@@ -1780,7 +1780,7 @@ var ACC = {
     guardar(); FX.s("logro"); FX.confeti();
     toast("Tanda terminada", { txt: "Deshacer", fn: function () { S.tanda[e.l] = JSON.parse(antes); guardar(); render(); } });
   },
-  "compra-reset": function (e) { if (!confirm("¿Desmarcar toda la lista?")) return false; if (S.compra[e.l]) S.compra[e.l].ok = {}; guardar(); FX.s("uncheck"); },
+  "compra-reset": function (e) { if (!confirm("¿Desmarcar toda la lista?")) return false; if (S.compra[e.l]) S.compra[e.l].ok = {}; fijarComprado(e.l); guardar(); FX.s("uncheck"); },
   tengo: function (e) { hojaTengo(e.l, e.id); return false; },
   sen: function (e) {
     var dia = S.semanas[e.l].dias[+e.i]; dia.simple = dia.simple || {};
@@ -1789,23 +1789,23 @@ var ACC = {
     guardar(); FX.s("tap");
   },
   "fin-compra": function (e) { hojaFinCompra(e.l); return false; },
-  "fc-estado": function (e) {
+  "fc-estado": function (e) { var lc0 = listaCompra(e.l);
     var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} }; st.cambio = st.cambio || {};
     var c = st.cambio[e.id]; if (c && c !== "-") delete st.ok[c];
     if (e.v === "si") { st.ok[e.id] = true; delete st.cambio[e.id]; } else { delete st.ok[e.id]; st.cambio[e.id] = "-"; if (e.id === "fruta") delete st.frutas; }
-    guardar(); FX.s("tap"); hojaFinCompra(e.l, true); return false;
+    fijarComprado(e.l, lc0); guardar(); FX.s("tap"); hojaFinCompra(e.l, true); return false;
   },
   "fc-otra": function (e) { hojaSustituto(e.l, e.id); return false; },
-  "fc-fruta": function (e) {
+  "fc-fruta": function (e) { var lc0 = listaCompra(e.l);
     var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} }, fr = st.frutas = st.frutas || [], j = fr.indexOf(e.id);
     if (j >= 0) { fr.splice(j, 1); delete st.ok[e.id]; } else { fr.push(e.id); st.ok[e.id] = true; }
     if (fr.length) { st.ok.fruta = true; if (st.cambio) delete st.cambio.fruta; } else delete st.frutas;
-    guardar(); FX.s("tap"); hojaFinCompra(e.l, true); return false;
+    fijarComprado(e.l, lc0); guardar(); FX.s("tap"); hojaFinCompra(e.l, true); return false;
   },
-  "fc-sust": function (e) {
+  "fc-sust": function (e) { var lc0 = listaCompra(e.l);
     var st = S.compra[e.l] = S.compra[e.l] || { ok: {}, tengo: {} }; st.cambio = st.cambio || {};
     st.cambio[e.id] = e.n; delete st.ok[e.id]; st.ok[e.n] = true;
-    guardar(); FX.s("check"); hojaFinCompra(e.l); return false;
+    fijarComprado(e.l, lc0); guardar(); FX.s("check"); hojaFinCompra(e.l); return false;
   },
   "compra-reajustar": function (e) {
     var sem = S.semanas[e.l], antes = JSON.stringify(sem.dias.map(function (d) { return [d.comida, d.cena]; }));

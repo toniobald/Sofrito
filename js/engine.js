@@ -833,6 +833,8 @@ function listaCompra(lunes) {
       it.sobra = it.packs * a.pack.q - falta;
     }
     it.compra = a.pack ? (it.packs || 0) * a.pack.q : redondeoCompra(id, falta);
+    /* Ya comprado: lo que compraste, no lo que pida ahora el plan (que no puede pasarse de eso) */
+    if (it.ok && st.q && st.q[id] >= 0) it.compra = st.q[id];
     items.push(it);
   }
   items.sort(function (x, y) {
@@ -869,6 +871,17 @@ function alimentosSencillos(lunes) {
     return r;
   }
   var ids = deDisp(disponibles(lunes));
+  /* Con la compra hecha, lo mismo que pedía la lista (los platos del menú, con tus cambios) y en el mismo orden:
+     si no, al marcar la compra el plan cambia (el pavo del desayuno pasa a la comida…) y gasta lo que no compraste.
+     Lo que has dicho que tienes en casa también entra */
+  if (ids.length >= 4) {
+    /* Del menú sale todo salvo lo que dijiste que no compraste («-», ya quitado en delMenu): lo que no se usa
+       tampoco está en la lista, y quitarlo movería la rotación */
+    var tg = (S.compra[lunes] || {}).tengo || {}, menu = delMenu(), solo = menu.slice();
+    ids.forEach(function (x) { if (tg[x] > 0 && solo.indexOf(x) < 0) solo.push(x); });
+    var ts = solo.map(tipoSencillo);
+    if (ts.indexOf("p") >= 0 && ts.indexOf("c") >= 0) ids = solo;
+  }
   if (ids.length < 4) {
     ids = lunes === lunesDe(new Date()) ? deDisp(disponibles(sumaDias(lunes, 7))) : [];
     /* Si ya compraste (para la siguiente), solo eso: nada de proponer lo que no tienes */
@@ -993,15 +1006,50 @@ function siguienteCompra(fecha) {
 }
 function porDiaDespensa(id, fecha, sin) {
   var d = S.despensa && S.despensa[id];
-  if (!d || !(d.n >= 0) || fecha < d.fecha) return sin;
+  if (!d || !(d.n >= 0) || fecha < d.fecha || fecha > (d.hasta || siguienteCompra(d.fecha))) return delaCompra(id, fecha, sin);
   var hasta = d.hasta || siguienteCompra(d.fecha);
-  if (fecha > hasta) return sin;
   var dias = Math.round((deIso(hasta) - deIso(d.fecha)) / 86400000) + 1;
-  return d.n / Math.max(1, dias);
+  return { n: d.n, dias: Math.max(1, dias), d: Math.round((deIso(fecha) - deIso(d.fecha)) / 86400000) };
 }
-function huevosDelDia(fecha) { var x = porDiaDespensa("huevo", fecha, 4); return x === 4 ? 4 : Math.max(1, Math.floor(x)); }
+/* Lo que compraste para esa semana (se apunta al marcarlo en la lista) es lo que hay: el plan no gasta más */
+function delaCompra(id, fecha, sin) {
+  var L = lunesDe(deIso(fecha)), st = S.compra[L], sem = S.semanas[L];
+  if (!st || !st.q || !(st.q[id] >= 0) || !st.ok[id] || !sem) return sin;
+  var d0 = sumaDias(L, desdeDia(sem)); if (d0 > fecha) return sin;
+  var i = Math.round((deIso(fecha) - deIso(L)) / 86400000);
+  if (st.dia && st.dia[id]) return { fijo: st.dia[id][i] || 0 };
+  return { n: st.q[id] + (+(st.tengo || {})[id] || 0), dias: 7 - desdeDia(sem), d: Math.round((deIso(fecha) - deIso(d0)) / 86400000) };
+}
+/* Al marcar algo como comprado se guarda cuánto pedía la lista: eso es lo que hay en casa para la semana */
+/* «antes»: la lista tal como la veías al marcar (marcar cambia lo que hay en casa y con ello el plan) */
+function fijarComprado(lunes, antes) {
+  var st = S.compra[lunes]; if (!st) return;
+  st.q = st.q || {};
+  Object.keys(st.q).forEach(function (id) { if (!st.ok[id]) delete st.q[id]; });
+  var c = {}; (antes || []).forEach(function (x) { c[x.id] = x.compra; });
+  var nuevos = Object.keys(st.ok).filter(function (id) { return st.ok[id] && !(id in st.q) && id in c; });
+  /* Huevos y claras: lo que el plan gasta cada día, tal cual salió en la lista (el cierre no pasa de ahí) */
+  var porDia = nuevos.filter(function (id) { return id === "huevo" || id === "claras"; }), sem = S.semanas[lunes];
+  if (porDia.length && sem) {
+    st.dia = st.dia || {};
+    var u = {}; porDia.forEach(function (id) { u[id] = [0, 0, 0, 0, 0, 0, 0]; });
+    for (var i = desdeDia(sem); i < 7; i++) {
+      var cd = comidasDia(lunes, i); if (!cd) break;
+      cd.lista.forEach(function (x) { if (x.fuera || x.ref.otra) return; x.items.forEach(function (it) { if (u[it[0]]) u[it[0]][i] += it[1]; }); });
+    }
+    porDia.forEach(function (id) { st.dia[id] = u[id]; });
+  }
+  nuevos.forEach(function (id) { st.q[id] = c[id]; });
+  if (st.dia) Object.keys(st.dia).forEach(function (id) { if (!(id in st.q)) delete st.dia[id]; });
+}
+/* Reparto entero por días: con 12 huevos para 7 días salen 1,2,1,2,2,2,2 (los 12), no 1 al día */
+function repartoDia(n, dias, d, paso) {
+  var u = Math.floor(n / paso + 1e-9);
+  return (Math.floor(u * (d + 1) / dias + 1e-9) - Math.floor(u * d / dias + 1e-9)) * paso;
+}
+function huevosDelDia(fecha) { var x = porDiaDespensa("huevo", fecha, null); return !x ? 4 : x.fijo != null ? Math.min(4, Math.round(x.fijo)) : Math.min(4, repartoDia(x.n, x.dias, x.d, 1)); }
 /* Claras: gramos al día que salen de lo que queda (de 25 en 25); null = sin límite */
-function clarasDelDia(fecha) { var x = porDiaDespensa("claras", fecha, null); return x == null ? null : Math.floor(x / 25) * 25; }
+function clarasDelDia(fecha) { var x = porDiaDespensa("claras", fecha, null); return !x ? null : x.fijo != null ? x.fijo : repartoDia(x.n, x.dias, x.d, 25); }
 /* Si el cierre ha quitado el whey, el skyr o el pavo, el nombre deja de nombrarlos */
 function sinLoQueFalta(n, items) {
   function hay(ids) { return items.some(function (it) { return ids.indexOf(it[0]) >= 0 && it[1] > 0 && !it[3]; }); }
@@ -1080,7 +1128,18 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
   /* Despensa: no más claras al día de las que te quedan (repartidas hasta la compra) */
   if (CIERRE.clarasDia != null) {
     var clRest = CIERRE.clarasDia;
-    pend.forEach(function (k) { m[k].items.forEach(function (it) { if (it[0] !== "claras" || it[3]) return; it[1] = Math.min(it[1], clRest); clRest -= it[1]; }); });
+    /* Lo que no hay de claras pasa a huevos en el mismo plato (lo mismo que haría el cuadre de la grasa), hasta los del día */
+    var pCl = macros("claras", 1).p, pHu = macros("huevo", 1).p;
+    pend.forEach(function (k) {
+      var its = m[k].items, hv = null;
+      its.forEach(function (it) { if (it[0] === "huevo" && !it[3]) hv = it; });
+      its.forEach(function (it) {
+        if (it[0] !== "claras" || it[3]) return;
+        var quita = Math.max(0, it[1] - clRest); it[1] -= quita; clRest -= it[1];
+        var n = Math.min(Math.round(quita * pCl / pHu), Math.min(4, CIERRE.huevosDia) - (hv ? hv[1] : 0));
+        if (n > 0) { if (!hv) { hv = ["huevo", 0, "p"]; its.unshift(hv); } hv[1] += n; }
+      });
+    });
   }
   /* Madrugada (00:00–05:59): el tupper es la toma pequeña del día (NIOSH: comer poco de 00 a 06; Gupta 2019,
      Diabetologia 2024: comer de noche empeora la tolerancia a la glucosa). Proteína ~0,4 g/kg (≈40 g),
