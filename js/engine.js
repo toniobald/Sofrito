@@ -1093,6 +1093,38 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     });
     return r;
   }
+  function huevosPorMagro(falta) {
+    var hu = macros("huevo", 1);
+    ["desayuno", "post", "cena", "comida"].forEach(function (k) {
+      if (pend.indexOf(k) < 0 || falta < hu.f * 0.6) return;
+      var its = m[k].items, hv = null;
+      its.forEach(function (it) { if (it[0] === "huevo" && !it[3]) hv = it; });
+      its.filter(function (it) { return !it[3] && (it[0] === "claras" || it[0] === "pavo_lonchas"); }).forEach(function (mg) {
+        var mm = macros(mg[0], 1);
+        while (falta >= hu.f * 0.6 && mg[1] > 0 && (hv ? hv[1] : 0) < 4) {
+          var quita = Math.min(mg[1], hu.p / mm.p);
+          mg[1] -= quita;
+          if (!hv) { hv = ["huevo", 0, "p"]; its.unshift(hv); }
+          hv[1] += 1;
+          falta -= hu.f - quita * mm.f;
+        }
+        /* Restos de nada (5 g de pavo) fuera */
+        if (mg[1] > 0 && mg[1] < 20) { falta -= mg[1] * mm.f; mg[1] = 0; }
+      });
+    });
+    /* Y la avena, con su cucharada de crema de cacahuete (hasta 15 g) */
+    var cf = macros("cacahuete", 1).f;
+    ["desayuno", "post"].forEach(function (k) {
+      if (pend.indexOf(k) < 0 || falta < 1) return;
+      var its = m[k].items;
+      if (!its.some(function (it) { return it[0] === "avena" && !it[3]; })) return;
+      var cc = null; its.forEach(function (it) { if (it[0] === "cacahuete" && !it[3]) cc = it; });
+      if (!cc) { cc = ["cacahuete", 0, "x"]; its.push(cc); }
+      var sube = Math.max(0, Math.min(15 - cc[1], falta / cf));
+      cc[1] += sube; falta -= sube * cf;
+    });
+    return falta;
+  }
   function protes() { return busca(platos, function (it) { return it[2] === "p" && !it[3] && alimento(it[0]).u === "g"; }); }
   function frutasPend() { return busca(pend, function (it) { return alimento(it[0]).sec === "fruta" && alimento(it[0]).u === "ud" && it[0] !== "limon"; }); }
   function hidratos(ks) { return busca(ks, function (it) { return it[2] === "c" && !it[3]; }); }
@@ -1120,6 +1152,8 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     /* 2. Grasa, por orden: aceite en los platos, aceite en las tostadas y, si aun así falta, un puñado de almendras.
        Si sobra, se quita en orden inverso y, si ni con eso, baja la proteína grasa (la pone el batido) */
     t = tot(); var dF = T.f - t.f;
+    /* Sin aceite para cuadrar: si falta grasa, huevos enteros en lugar de claras o pavo en lonchas (misma proteína) */
+    if (SOLO_SPRAY && dF > 2) { huevosPorMagro(dF); t = tot(); dF = T.f - t.f; }
     if (Math.abs(dF) > 0.5) {
       var mandos = aceites().map(function (x) { return { it: x.it, max: esPre(x.k) ? Math.max(x.it[1], 10) : deMadrugada(x.k) ? NOCHE.aceite : CIERRE.aceiteMax }; });
       /* Primero los platos que no van antes del gym */
