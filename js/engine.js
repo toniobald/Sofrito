@@ -424,7 +424,7 @@ function comidasDia(lunes, i) {
     var tn = tentempieNoche(lunes, i);
     m[kn].items = tn.its;
     m[kn].ref = { id: "tentempie", n: tn.n, ing: m[kn].items, taper: true, min: 0, tentempie: true,
-      pasos: ["Nada que cocinar: al táper tal cual."] };
+      pasos: /huevos cocidos/.test(tn.n) ? ["Huevos cocidos: al agua ya hirviendo, 10 min; a agua fría y pélalos. Puedes dejarlos hechos el día antes en la nevera.", "Al táper con lo demás, tal cual."] : ["Nada que cocinar: al táper tal cual."] };
   }
 
   /* Tu pan: las recetas cuentan en rebanadas de 30 g de pan integral; se pasan a las tuyas (mismo número de rebanadas) */
@@ -1070,7 +1070,7 @@ function clarasDelDia(fecha) { var x = porDiaDespensa("claras", fecha, null); re
 /* Tentempié de madrugada: algo sin cocinar con lo que tienes en casa, distinto cada día.
    Solo sacia y termina de rellenar; lo gordo va en el post-entreno y en la comida de casa */
 /* Lo más que lleva el tentempié de cada cosa: un tentempié, no un plato */
-var TOPE_NOCHE = { pavo_lonchas: 150, atun: 120, atun_aceite: 120, skyr: 250, yogur_prot: 250, kefir: 500, whey: 45, pan: 90, pan_centeno: 90 };
+var TOPE_NOCHE = { jamon_serrano: 60, jamon_york: 120, pavo_lonchas: 150, atun: 120, atun_aceite: 120, skyr: 250, yogur_prot: 250, kefir: 500, whey: 45, pan: 90, pan_centeno: 90 };
 var TENTEMPIES = [
   { n: "Pan con pavo en lonchas", its: [["pan", 60, "c"], ["pavo_lonchas", 100, "p"]] },
   { n: "Skyr con fruta", its: [["skyr", 150, "p"], ["fruta", 1, "x", "noche"]] },
@@ -1078,7 +1078,9 @@ var TENTEMPIES = [
   { n: "Pavo en lonchas y fruta", its: [["pavo_lonchas", 120, "p"], ["fruta", 1, "x", "noche"]] },
   { n: "Pan con atún", its: [["pan", 60, "c"], ["atun", 80, "p"]] },
   { n: "Yogur de proteína con fruta", its: [["yogur_prot", 250, "p"], ["fruta", 1, "x", "noche"]] },
-  { n: "Kéfir con fruta", its: [["kefir", 250, "p"], ["fruta", 1, "x", "noche"]] }
+  { n: "Kéfir con fruta", its: [["kefir", 250, "p"], ["fruta", 1, "x", "noche"]] },
+  { n: "2 huevos cocidos con jamón", its: [["huevo", 2, "x", "noche"], ["jamon_serrano", 40, "p"]] },
+  { n: "2 huevos cocidos con jamón york", its: [["huevo", 2, "x", "noche"], ["jamon_york", 80, "p"]] }
 ];
 function tentempieNoche(lunes, i) {
   var d = disponibles(lunes), fr = frutasCompradas(lunes).length > 0;
