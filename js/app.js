@@ -310,7 +310,7 @@ function tarjetaComida(L, i, x, dia, abierta, clave) {
   var ex = x.ext, est = !x.fuera ? "" : !ex ? "sin" : ex.estado === "pendiente" ? "pend" : ex.estado === "error" ? "err" : "ok";
   h += '<button class="meal-r"' + attrs({ a: "abrir", c: clave }) + ">" +
     (est === "sin" ? "<span>sin estimar · toca para calcular</span>" : est === "pend" ? '<span class="calc">Calculando… 1-2 min</span>' : est === "err" ? '<span style="color:var(--fuego)">No se pudo calcular</span>' :
-      (est === "ok" ? "<span>≈</span>" : "") + "<span><b>" + num(x.mac.k) + "</b> kcal</span><span>P <b>" + num(x.mac.p) + "</b></span><span>HC <b>" + num(x.mac.c) + "</b></span>") + '<span class="mas">' + I.flecha + "</span></button>";
+      (est === "ok" ? "<span>≈</span>" : "") + "<span><b>" + num(x.mac.k) + "</b> kcal</span><span>P <b>" + num(x.mac.p) + "</b></span><span>HC <b>" + num(x.mac.c) + "</b></span><span>G <b>" + num(x.mac.f) + "</b></span>") + '<span class="mas">' + I.flecha + "</span></button>";
   h += '<div class="meal-det"><div>';
   if (x.fuera) {
     h += '<p class="fuera-msg" style="margin-top:10px">' + (ex && ex.desc ? esc(ex.desc) : "Fuera, en casa de alguien o ya preparada. " + (esPlato && p.batch ? "Si el táper ya estaba hecho, queda guardado." : "No cuenta en la compra.")) + "</p>";
