@@ -436,6 +436,8 @@ function comidasDia(lunes, i) {
   /* El día cierra en tus objetivos: kcal, proteína y grasa (lo que aún no has comido se ajusta) */
   CIERRE.huevosDia = huevosDelDia(sumaDias(lunes, i)); CIERRE.clarasDia = clarasDelDia(sumaDias(lunes, i));
   CIERRE.T = null; cerrarDia(m, dia, ext, otra, P.keys, h, lunes); var objDia = CIERRE.T && (CIERRE.T.al || CIERRE.T.sobraF || CIERRE.T.ajusteF) ? CIERRE.T : null;
+  /* El tupper de madrugada se llama por lo que lleva de verdad tras el cierre (si quita la fruta, el título no la nombra) */
+  for (var kt in m) if (m[kt].ref && m[kt].ref.tentempie && !dia.hecho[kt]) { m[kt].ref.n = nombreTentempie(m[kt].items); m[kt].ref.ing = m[kt].items; }
   /* El nombre dice los huevos que lleva de verdad: si el cierre ha cambiado claras por huevos, el título cambia con él */
   for (var kh in m) if (m[kh].ref && m[kh].ref.id !== "tentempie" && !dia.hecho[kh] && !(dia.fuera && dia.fuera[kh]) && /huevo|claras|whey|skyr|pavo/i.test(m[kh].ref.n || "")) {
     var ih = m[kh].items, nh = 0, cl = 0;
@@ -1082,6 +1084,22 @@ var TENTEMPIES = [
   { n: "2 huevos cocidos con jamón", its: [["huevo", 2, "x", "noche"], ["jamon_serrano", 40, "p"]] },
   { n: "2 huevos cocidos con jamón york", its: [["huevo", 2, "x", "noche"], ["jamon_york", 80, "p"]] }
 ];
+var CORTO_TENT = { skyr: "skyr", pavo_lonchas: "pavo en lonchas", pan: "pan", pan_centeno: "pan de centeno", atun: "atún", atun_aceite: "atún",
+  yogur_prot: "yogur de proteína", kefir: "kéfir", jamon_serrano: "jamón", jamon_york: "jamón york", whey: "batido de whey", miel: "miel" };
+function nombreTentempie(its) {
+  var partes = [];
+  its.forEach(function (it) {
+    if (!(it[1] > 0) || it[0] === "spray") return;
+    var a = alimento(it[0]), base = (a.n || it[0]).replace(/\s*\(.*?\)/g, "").toLowerCase(), t;
+    if (it[0] === "huevo") t = it[1] === 1 ? "1 huevo cocido" : num(it[1]) + " huevos cocidos";
+    else if (a.sec === "fruta") t = it[1] > 1 ? num(it[1]) + " " + (a.ul && a.ul[1] ? a.ul[1] : base + "s") : (a.ul && a.ul[0] ? a.ul[0] : base);
+    else t = CORTO_TENT[it[0]] || base;
+    if (partes.indexOf(t) < 0) partes.push(t);
+  });
+  if (!partes.length) return "Tentempié";
+  var n = partes.length > 1 ? partes.slice(0, -1).join(", ") + " y " + partes[partes.length - 1] : partes[0];
+  return n.charAt(0).toUpperCase() + n.slice(1);
+}
 function tentempieNoche(lunes, i) {
   var d = disponibles(lunes), fr = frutasCompradas(lunes).length > 0;
   /* El atún: el que tengas (natural o en aceite); el pan, cualquiera */
