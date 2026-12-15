@@ -654,7 +654,7 @@ function ajustarHidratos(m, dia) {
     for (var i = 0; i < its.length; i++) if (its[i][0] === "aceite") return its[i];
     var nuevo = ["aceite", 0, "x"]; its.push(nuevo); return nuevo;
   }
-  if (cfg.grasa && cfg.aceite !== false) {
+  if (cfg.grasa && !SOLO_SPRAY) {
     var ac = aceite("comida"), an = aceite("cena");
     /* Los caprichos ya llevan su grasa: como mucho 10 g de aceite añadido */
     var noche = dia.t === "n";
@@ -953,6 +953,8 @@ function frutaDeCasa(m, lunes, i, dia, h, otra, P) {
    Con lo que ya has comido fijo (hecho o de fuera), lo pendiente se ajusta con tres mandos:
    proteína (la carne o el pescado del plato y, si no llega, un batido de whey), grasa (el aceite)
    y kcal (el hidrato). Se repite hasta que los tres cuadran; todo redondeado a lo que se puede pesar. */
+/* El aceite es el del spray: ~2 g por plato cocinado, contado tal cual. No se usa para cuadrar la grasa */
+var SOLO_SPRAY = true;
 var CIERRE = { tolK: 20, tolC: 3, tolP: 3, tolF: 3, whey: "whey", wheyMax: 90, aceiteMax: 30, secos: "almendras", secosMax: 40, platoMax: 560, protMin: 100, protMax: 250 };
 function esExtra(it) { return !!it[3]; }
 /* Media ración de hidrato (≈ 23 g): ½ bolsita o vasito, ~35 g de pasta o arroz en seco, ~100 g de patata */
@@ -999,8 +1001,8 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
   CIERRE.wheyMax = 120;
   var keys = (orden || Object.keys(m)).filter(function (k) { return m[k]; });
   var pend = keys.filter(function (k) { return !dia.hecho[k] && !dia.fuera[k] && !(otra && otra[k]) && !racion(k); });
-  /* Sin aceite (solo spray, que no cuenta): fuera de todo lo que queda por comer */
-  if (S.cfg.aceite === false) pend.forEach(function (k) {
+  /* Aceite: solo el del spray, contado abajo; ni cucharadas ni chorros para cuadrar */
+  if (SOLO_SPRAY) pend.forEach(function (k) {
     m[k].items = m[k].items.filter(function (it) { return (it[0] !== "aceite" && it[0] !== "spray") || it[3]; });
     /* El spray de la sartén sí cuenta, lo que es: ~2 g por plato cocinado. Fijo, no se usa para cuadrar */
     var ref = m[k].ref || {}, its = m[k].items, cocinado;
@@ -1081,7 +1083,7 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
   function aceites() {
     /* Todos los platos que quedan llevan su mando de aceite; el de antes del gym, con poco (grasa = digestión lenta) */
     var r = [];
-    if (S.cfg.aceite === false) return r;
+    if (SOLO_SPRAY) return r;
     platos.forEach(function (k) {
       /* Platos que no llevan aceite (burritos…): su grasa la ponen sus ingredientes; el resto del día compensa */
       if (m[k].ref && m[k].ref.sinAceite) return;
@@ -1122,15 +1124,15 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
       var mandos = aceites().map(function (x) { return { it: x.it, max: esPre(x.k) ? Math.max(x.it[1], 10) : deMadrugada(x.k) ? NOCHE.aceite : CIERRE.aceiteMax }; });
       /* Primero los platos que no van antes del gym */
       mandos.sort(function (a, b) { return a.max - b.max; }).reverse();
-      if (S.cfg.aceite !== false && pend.indexOf("desayuno") >= 0 && m.desayuno.items.some(function (it) { return alimento(it[0]).sec === "pan"; })) {
+      if (!SOLO_SPRAY && pend.indexOf("desayuno") >= 0 && m.desayuno.items.some(function (it) { return alimento(it[0]).sec === "pan"; })) {
         var ad = null; m.desayuno.items.forEach(function (it) { if (it[0] === "aceite") ad = it; });
         if (!ad && dF > 0) { ad = ["aceite", 0, "x"]; m.desayuno.items.push(ad); }
         if (ad) mandos.push({ it: ad, max: 10 });
       }
       var fs = busca(pend, function (it) { return it[3] === "extra"; })[0];
-      if (!fs && dF > 0) { var kf = ["post", "desayuno", "comida", "cena"].filter(function (x) { return pend.indexOf(x) >= 0; })[0]; if (kf) { var itf = [CIERRE.secos, 0, "x", "extra"]; m[kf].items.push(itf); fs = { it: itf }; } }
-      /* Sin aceite, como mucho un puñado pequeño: lo que falte de grasa lo pone el hidrato (al final del cierre) */
-      if (fs) mandos.push({ it: fs.it, max: S.cfg.aceite === false ? 25 : CIERRE.secosMax });
+      /* Con solo spray no se rellena con frutos secos: lo que falte de grasa lo pone el hidrato (al final del cierre) */
+      if (!fs && dF > 0 && !SOLO_SPRAY) { var kf = ["post", "desayuno", "comida", "cena"].filter(function (x) { return pend.indexOf(x) >= 0; })[0]; if (kf) { var itf = [CIERRE.secos, 0, "x", "extra"]; m[kf].items.push(itf); fs = { it: itf }; } }
+      if (fs) mandos.push({ it: fs.it, max: CIERRE.secosMax });
       var resto = dF;
       if (resto < 0) mandos.reverse();
       mandos.forEach(function (x) {
@@ -1176,10 +1178,10 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     var t = tot();
     if (Math.abs(T.c - t.c) <= 0.5 && Math.abs(T.p - t.p) <= 0.5 && Math.abs(T.f - t.f) <= 0.5) break;
   }
-  /* Sin aceite que mover: si con la comida de verdad la grasa no llega (o se pasa), esas kcal las pone (o las quita) el hidrato.
+  /* Sin aceite para cuadrar: si con la comida de verdad la grasa no llega (o se pasa), esas kcal las pone (o las quita) el hidrato.
      Sin rellenar con más frutos secos; la proteína no se toca y las kcal del día se mantienen */
   var gf = T.f - tot().f;
-  if (S.cfg.aceite === false && Math.abs(gf) > CIERRE.tolF) {
+  if (SOLO_SPRAY && Math.abs(gf) > CIERRE.tolF) {
     T.ajusteF = -Math.round(gf); T.f = Math.round(T.f - gf); T.c = Math.max(0, Math.round(T.c + gf * 9 / 4));
     for (var r2 = 0; r2 < 30; r2++) {
       paso();
@@ -1329,11 +1331,11 @@ function pasosSencillos(el, items) {
   var sinAc = magra(el.p) ? "Hoy sin aceite: la grasa del día ya la llevas. Sartén antiadherente o unas gotas de espray." : "Hoy sin aceite: " + conArticulo(el.p) + " ya trae su grasa. Si la sartén se pega, unas gotas o espray.";
   pasos.push("Al plato: " + (el.c ? conArticulo(el.c) + " de base, " + conArticulo(el.p) + " al lado" + (el.v ? " y " + conArticulo(el.v) : "") : conArticulo(el.p) + (el.v ? " con " + conArticulo(el.v) : "")) + ". " + (ac ? "El aceite que no hayas usado en la sartén, en crudo por encima (" + (ac >= 10 ? "10 g es una cucharada sopera" : "5 g es una cucharadita") + ")." : sinAc) + " Sal y especias a tu gusto.");
   pasos.push(el.c && alimento(el.c).u === "g" && alimento(el.c).est === "crudo" ? "Los pesos son en crudo (pasta y arroz suelto, en seco)." : "Los pesos son en crudo.");
-  return S.cfg.aceite === false ? pasos.map(sinAceiteTxt) : pasos;
+  return SOLO_SPRAY ? pasos.map(sinAceiteTxt) : pasos;
 }
-/* Sin aceite: solo spray para que no se pegue (ya va contado) */
+/* El aceite, en spray: los pasos no hablan de cucharadas ni de chorros */
 function sinAceiteTxt(x) {
-  return x.replace(/Hoy sin aceite:[^.]*\.[^.]*\./, "Sin aceite: solo un poco de spray para que no se pegue (ya está contado).")
+  return x.replace(/Hoy sin aceite:[^.]*\.[^.]*\./, "Aceite: solo un poco de spray para que no se pegue (ya está contado).")
     .replace(/[^.]*El aceite que no hayas usado[^.]*\./, "")
     .replace(/unas gotas del aceite/g, "un poco de spray")
     .replace(/Sartén con el aceite/g, "Sartén con un poco de spray")
