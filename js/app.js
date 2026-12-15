@@ -408,6 +408,11 @@ function avisosHoy(d) {
 function paraManana(hoy) {
   var r = [], man = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + 1), L = lunesDe(man), i = idxDia(man), sem = S.semanas[L];
   sacarCongelador(hoy).forEach(function (s) { r.push("Pasa a la nevera " + s.p.n.toLowerCase() + ", para la " + (s.comida === "comida" ? "comida" : "cena") + " de mañana."); });
+  /* Mañana toca tanda: lo que hay que dejar hecho esta noche (el adobo de los burritos…) */
+  [L, sumaDias(L, 7)].forEach(function (w) {
+    if (!S.semanas[w] || infoCompra(w).prep !== iso(man)) return;
+    (tandaSemana(w) || { lotes: [] }).lotes.forEach(function (l) { if (l.p.prev) r.push("Mañana hay tanda de " + l.p.n.toLowerCase() + ". " + l.p.prev); });
+  });
   if (sem) {
     var dia = sem.dias[i], k = TURNOS[dia.t] && TURNOS[dia.t].trabajo;
     if (k && !dia.fuera[k]) {
@@ -906,6 +911,10 @@ function vAjustes() {
       '<div class="campo"><label>Tanda</label><div class="fila">' + selDia("compra." + t + ".prepDia", cf.prepDia) + inHora("compra." + t + ".prepHora", cf.prepHora) + "</div></div>";
   });
   x += '<div class="subgrupo">Planificar la semana siguiente</div><div class="campo"><label>A partir de</label><div class="fila">' + selDia("planDia", c.planDia) + inHora("planHora", c.planHora) + "</div></div>";
+  x += '<div class="subgrupo">Burritos de la semana</div>' +
+    campoSw("Un burrito al día", "Tanda de 7 el día de la tanda: uno cada día, con ración fija. El relleno cambia cada semana (butter chicken, ternera, pavo, cerdo)", "burritos", c.burritos) +
+    (c.burritos ? '<div class="campo"><label>En qué comida<small>En turno de noche, la comida es la de antes de salir</small></label>' + selCfg("burritoK", [["comida", "Comida"], ["cena", "Cena"]], c.burritoK || "comida", "str").replace('class="sel"', 'class="sel" style="min-width:8.5em"') + "</div>" +
+      '<p class="peq mut" style="margin:4px 0 0">La semana que viene toca: ' + esc(plato(burritoDeSemana(sumaDias(lunesDe(ahora()), 7))).n) + ".</p>" : "");
   G.comp = grupo("Compra y tanda", x);
 
   x = '<div class="subgrupo">Días libres</div><div class="dias7">' + DIAS_C.map(function (d, i) { return '<button class="chip ' + (c.libres.indexOf(i) >= 0 ? "on" : "") + '"' + attrs({ a: "lista-dia", k: "libres", i: i }) + ">" + d + "</button>"; }).join("") + "</div>" +
@@ -1027,7 +1036,7 @@ function cambiarAlAzar(l, i, k) {
   var veto = {}, enSemana = {}; S.veto.forEach(function (v) { veto[v] = 1; });
   sem.dias.forEach(function (d) { enSemana[d.comida] = 1; enSemana[d.cena] = 1; });
   var tope = S.cfg.maxMin || 30, trabajo = comeEnTrabajo(dia.t, k);
-  var base = PLATOS.filter(function (p) { return p.id !== dia[k] && !veto[p.id]; });
+  var base = PLATOS.filter(function (p) { return p.id !== dia[k] && !veto[p.id] && !p.burrito; });
   var filtros = [
     function (p) { return enMenu(p) && p.min <= tope && (S.cfg.caprichos !== false || !p.fake) && (!trabajo || p.taper) && !enSemana[p.id]; },
     function (p) { return p.min <= tope && (!trabajo || p.taper); },
@@ -2079,7 +2088,13 @@ function iniciar() {
     else if (el.dataset.tipo === "str") v = el.value;
     else if (el.dataset.tipo === "int") v = parseInt(el.value, 10);
     else v = el.value === "" ? null : Math.max(0, parseFloat(el.value));
-    setCfg(el.dataset.cfg, v); guardar(); FX.s("tap");
+    setCfg(el.dataset.cfg, v);
+    /* Burritos: se ponen (o se quitan) en las semanas ya planificadas que aún no han empezado */
+    if (el.dataset.cfg === "burritos" || el.dataset.cfg === "burritoK") {
+      var lHoy = lunesDe(ahora());
+      Object.keys(S.semanas).forEach(function (l) { if (l > lHoy) ponerBurritos(S.semanas[l], !!S.cfg.burritos); });
+    }
+    guardar(); FX.s("tap");
     render();
   });
   $("#velo").addEventListener("click", function () { cerrarHoja(); });

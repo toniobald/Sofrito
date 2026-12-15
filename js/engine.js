@@ -218,10 +218,10 @@ function generarSemana(lunes, dias, extraSeed) {
   for (var cat in cuenta) {
     var n = cuenta[cat];
     var tope = cfg.maxMin || 30;
-    var cand = PLATOS.filter(function (p) { return p.cat === cat && !veto[p.id] && enMenu(p) && p.min <= tope && (cfg.caprichos !== false || !p.fake); });
-    if (!cand.length) cand = PLATOS.filter(function (p) { return p.cat === cat && !veto[p.id] && enMenu(p); });
-    if (!cand.length) cand = PLATOS.filter(function (p) { return p.cat === cat && !veto[p.id]; });
-    if (!cand.length) cand = PLATOS.filter(function (p) { return p.cat === "pollo" && !veto[p.id]; });
+    var cand = PLATOS.filter(function (p) { return p.cat === cat && !veto[p.id] && !p.burrito && enMenu(p) && p.min <= tope && (cfg.caprichos !== false || !p.fake); });
+    if (!cand.length) cand = PLATOS.filter(function (p) { return p.cat === cat && !veto[p.id] && !p.burrito && enMenu(p); });
+    if (!cand.length) cand = PLATOS.filter(function (p) { return p.cat === cat && !veto[p.id] && !p.burrito; });
+    if (!cand.length) cand = PLATOS.filter(function (p) { return p.cat === "pollo" && !veto[p.id] && !p.burrito; });
     if (!cand.length) cand = PLATOS.slice();
     var puestos = {};
     while (n > 0) {
@@ -292,7 +292,29 @@ function generarSemana(lunes, dias, extraSeed) {
       hecho: {}, fuera: {}
     });
   }
+  if (cfg.burritos) ponerBurritos(semana, true);
   return semana;
+}
+
+/* Burritos de la semana: uno al día en la comida que elijas, de la tanda; el relleno rota cada semana */
+function burritoDeSemana(lunes) {
+  var n = Math.round(deIso(lunes).getTime() / 6048e5);
+  return BURRITOS[((n % BURRITOS.length) + BURRITOS.length) % BURRITOS.length];
+}
+function ponerBurritos(sem, on) {
+  var k = S.cfg.burritoK === "cena" ? "cena" : "comida", id = burritoDeSemana(sem.id);
+  sem.dias.forEach(function (d, i) {
+    /* Primero se quita lo que hubiera (con lo que había antes), salvo lo ya comido */
+    var b = d.burrito;
+    if (b && !(d.hecho && d.hecho[b.k])) {
+      if (d[b.k] === b.id) d[b.k] = b.antes;
+      if (d.receta) { if (b.rec) d.receta[b.k] = true; else delete d.receta[b.k]; }
+      delete d.burrito;
+    }
+    if (!on || i < desdeDia(sem) || (d.hecho && d.hecho[k]) || (d.fuera && d.fuera[k])) return;
+    d.burrito = { k: k, id: id, antes: d[k], rec: !!(d.receta && d.receta[k]) };
+    d[k] = id; d.receta = d.receta || {}; d.receta[k] = true;
+  });
 }
 
 function diasPorDefecto(turnoSemana) {
@@ -1446,7 +1468,7 @@ function reajustarConCompra(lunes) {
     cd.lista.forEach(function (x) {
       if ((x.key !== "comida" && x.key !== "cena") || !x.falta || x.hecho || x.fuera) return;
       var trabajo = comeEnTrabajo(dia.t, x.key, !!dia.gym), antes = x.ref;
-      var cands = PLATOS.filter(function (p) { return !veto[p.id] && p.id !== antes.id && (!trabajo || p.taper) && platoPosible(p, disp); });
+      var cands = PLATOS.filter(function (p) { return !veto[p.id] && !p.burrito && p.id !== antes.id && (!trabajo || p.taper) && platoPosible(p, disp); });
       /* Mejor uno que ya esté en la semana con la misma tanda (se cocina junto) o que no se repita mucho */
       /* Mejor un plato que no se repita y cuya proteína no salga ya mucho en la semana (lo comprado tiene un límite) */
       function carga(p) { var n = 0; p.ing.forEach(function (it) { if (it[2] === "p") n += usoProt[it[0]] || 0; }); return n; }
