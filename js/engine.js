@@ -940,6 +940,12 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
   /* Tus tres números son fijos: proteína, grasa e hidrato (el que sale de tus kcal). Las kcal salen solas */
   var T = { k: +S.cfg.kcal || 0, p: +S.cfg.prot || 0, f: +S.cfg.grasa || 0 };
   if (!T.k || S.cfg.ajusteHC === false) return null;
+  /* Platos de tanda con ración fija (burritos…): todos salen iguales, se comen tal cual y el resto del día se ajusta alrededor */
+  var racion = function (k) { return !!(m[k] && m[k].ref && m[k].ref.racion && !dia.hecho[k] && !dia.fuera[k] && !(otra && otra[k])); };
+  Object.keys(m).forEach(function (k) {
+    if (!racion(k)) return;
+    m[k].items = m[k].ref.ing.map(function (it) { return it.slice(); }).concat(m[k].items.filter(function (it) { return it[3]; }));
+  });
   T.c = Math.max(0, Math.round((T.k - 4 * T.p - 9 * T.f) / 4));
   /* El alcohol (cerveza…) son kcal que no son ni proteína, ni hidrato, ni grasa (7 kcal/g):
      salen del hidrato y de la grasa que quedan, a partes según su peso en tus kcal; la proteína no se toca */
@@ -953,7 +959,7 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
      que queda, para que el día no se dispare. La proteína sigue igual */
   var fijoF = 0;
   Object.keys(m).forEach(function (k) {
-    if (!m[k] || !(dia.hecho[k] || dia.fuera[k] || (otra && otra[k]))) return;
+    if (!m[k] || !(dia.hecho[k] || dia.fuera[k] || (otra && otra[k]) || racion(k))) return;
     fijoF += (dia.fuera[k] && ext[k] && ext[k].mac ? ext[k].mac : sumaMacros(m[k].items)).f;
   });
   T.sobraF = 0;
@@ -962,7 +968,7 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
   /* Batido: hasta 4 cacitos (120 g), y solo cuando con la comida no se llega: va el último */
   CIERRE.wheyMax = 120;
   var keys = (orden || Object.keys(m)).filter(function (k) { return m[k]; });
-  var pend = keys.filter(function (k) { return !dia.hecho[k] && !dia.fuera[k] && !(otra && otra[k]); });
+  var pend = keys.filter(function (k) { return !dia.hecho[k] && !dia.fuera[k] && !(otra && otra[k]) && !racion(k); });
   if (!pend.length) return null;
   var platos = pend.filter(function (k) { return k === "comida" || k === "cena"; }), platosTodos = platos;
   var esPre = function (k) { return !!(m[k].ref && m[k].ref.pre); };
