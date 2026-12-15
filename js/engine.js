@@ -1242,9 +1242,11 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     return maxDe1(x);
   }
   function maxDe1(x) {
-    if (alimento(x.it[0]).sec === "fruta") return Math.max(x.it[1], deMadrugada(x.k) ? 1 : 2);
-    if (deMadrugada(x.k) && TOPE_NOCHE[x.it[0]] && x.it[1] >= TOPE_NOCHE[x.it[0]]) return x.it[1];
-    if (deMadrugada(x.k) && TOPE_NOCHE[x.it[0]]) return Math.min(TOPE_NOCHE[x.it[0]], maxDe0(x));
+    /* En el tentempié de madrugada la fruta puede ser doble: es lo que termina de rellenar el día */
+    if (alimento(x.it[0]).sec === "fruta") return Math.max(x.it[1], deMadrugada(x.k) && !(m[x.k].ref && m[x.k].ref.tentempie) ? 1 : 2);
+    /* Topes del tentempié, salvo que sea lo único que queda del día (comiste fuera): entonces llena lo que falte */
+    if (deMadrugada(x.k) && otraAntes && TOPE_NOCHE[x.it[0]] && x.it[1] >= TOPE_NOCHE[x.it[0]]) return x.it[1];
+    if (deMadrugada(x.k) && otraAntes && TOPE_NOCHE[x.it[0]]) return Math.min(TOPE_NOCHE[x.it[0]], maxDe0(x));
     if (capNoche.has(x.it) && !(x.it[2] === "p" ? libreProtNoche : libreNoche)) return Math.max(x.it[1], capNoche.get(x.it));
     if (deMadrugada(x.k) && !libreNoche && x.it[2] === "c" && !x.it[3]) {
       var cg = macros(x.it[0], 1).c, capN = cg ? Math.max(minHidrato(x.it[0]), NOCHE.hc / cg) : x.it[1];
@@ -1359,7 +1361,16 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
       if (dP > 0.5 && sitioF > 2) { var grasas0 = ps.filter(function (x) { return !magra(x.it[0]); }); if (grasas0.length) { var pfm = Math.max.apply(null, grasas0.map(function (x) { return macros(x.it[0], 1).f / (macros(x.it[0], 1).p || 1); })); var dP0 = Math.min(dP, sitioF / pfm); dP = dP - dP0 + mover(grasas0, "p", dP0); } }
       if (dP > 0.5) dP = mover(busca(pend, function (it, k) { return k !== "comida" && k !== "cena" && it[2] === "p" && !it[3] && alimento(it[0]).u === "g" && it[0] !== CIERRE.whey; }), "p", dP);
       if (dP > 0.5) dP = mover(busca(pend, function (it) { return it[3] === "postre" && it[0] === "skyr"; }), "p", dP);
-      if (dP > 0.5) { var b = batido(), pw = macros(CIERRE.whey, 1).p; b.it[1] = Math.min(CIERRE.wheyMax, b.it[1] + dP / pw); }
+      if (dP > 0.5) { var b = batido(), pw = macros(CIERRE.whey, 1).p, b0 = b.it[1]; b.it[1] = Math.min(CIERRE.wheyMax, b.it[1] + dP / pw); dP -= (b.it[1] - b0) * pw; }
+      /* Un batido no lleva más de 2 cacitos: si aún falta (días sin post-entreno), un segundo batido en otra comida */
+      if (dP > 0.5) {
+        var b2 = busca(pend, function (it) { return it[3] === "batido2"; })[0];
+        if (!b2) {
+          var kb2 = ["comida", "desayuno", "cena"].filter(function (x) { return pend.indexOf(x) >= 0 && x !== b.k && !deMadrugada(x) && !m[x].items.some(function (it) { return it[0] === CIERRE.whey; }); })[0];
+          if (kb2) { var it2 = [CIERRE.whey, 0, "x", "batido2"]; m[kb2].items.push(it2); b2 = { it: it2, k: kb2 }; }
+        }
+        if (b2) b2.it[1] = Math.min(CIERRE.wheyMax, b2.it[1] + dP / macros(CIERRE.whey, 1).p);
+      }
     } else if (dP < -0.5) {
       var bb = busca(pend, function (it) { return it[3] === "batido"; })[0] || busca(pend, function (it) { return it[0] === CIERRE.whey; })[0];
       if (bb) { var pw2 = macros(CIERRE.whey, 1).p, q0 = bb.it[1]; var nq0 = Math.max(0, q0 + dP / pw2); if (nq0 > 0 && nq0 < MINIMO.whey) nq0 = q0 >= MINIMO.whey ? MINIMO.whey : 0; bb.it[1] = nq0; dP -= (bb.it[1] - q0) * pw2; }
@@ -1554,6 +1565,7 @@ function redondearCierre(m, pend, tot, T, tope, deMadrugada) {
     if (Math.abs(dP) > 2) {
       var b = null; pend.forEach(function (k) { m[k].items.forEach(function (it) { if (it[3] === "batido" || it[0] === CIERRE.whey && !b) b = it; }); });
       if (!b && dP > 2) { var kb = ["post", "comida", "cena", "desayuno"].filter(function (x) { return pend.indexOf(x) >= 0; })[0]; if (kb) { b = [CIERRE.whey, 0, "x", "batido"]; m[kb].items.push(b); } }
+      if (b && dP > 0 && b[1] + 5 > CIERRE.wheyMax) pend.forEach(function (k) { m[k].items.forEach(function (it) { if (it[3] === "batido2") b = it; }); });
       if (b && dP > 0 && b[1] + 5 <= CIERRE.wheyMax) { b[1] += 5; cambio = true; }
       else if (b && dP < 0 && b[1] >= 5) { b[1] -= 5; cambio = true; }
     }
