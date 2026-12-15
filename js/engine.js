@@ -417,6 +417,19 @@ function comidasDia(lunes, i) {
 
   /* El día cierra en tus objetivos: kcal, proteína y grasa (lo que aún no has comido se ajusta) */
   CIERRE.T = null; cerrarDia(m, dia, ext, otra, P.keys, h, lunes); var objDia = CIERRE.T && (CIERRE.T.al || CIERRE.T.sobraF || CIERRE.T.ajusteF) ? CIERRE.T : null;
+  /* El nombre dice los huevos que lleva de verdad: si el cierre ha cambiado claras por huevos, el título cambia con él */
+  for (var kh in m) if (m[kh].ref && !dia.hecho[kh] && !(dia.fuera && dia.fuera[kh]) && /huevo|claras|whey|skyr|pavo/i.test(m[kh].ref.n || "")) {
+    var ih = m[kh].items, nh = 0, cl = 0;
+    ih.forEach(function (it) { if (it[3]) return; if (it[0] === "huevo") nh += it[1]; if (it[0] === "claras") cl += it[1]; });
+    var n0 = m[kh].ref.n, n1 = n0;
+    if (nh) n1 = n1.replace(/\b\d+ huevos?\b/, nh === 1 ? "1 huevo" : num(nh) + " huevos");
+    else n1 = n1.replace(/(,| y)? \d+ huevos?\b/, "").replace(/\b\d+ huevos?( y|,)? /, "");
+    if (!cl) n1 = n1.replace(/^Claras,?\s*/i, "").replace(/\bde claras y /i, "de ").replace(/(,| y)? claras\b/i, "");
+    n1 = sinLoQueFalta(n1, ih);
+    n1 = n1.replace(/^\s*y\s+/, "").replace(/\s*,\s*,/g, ",").replace(/\bde y\b/, "de").replace(/\s+/g, " ").trim();
+    n1 = n1.charAt(0).toUpperCase() + n1.slice(1);
+    if (n1 && n1 !== n0) { m[kh].ref = Object.create(m[kh].ref); m[kh].ref.n = n1; }
+  }
   /* Los pasos del plato sencillo hablan del aceite que de verdad lleva tras el cierre */
   /* y si el cierre ha quitado el hidrato (ya lo habías comido), el nombre y los pasos dejan de nombrarlo */
   for (var ks in m) if (m[ks].ref && m[ks].ref.sencillo && !dia.hecho[ks]) {
@@ -970,6 +983,19 @@ function frutaDeCasa(m, lunes, i, dia, h, otra, P) {
    y kcal (el hidrato). Se repite hasta que los tres cuadran; todo redondeado a lo que se puede pesar. */
 /* El aceite es el del spray: ~2 g por plato cocinado, contado tal cual. No se usa para cuadrar la grasa */
 var SOLO_SPRAY = true;
+/* Si el cierre ha quitado el whey, el skyr o el pavo, el nombre deja de nombrarlos */
+function sinLoQueFalta(n, items) {
+  function hay(ids) { return items.some(function (it) { return ids.indexOf(it[0]) >= 0 && it[1] > 0 && !it[3]; }); }
+  [["whey", ["whey"]], ["skyr", ["skyr"]], ["pavo", ["pavo_lonchas", "pavo", "pavo_pic"]]].forEach(function (w) {
+    if (hay(w[1])) return;
+    var re = w[0];
+    n = n.replace(new RegExp(",\\s*" + re + " y ", "i"), " y ").replace(new RegExp("\\b(de|con) " + re + ",\\s*", "i"), "$1 ").replace(new RegExp("\\b(de|con) " + re + " y ", "i"), "$1 ").replace(new RegExp("\\b" + re + " y ", "i"), "")
+      .replace(new RegExp(" y " + re + "\\b", "i"), "").replace(new RegExp(",\\s*" + re + "\\b", "i"), "").replace(new RegExp("\\b(de|con) " + re + "\\b\\s*", "i"), "");
+  });
+  return n.replace(/\s+\+/, " +").replace(/\s+/g, " ").replace(/\s+,/g, ",").trim();
+}
+/* Ración mínima con sentido de lo que se suele quedar en migajas al cuadrar */
+var MINIMO = { claras: 75, whey: 15, skyr: 100, pavo_lonchas: 40, yogur: 100, kefir: 100 };
 var CIERRE = { tolK: 20, tolC: 3, tolP: 3, tolF: 3, whey: "whey", wheyMax: 90, aceiteMax: 30, secos: "almendras", secosMax: 40, platoMax: 560, protMin: 100, protMax: 250 };
 function esExtra(it) { return !!it[3]; }
 /* Media ración de hidrato (≈ 23 g): ½ bolsita o vasito, ~35 g de pasta o arroz en seco, ~100 g de patata */
@@ -1102,6 +1128,12 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
   var apretado = false;
   function minDe(x) {
     var a = alimento(x.it[0]);
+    /* Lo que ya está en una ración mínima de verdad no baja de ahí (o se queda o se quita entero, abajo) */
+    if (MINIMO[x.it[0]] && x.it[1] >= MINIMO[x.it[0]]) return Math.min(x.it[1], Math.max(MINIMO[x.it[0]], minDe0(x)));
+    return minDe0(x);
+  }
+  function minDe0(x) {
+    var a = alimento(x.it[0]);
     if (x.it[2] === "p") return a.u === "ud" ? 1 : Math.min(x.it[1], apretado ? 60 : x.k === "comida" || x.k === "cena" ? CIERRE.protMin : 60);
     /* Hidrato: nunca menos de media ración por comida, pase lo que pase. Lo demás (postre, extras) puede bajar a 0 */
     /* …salvo que lo ya comido traiga casi todo el hidrato del día: manda el total, no el plato */
@@ -1148,7 +1180,8 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
       if (pend.indexOf(k) < 0 || falta < hu.f * 0.6) return;
       var its = m[k].items, hv = null;
       its.forEach(function (it) { if (it[0] === "huevo" && !it[3]) hv = it; });
-      its.filter(function (it) { return !it[3] && (it[0] === "claras" || it[0] === "pavo_lonchas"); }).forEach(function (mg) {
+      /* Solo claras por huevos: es el mismo plato. El pavo de unas tostadas con pavo no se cambia por huevos */
+      its.filter(function (it) { return !it[3] && it[0] === "claras"; }).forEach(function (mg) {
         var mm = macros(mg[0], 1);
         while (falta >= hu.f * 0.6 && mg[1] > 0 && (hv ? hv[1] : 0) < 4) {
           var quita = Math.min(mg[1], hu.p / mm.p);
@@ -1193,7 +1226,7 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
       if (dP > 0.5) { var b = batido(), pw = macros(CIERRE.whey, 1).p; b.it[1] = Math.min(CIERRE.wheyMax, b.it[1] + dP / pw); }
     } else if (dP < -0.5) {
       var bb = busca(pend, function (it) { return it[3] === "batido"; })[0] || busca(pend, function (it) { return it[0] === CIERRE.whey; })[0];
-      if (bb) { var pw2 = macros(CIERRE.whey, 1).p, q0 = bb.it[1]; bb.it[1] = Math.max(0, q0 + dP / pw2); dP -= (bb.it[1] - q0) * pw2; }
+      if (bb) { var pw2 = macros(CIERRE.whey, 1).p, q0 = bb.it[1]; var nq0 = Math.max(0, q0 + dP / pw2); if (nq0 > 0 && nq0 < MINIMO.whey) nq0 = q0 >= MINIMO.whey ? MINIMO.whey : 0; bb.it[1] = nq0; dP -= (bb.it[1] - q0) * pw2; }
       if (dP < -0.5) dP = mover(busca(pend, function (it) { return it[3] === "postre" && it[0] === "skyr"; }).map(function (x) { return x; }), "p", dP);
       if (dP < -0.5) dP = mover(protes(), "p", dP);
       if (dP < -0.5) mover(busca(pend, function (it, k) { return k !== "comida" && k !== "cena" && it[2] === "p" && !it[3] && alimento(it[0]).u === "g"; }), "p", dP);
@@ -1261,6 +1294,26 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     var t = tot();
     if (Math.abs(T.c - t.c) <= 0.5 && Math.abs(T.p - t.p) <= 0.5 && Math.abs(T.f - t.f) <= 0.5) break;
   }
+  /* Cantidades que nadie se pone: 25 g de claras, 5 g de whey, 50 g de skyr, 10 g de pavo en lonchas.
+     O llegan a una ración mínima de verdad, o fuera (las claras sueltas, por un huevo más si cabe) */
+  var limpio = false;
+  pend.forEach(function (k) {
+    var its = m[k].items, hv = null;
+    its.forEach(function (it) { if (it[0] === "huevo" && !it[3]) hv = it; });
+    its.forEach(function (it) {
+      var mn = MINIMO[it[0]]; if (!mn || it[1] <= 0 || it[1] >= mn) return;
+      if (it[0] === "claras" && hv && hv[1] < 4 && macros("claras", it[1]).p >= macros("huevo", 1).p * 0.6) { hv[1] += 1; it[1] = 0; }
+      else it[1] = it[1] >= mn * 0.6 ? mn : 0;
+      limpio = true;
+    });
+    m[k].items = its.filter(function (it) { return it[1] > 0; });
+  });
+  /* …y lo que eso mueva se vuelve a cuadrar con lo demás */
+  if (limpio) for (var r3 = 0; r3 < 30; r3++) {
+    paso();
+    var t3 = tot();
+    if (Math.abs(T.c - t3.c) <= 0.5 && Math.abs(T.p - t3.p) <= 0.5 && Math.abs(T.f - t3.f) <= 0.5) break;
+  }
   /* La proteína manda: si con el tupper de madrugada recortado no se llega (has comido fuera…), ese tope se suelta */
   if (capNoche.size && T.p - tot().p > CIERRE.tolP) {
     libreProtNoche = true;
@@ -1281,7 +1334,21 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
       if (Math.abs(T.c - t2.c) <= 0.5 && Math.abs(T.p - t2.p) <= 0.5 && Math.abs(T.f - t2.f) <= 0.5) break;
     }
   }
-  redondearCierre(m, pend, tot, T, function (it, k) { return maxDe({ it: it, k: k }); }, deMadrugada);
+  /* Redondeo y última pasada: nada por debajo de su ración mínima. Si algo cambia, se vuelve a cuadrar (dos vueltas como mucho) */
+  for (var vuelta = 0; vuelta < 3; vuelta++) {
+    redondearCierre(m, pend, tot, T, function (it, k) { return maxDe({ it: it, k: k }); }, deMadrugada);
+    var cambio = false;
+    pend.forEach(function (k) {
+      m[k].items.forEach(function (it) { var mn = MINIMO[it[0]]; if (mn && it[1] > 0 && it[1] < mn) { it[1] = it[1] >= mn * 0.6 ? mn : 0; cambio = true; } });
+      m[k].items = m[k].items.filter(function (it) { return it[1] > 0; });
+    });
+    if (!cambio || vuelta === 2) break;
+    for (var r4 = 0; r4 < 30; r4++) {
+      paso();
+      var t4 = tot();
+      if (Math.abs(T.c - t4.c) <= 0.5 && Math.abs(T.p - t4.p) <= 0.5 && Math.abs(T.f - t4.f) <= 0.5) break;
+    }
+  }
   return tot();
 }
 /* A lo que se puede pesar: carne y pescado de 5 en 5 g, hidrato de 5 en 5, aceite de 1 en 1, batido de 5 en 5 g.
