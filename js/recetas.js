@@ -730,20 +730,55 @@ var PLATOS = [
       "Deja reposar 2 min y córtala en porciones. La ensalada, al lado, con el aceite que te marque."],
     truco: "El secreto es la base fina y el primer horneado sin nada: si le pones el tomate desde el principio, el pollo suelta agua y queda una masa blanda. Si quieres más sabor a pizza, unas gotas de tabasco o guindilla en el tomate." },
 
-  { id: "burrito_butter", n: "Burritos de butter chicken", cat: "pollo", co: "India", fake: true, fijo: ["pollo"], sinAceite: true, racion: true, min: 45, batch: true, taper: true,
-    ing: [["pollo", 133, "p"], ["tortilla", 1, "x"], ["arroz_vasito", 0.6, "c"], ["mozzarella", 40, "x"], ["yogur", 20, "x"], ["tomate_tr", 67, "x"], ["cebolla", 20, "v"], ["queso_crema_l", 10, "x"], ["mantequilla", 3, "x"]],
+  /* Burritos de la semana: tanda de 7 iguales (uno al día), ración fija. Rotan cada semana; no salen en el reparto normal */
+  { id: "burrito_butter", n: "Burritos de butter chicken", cat: "pollo", co: "India", fake: true, burrito: true, fijo: ["pollo"], sinAceite: true, racion: true, min: 90, batch: true, taper: true,
+    ing: [["pollo", 143, "p"], ["tortilla_maxi", 1, "x"], ["arroz_vasito", 0.6, "c"], ["mozzarella", 35, "x"], ["yogur", 20, "x"], ["tomate_tr", 57, "x"], ["cebolla", 17, "v"], ["queso_crema_l", 9, "x"], ["mantequilla", 3, "x"]],
     esp: ["pimenton", "comino", "garam", "curcuma", "ajo", "jengibre", "limon_r"],
-    pasos: ["Salen 6 burritos iguales. Los pasos son para la tanda entera; las cantidades de arriba son las de un burrito (la sexta parte). Se come uno tal cual y el resto del día se ajusta alrededor.",
-      "Adobo: 800 g de pechuga en dados con 120 g de yogur griego 0 %, 1 cdta de pimentón, 1 de comino, 1½ de garam masala, ½ de cúrcuma, 1½ de sal, 2 cdtas de ajo machacado, 2 de jengibre rallado y el zumo de 1 limón. Mezcla bien y a la nevera el máximo que puedas (mejor toda la noche).",
-      "Pollo: sartén grande a fuego fuerte, sin aceite. Dóralo por tandas, que no se amontone, 6-8 min hasta que esté hecho. Sácalo.",
-      "Salsa, en la misma sartén: 20 g de mantequilla light y 1 cebolla mediana en tiras, 5 min a fuego medio hasta que esté blanda. Añade las mismas especias que al pollo, 2 cdtas de ajo y 2 de jengibre, y 30 g de tomate concentrado: 1 min removiendo.",
-      "Echa 400 g de tomate troceado y 80 ml de agua (enjuaga con ella la lata). 10 min a fuego suave. Tritúrala si la quieres fina.",
-      "Fuera del fuego, 60 g de queso crema light hasta que se funda. Vuelve el pollo a la salsa y mezcla.",
-      "Montaje: calienta las 6 tortillas 10 s en el micro para que no se rompan. En cada una, 75 g de arroz cocido (450 g en total), una sexta parte del pollo con salsa y 40 g de queso rallado light. Dobla los lados hacia dentro y enrolla bien apretado.",
-      "Sartén a fuego medio y el burrito con el cierre hacia abajo, 1-2 min por lado, hasta que se dore y quede sellado.",
-      "Para guardar: deja que se enfríen y envuélvelos en papel de aluminio. Nevera hasta una semana o congelador un par de meses.",
-      "Recalentar: quita el aluminio, envuélvelo en papel de cocina húmedo y al micro 3-4 min desde la nevera (7-8 desde el congelador), dándole la vuelta a mitad. Luego 2 min en la sartén o la air fryer para que cruja."],
-    truco: "Cuanto más tiempo de adobo, más tierno y sabroso queda el pollo. En el vídeo usa tortillas de proteína Mission: si no las encuentras, las de trigo normales valen (unos 5 g menos de proteína por burrito)." },
+    prev: "La noche antes: el adobo del pollo (paso 1). Cuanto más tiempo, más tierno.",
+    pasos: ["Tanda de 7 burritos iguales, uno por día. Las cantidades de arriba son las de un burrito; los pasos, las de la tanda entera.",
+      "Adobo (la noche antes): 1 kg de pechuga en dados con 140 g de yogur 0 %, 1 cdta de pimentón, 1 de comino, 1½ de garam masala, ½ de cúrcuma, 1½ de sal, 2 dientes de ajo machacados, 1 cdta de jengibre rallado y el zumo de 1 limón. Mezcla y a la nevera tapado.",
+      "Pollo: sartén grande a fuego fuerte, sin aceite. Dóralo en 2-3 tandas, que no se amontone (si no, cuece en vez de dorarse), 6-8 min cada tanda. Sácalo.",
+      "Salsa, en la misma sartén: 20 g de mantequilla y 1 cebolla mediana en tiras, 5 min a fuego medio hasta que esté blanda. Las mismas especias que al pollo, otros 2 ajos y 1 cdta de jengibre, y 1 cucharada de tomate concentrado: 1 min removiendo.",
+      "400 g de tomate triturado y 80 ml de agua (enjuaga con ella la lata). 10 min a fuego suave, hasta que espese: tiene que quedar una salsa densa, no caldosa.",
+      "Fuera del fuego, 60 g de queso crema light hasta que se funda. Vuelve el pollo y mezcla. Deja templar.",
+      "ARROZ", "MONTAJE", "SELLAR", "GUARDAR", "RECALENTAR"],
+    truco: "En el vídeo usa tortillas de proteína (Mission Protein, ~10 g de proteína cada una): si las encuentras, cada burrito gana ~5 g de proteína. Las de avena de Mercadona también tienen más proteína y menos hidrato que las de trigo." },
+
+  { id: "burrito_ternera", n: "Burritos de fajita de ternera", cat: "ternera", co: "Mexicana", fake: true, burrito: true, fijo: ["ternera"], sinAceite: true, racion: true, min: 75, batch: true, taper: true,
+    ing: [["ternera", 143, "p"], ["tortilla_maxi", 1, "x"], ["arroz_vasito", 0.6, "c"], ["mozzarella", 35, "x"], ["pimiento", 60, "v"], ["cebolla", 30, "v"], ["yogur", 30, "x"]],
+    esp: ["pimenton", "comino", "ajo_polvo", "oregano", "chile", "limon_r", "spray"],
+    prev: "Si puedes, la noche antes: la ternera en tiras con las especias (paso 1).",
+    pasos: ["Tanda de 7 burritos iguales, uno por día. Las cantidades de arriba son las de un burrito; los pasos, las de la tanda entera.",
+      "Carne: 1 kg de filetes de ternera magra en tiras finas, cortadas a contrapelo (atravesando las vetas: así queda tierna). Mezcla con 2 cdtas de pimentón, 1 de comino, 1 de ajo en polvo, 1 de orégano, chile al gusto, 1½ de sal y el zumo de ½ limón (o lima).",
+      "Verdura: 3 pimientos (mejor de colores, ~420 g) y 2 cebollas (~210 g) en tiras. Sartén muy caliente con unas gotas de spray, 6-8 min: tiene que quedar tostada pero aún algo crujiente. Sácala.",
+      "Carne: la misma sartén a tope de fuego, en 3-4 tandas, 2-3 min cada una. Si echas todo junto suelta agua y queda cocida y dura. Mézclala con la verdura.",
+      "Salsa: 210 g de yogur 0 % con el zumo de ½ limón, una pizca de sal y de ajo en polvo. Va dentro del burrito, encima de la carne.",
+      "ARROZ", "MONTAJE", "SELLAR", "GUARDAR", "RECALENTAR"],
+    truco: "El secreto de la fajita es el fuego fuerte y las tandas pequeñas: la carne se dora por fuera en 2 minutos y no se seca." },
+
+  { id: "burrito_pavo", n: "Burritos de pavo a la mexicana", cat: "pavo", co: "Mexicana", fake: true, burrito: true, fijo: ["pavo_pic"], sinAceite: true, racion: true, min: 75, batch: true, taper: true,
+    ing: [["pavo_pic", 157, "p"], ["tortilla_maxi", 1, "x"], ["arroz_vasito", 0.6, "c"], ["mozzarella", 30, "x"], ["tomate_tr", 57, "x"], ["cebolla", 20, "v"], ["maiz", 20, "x"], ["yogur", 30, "x"]],
+    esp: ["comino", "pimenton", "oregano", "ajo_polvo", "chile", "limon_r", "spray"],
+    pasos: ["Tanda de 7 burritos iguales, uno por día. Las cantidades de arriba son las de un burrito; los pasos, las de la tanda entera.",
+      "Mira la etiqueta del pavo picado: que no pase de ~5 g de grasa por 100 g. Si tiene más, pica tú pechuga de pavo o pídela picada en la carnicería.",
+      "Sartén grande antiadherente con unas gotas de spray: 1 cebolla grande picada (~140 g), 4 min. Añade 1,1 kg de pavo picado y deshazlo con la cuchara, a fuego fuerte, 8 min hasta que no quede nada rosa.",
+      "Especias: 2 cdtas de comino, 2 de pimentón, 1 de orégano, 1 de ajo en polvo, chile al gusto y 1½ de sal. 1 min removiendo.",
+      "400 g de tomate triturado, 10-12 min a fuego medio removiendo de vez en cuando, hasta que se evapore el líquido: el relleno tiene que quedar seco. Si queda caldoso, la tortilla se empapa y se rompe.",
+      "Fuera del fuego, 1 lata de maíz escurrido (~140 g). Salsa aparte: 210 g de yogur 0 % con zumo de ½ limón y sal.",
+      "ARROZ", "MONTAJE", "SELLAR", "GUARDAR", "RECALENTAR"],
+    truco: "Dejar reducir el tomate hasta que el relleno esté seco es lo que hace que el burrito aguante bien congelado." },
+
+  { id: "burrito_cerdo", n: "Burritos de cerdo desmechado a la barbacoa", cat: "cerdo", co: "Americana", fake: true, burrito: true, fijo: ["solomillo"], sinAceite: true, racion: true, min: 90, batch: true, taper: true,
+    ing: [["solomillo", 157, "p"], ["tortilla_maxi", 1, "x"], ["arroz_vasito", 0.6, "c"], ["mozzarella", 35, "x"], ["cebolla", 40, "v"], ["salsa_bbq", 15, "x"], ["yogur", 20, "x"]],
+    esp: ["pimenton", "ajo_polvo", "comino", "spray"],
+    pasos: ["Tanda de 7 burritos iguales, uno por día. Las cantidades de arriba son las de un burrito; los pasos, las de la tanda entera.",
+      "1,1 kg de solomillo de cerdo (2 piezas) en 4 trozos grandes. Sal, 2 cdtas de pimentón (mejor ahumado), 1 de ajo en polvo y 1 de comino.",
+      "Olla con unas gotas de spray, fuego fuerte: sella los trozos 1-2 min por cada lado.",
+      "Encima, 2 cebollas grandes (~280 g) en juliana y 250 ml de agua. Tapa y fuego suave 35-40 min (en olla exprés, 15 min desde que sube la válvula), hasta que la carne se deshaga al pincharla.",
+      "Saca la carne y desmenúzala con dos tenedores. Destapa la olla y deja hervir el caldo con la cebolla hasta que casi no quede líquido.",
+      "Vuelve la carne a la olla con 105 g de salsa barbacoa (unas 7 cucharadas) y mezcla 2 min. Salsa aparte: 140 g de yogur 0 % con sal y una pizca de ajo en polvo.",
+      "ARROZ", "MONTAJE", "SELLAR", "GUARDAR", "RECALENTAR"],
+    truco: "El solomillo es la pieza más magra del cerdo: cocido lento se deshace igual que una paletilla, pero con mucha menos grasa." },
 
   { id: "kebab_plato", n: "Plato kebab de pollo con patatas y salsa de yogur", cat: "pollo", co: "Tipo kebab", fake: true, min: 25, batch: true, taper: true,
     ing: [["pollo", 175, "p"], ["patata", 250, "c"], ["ensalada", 60, "v"], ["tomate", 60, "v"], ["cebolla", 30, "v"], ["yogur", 80, "x"], ["aceite", 10, "x"]],
@@ -1051,3 +1086,16 @@ POSTS.forEach(function (p) { p.nivel = 1; });
     ing: [["huevo", 2, "p"], ["pavo_lonchas", 80, "p"], ["pan", 60, "c"]],
     pasos: ["Sartén con unas gotas de aceite a fuego medio. Casca los dos huevos, sal, y tapa la sartén el último minuto para que cuaje la clara (3 min en total).", "Tuesta el pan (2 rebanadas) y pon encima el pavo en lonchas.", "Los huevos al lado, o encima de las tostadas para mojar la yema."] }
 ].forEach(function (p) { p.nivel = 1; POSTS.push(p); });
+
+/* Pasos comunes de los burritos de la semana */
+(function () {
+  var C = {
+    ARROZ: "Arroz: 525 g de arroz cocido en total (75 g por burrito). Son 4 vasitos y un poco, o 175 g de arroz en crudo cocido como siempre. Que esté suelto y templado.",
+    MONTAJE: "Montaje: calienta las tortillas 10-15 s en el micro para que no se rompan al doblar. En el centro de cada una, en una franja: 75 g de arroz, una séptima parte del relleno (pésalo: divide el total entre 7), la salsa si lleva y el queso rallado. Dobla los lados hacia dentro y enrolla apretando.",
+    SELLAR: "Sartén a fuego medio sin aceite y el burrito con el cierre hacia abajo, 1-2 min, y luego 1 min por cada lado: se dora y se queda cerrado.",
+    GUARDAR: "Para guardar: deja que se enfríen del todo y envuelve cada uno en papel de aluminio (o film). Los de los 3 primeros días a la nevera; el resto, al congelador. Aguantan un par de meses congelados.",
+    RECALENTAR: "Recalentar: quita el aluminio, envuélvelo en papel de cocina húmedo y al micro 3-4 min desde la nevera (7-8 desde el congelador), dándole la vuelta a mitad. Luego 2 min en la sartén o en la air fryer para que cruja."
+  };
+  PLATOS.forEach(function (p) { if (p.burrito) p.pasos = p.pasos.map(function (x) { return C[x] || x; }); });
+})();
+var BURRITOS = ["burrito_butter", "burrito_ternera", "burrito_pavo", "burrito_cerdo"];
