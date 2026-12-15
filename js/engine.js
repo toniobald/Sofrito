@@ -630,6 +630,9 @@ function ajustarHidratos(m, dia) {
     var noche = dia.t === "n";
     /* Noche: la cena de las 03:00 es la ligera, el aceite va a la comida de las 20:00 */
     var topeC = m.comida.ref.fake ? 10 : noche ? 30 : 20, topeN = m.cena.ref.fake || noche ? 10 : 20;
+    /* Los platos sin aceite (burritos…) no reciben ni una gota */
+    if (m.comida.ref.sinAceite) topeC = 0;
+    if (m.cena.ref.sinAceite) topeN = 0;
     for (var g = 0; g < 8 && grasa() < cfg.grasa - 4; g++) {
       var sig = noche ? (ac[1] < topeC ? ac : an) : sumaMacros(m.comida.items).f <= sumaMacros(m.cena.items).f ? ac : an;
       function tope(x) { return x === ac ? topeC : topeN; }
@@ -1034,6 +1037,8 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     /* Todos los platos que quedan llevan su mando de aceite; el de antes del gym, con poco (grasa = digestión lenta) */
     var r = [];
     platos.forEach(function (k) {
+      /* Platos que no llevan aceite (burritos…): su grasa la ponen sus ingredientes; el resto del día compensa */
+      if (m[k].ref && m[k].ref.sinAceite) return;
       var it = null; m[k].items.forEach(function (x) { if (x[0] === "aceite" && !x[3]) it = x; });
       if (!it) { it = ["aceite", 0, "x"]; var items = m[k].items, n = items.filter(function (x) { return !x[3]; }).length; items.splice(n, 0, it); }
       r.push({ it: it, k: k });

@@ -202,6 +202,7 @@ var ALIMENTOS_MAS = {
   feta: { n: "Queso feta", sec: "huevos", u: "g", est: "envase", m: { k: 265, p: 14, c: 4, f: 21 }, syn: ["feta"], extra: true },
   parmesano: { n: "Parmesano", sec: "huevos", u: "g", est: "envase", m: { k: 400, p: 33, c: 0, f: 29 }, syn: ["parmesano"], extra: true },
   mozzarella_fresca: { n: "Mozzarella fresca", sec: "huevos", u: "g", est: "envase", m: { k: 250, p: 18, c: 1, f: 19 }, syn: ["mozzarella fresca", "burrata"], extra: true },
+  queso_crema_l: { n: "Queso crema light", sec: "huevos", u: "g", est: "envase", m: { k: 155, p: 7.4, c: 4.6, f: 11.5 }, syn: ["queso crema light", "philadelphia light", "queso de untar light"], extra: true },
   mantequilla: { n: "Mantequilla", sec: "huevos", u: "g", est: "envase", m: { k: 740, p: 0.7, c: 0.6, f: 82 }, syn: ["mantequilla"], extra: true },
   pan_barra: { n: "Pan blanco (barra)", sec: "pan", u: "g", est: "envase", m: { k: 270, p: 9, c: 55, f: 1.5 }, syn: ["barra de pan", "pan blanco", "baguette", "bocadillo", "bocata"], extra: true },
   pan_molde: { n: "Pan de molde", sec: "pan", u: "g", est: "envase", m: { k: 250, p: 10, c: 42, f: 4.5 }, syn: ["pan de molde", "pan bimbo"], extra: true },
