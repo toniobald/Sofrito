@@ -124,6 +124,7 @@ function vHoy() {
   var od = cd.objDia;
   h += '<div class="hero-mac">' + hm("Prot", co.p, S.cfg.prot, true) + hm("kcal", co.k, S.cfg.kcal) + hm("HC", co.c, od ? od.c : hc) + hm("Grasa", co.f, od ? od.f : S.cfg.grasa) + "</div>";
   if (od && od.al) h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Hoy llevas <b>' + num(od.al / 7) + " g de alcohol</b> (" + num(od.al) + " kcal): he bajado el hidrato y la grasa para que cuadren tus kcal. La proteína, igual.</p>";
+  if (od && od.ajusteF && !od.sobraF) h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Hoy la comida trae <b>' + Math.abs(od.ajusteF) + " g de grasa " + (od.ajusteF < 0 ? "menos" : "más") + "</b> (sin aceite): ese hueco lo " + (od.ajusteF < 0 ? "pone" : "quita") + " el hidrato (" + od.c + " g en el día), y las kcal siguen en " + num(S.cfg.kcal) + ".</p>";
   if (od && od.sobraF) h += '<p class="peq" style="margin:12px 0 0;opacity:.92">Lo comido ya lleva <b>' + od.sobraF + " g de grasa de más</b>: lo que queda va con menos hidrato (" + od.c + " g en el día) para que las kcal sigan en " + num(S.cfg.kcal) + ".</p>";
   if (cd.pendiente) h += '<p class="peq" style="margin:12px 0 0;opacity:.85">Hay una comida de fuera sin calcular. Hasta entonces, sus macros no cuentan.</p>';
   else if (cd.lista.some(function (x) { return x.ext && x.ext.mac; }) && t.p < S.cfg.prot - 15)
@@ -866,6 +867,7 @@ function vAjustes() {
     campoNum("Grasa", (c.kcal ? "Guías: 20–35 % de las kcal = " + Math.round(0.2 * c.kcal / 9) + "–" + Math.round(0.35 * c.kcal / 9) + " g" : "Orientativo 70-90 g") + porKg(c.grasa), "grasa", c.grasa, "g") +
     '<div class="campo"><label>Hidratos<small>(kcal − 4×prot − 9×grasa) ÷ 4' + (kg && hc != null ? " · " + num(hc / kg, 1) + " g/kg (fuerza: 3–7 g/kg)" : "") + '</small></label><b class="num">' + (hc == null ? "pendiente" : hc + " g") + "</b></div>" +
     campoSw("Ajustar raciones al objetivo", "Aceite para la grasa; arroz, pasta, patata… para las kcal", "ajusteHC", c.ajusteHC) +
+    campoSw("Cocino con aceite", "Apagado: solo spray (2 g por plato, contado). La grasa sale de la comida y lo que falte lo pone el hidrato", "aceite", c.aceite !== false) +
     campoSw("Menú sencillo", "Comida y cena: proteína + hidrato + verdura de lo que has comprado, con sus gramos y cómo hacerlo. Apagado: recetas completas", "sencillo", c.sencillo) +
     '<div class="campo"><label>Tu pan<small>El que compras para las tostadas</small></label>' + selCfg("pan", [["pan", "Integral"], ["pan_centeno", "De centeno"], ["pan_molde", "De molde"], ["pan_barra", "Blanco (barra)"]], c.pan || "pan", "str") + "</div>" +
     campoNum("Peso de tu rebanada", "Pesa una: las recetas van en rebanadas", "rebanada", c.rebanada || 30, "g") +

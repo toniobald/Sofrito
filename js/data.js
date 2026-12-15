@@ -206,6 +206,7 @@ var ALIMENTOS_MAS = {
   mozzarella_fresca: { n: "Mozzarella fresca", sec: "huevos", u: "g", est: "envase", m: { k: 250, p: 18, c: 1, f: 19 }, syn: ["mozzarella fresca", "burrata"], extra: true },
   queso_crema_l: { n: "Queso crema light", sec: "huevos", u: "g", est: "envase", m: { k: 155, p: 7.4, c: 4.6, f: 11.5 }, syn: ["queso crema light", "philadelphia light", "queso de untar light"], extra: true },
   salsa_bbq: { n: "Salsa barbacoa", sec: "desp", u: "g", est: "envase", m: { k: 172, p: 0.8, c: 40.8, f: 0.6 }, syn: ["salsa barbacoa", "barbacoa"], extra: true },
+  spray:      { n: "Aceite en spray (unas pulverizaciones)", sec: "desp", u: "g", est: "envase", m: { k: 900, p: 0, c: 0, f: 100 }, syn: ["spray", "aceite en spray"], extra: true },
   mantequilla: { n: "Mantequilla", sec: "huevos", u: "g", est: "envase", m: { k: 740, p: 0.7, c: 0.6, f: 82 }, syn: ["mantequilla"], extra: true },
   pan_barra: { n: "Pan blanco (barra)", sec: "pan", u: "g", est: "envase", m: { k: 270, p: 9, c: 55, f: 1.5 }, syn: ["barra de pan", "pan blanco", "baguette", "bocadillo", "bocata"], extra: true },
   pan_molde: { n: "Pan de molde", sec: "pan", u: "g", est: "envase", m: { k: 250, p: 10, c: 42, f: 4.5 }, syn: ["pan de molde", "pan bimbo"], extra: true },
