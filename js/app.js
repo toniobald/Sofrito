@@ -324,6 +324,7 @@ function tarjetaComida(L, i, x, dia, abierta, clave) {
     h += '<div class="acciones"><button class="btn sec"' + attrs({ a: "receta", l: L, i: i, k: x.key }) + ">" + I.libro + "Receta</button>" +
       '<button class="btn sec"' + attrs({ a: "cambiar", l: L, i: i, k: x.key }) + ">" + I.cambiar + "Cambiar</button>" +
       '<button class="btn sec"' + attrs({ a: "otra", l: L, i: i, k: x.key }) + ">" + I.cambiar + (p.otra ? "Ajustar lo mío" : "Me hago otra cosa") + "</button>" +
+      '<button class="btn sec"' + attrs({ a: "postre", l: L, i: i, k: x.key }) + ">" + I.libro + "Añadir postre</button>" +
       '<button class="btn sec"' + attrs({ a: "fuera", l: L, i: i, k: x.key }) + ">" + I.fuera + "No la cocino yo</button></div>";
   }
   h += "</div></div></div>";
@@ -369,6 +370,7 @@ function sencilloHTML(L, i, x) {
   h += fila("p", "Proteína", A.p, p.el.p) + fila("c", "Hidrato", A.c, conC ? p.el.c : null) + fila("v", "Verdura", A.v, p.el.v, true);
   if (p.el.c && !conC) h += '<p class="peq mut" style="margin:6px 0 0">Hoy este plato va sin hidrato: el del día ya lo has comido antes.</p>';
   h += '<div class="acciones"><button class="btn sec"' + attrs({ a: "otra", l: L, i: i, k: x.key }) + ">" + I.cambiar + "Me hago otra cosa</button>" +
+    '<button class="btn sec"' + attrs({ a: "postre", l: L, i: i, k: x.key }) + ">" + I.libro + "Añadir postre</button>" +
     '<button class="btn sec"' + attrs({ a: "fuera", l: L, i: i, k: x.key }) + ">" + I.fuera + "No la cocino yo</button></div>";
   return h;
 }
@@ -1209,6 +1211,20 @@ function frutasChips(l) {
       return '<button class="chip' + (fr.indexOf(id) >= 0 ? " on" : "") + '"' + attrs({ a: "fc-fruta", l: l, id: id }) + ">" + esc(nombreSimple(id).replace(/ \(.*\)/, "")) + "</button>";
     }).join("") + "</div></div>";
 }
+/* Postres caseros: los pones tú el día que los haces; el resto del día se recalcula */
+function hojaPostre(l, i, k) {
+  var d = S.semanas[l].dias[i], ya = (d.postres || {})[k];
+  var ids = Object.keys(ALIMENTOS).filter(function (x) { return ALIMENTOS[x].postre; });
+  var h = "<h2>Añadir <em>postre</em></h2><p class='sub'>Solo cuando lo hayas hecho. Lo sumo a esta comida y ajusto lo que queda del día.</p>";
+  h += ids.map(function (id) {
+    var a = alimento(id), m = a.m;
+    return '<div class="caja" style="margin-top:12px"><b>' + esc(a.n) + "</b><p class='peq mut' style='margin:4px 0 8px'>Por trozo (¼): " + num(m.k) + " kcal · P " + num(m.p) + " · HC " + num(m.c) + " · G " + num(m.f) + "</p>" +
+      '<div class="fila">' + [1, 2].map(function (q) { return '<button class="chip' + (ya && ya.id === id && ya.q === q ? " on" : "") + '"' + attrs({ a: "postre-pon", l: l, i: i, k: k, id: id, q: q }) + ">" + q + (q > 1 ? " trozos" : " trozo") + "</button>"; }).join("") + "</div>" +
+      (a.receta ? '<ol class="pasos" style="margin-top:10px">' + a.receta.map(function (p) { return "<li>" + esc(p) + "</li>"; }).join("") + "</ol>" : "") + "</div>";
+  }).join("");
+  if (ya) h += '<button class="btn sec ancho mt"' + attrs({ a: "postre-quita", l: l, i: i, k: k }) + ">Quitar el postre</button>";
+  abrirHoja(h);
+}
 function hojaSustituto(l, id) {
   var a0 = alimento(id), propios = S.cfg.propios || {};
   var ids = Object.keys(ALIMENTOS).concat(Object.keys(propios)).filter(function (x) { return x !== id && !alimento(x).desp; });
@@ -1570,6 +1586,12 @@ var ACC = {
     else { FX.s("check"); toast("Hecho. Bien llevado."); }
   },
   fuera: function (e) { UI.fuFoto = null; hojaFuera(e.l, +e.i, e.k); return false; },
+  postre: function (e) { hojaPostre(e.l, +e.i, e.k); return false; },
+  "postre-pon": function (e) {
+    var d = S.semanas[e.l].dias[+e.i]; d.postres = d.postres || {}; d.postres[e.k] = { id: e.id, q: +e.q };
+    guardar(); cerrarHoja(true); FX.s("check"); toast("Postre añadido: " + nombreSimple(e.id).replace(/ \(.*\)/, "").toLowerCase());
+  },
+  "postre-quita": function (e) { var d = S.semanas[e.l].dias[+e.i]; if (d.postres) delete d.postres[e.k]; guardar(); cerrarHoja(true); FX.s("cambio"); toast("Postre quitado"); },
   "fuera-quitar": function (e) { marcarFuera(e.l, +e.i, e.k, false); guardar(); cerrarHoja(true); FX.s("tap"); toast("Vuelve tu plato de siempre"); },
   "fuera-rapido": function (e) {
     var f = e.k === "desayuno" || e.k === "post" ? 0.6 : 1, base = RAPIDO[+e.n];

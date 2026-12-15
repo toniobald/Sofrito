@@ -333,6 +333,9 @@ function comidasDia(lunes, i) {
   /* Si lo que te hiciste daba menos proteína que el plan (p. ej. pre-entreno ligero), la diferencia va a la comida siguiente */
   for (var km in otra) { var mv = otra[km] && otra[km].mover; if (mv && m[mv.a] && !dia.hecho[mv.a]) sumarProteina(m[mv.a], mv.p); }
   if (S.cfg.postre && !otra.cena) m.cena.items.push(["skyr", 150, "x", "postre"]);
+  /* Postre que has decidido tú (la tarta de queso…): se suma a esa comida y el resto del día se ajusta */
+  var tusPost = dia.postres || {};
+  for (var kpo in tusPost) if (m[kpo] && !dia.hecho[kpo] && !dia.fuera[kpo] && tusPost[kpo]) m[kpo].items.push([tusPost[kpo].id, tusPost[kpo].q, "x", "postre"]);
   /* Tres comidas: fuera el post-entreno, y su proteína se reparte en las demás */
   if (P.keys.indexOf("post") < 0) {
     var pPost = sumaMacros(m.post.items).p;
