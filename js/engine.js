@@ -374,7 +374,7 @@ function comidasDia(lunes, i) {
   if (delta && S.cfg.ajusteHC && S.cfg.kcal) compensar(m, dia, delta);
   /* Menú sencillo: comida y cena = proteína + hidrato + verdura de lo que tienes, con los gramos que tocaban */
   if (S.cfg.sencillo) ["comida", "cena"].forEach(function (k) {
-    if (m[k] && !otra[k] && !dia.hecho[k] && !dia.fuera[k]) platoSencillo(m[k], lunes, i, k, dia, h);
+    if (m[k] && !otra[k] && !dia.hecho[k] && !dia.fuera[k] && !(dia.receta && dia.receta[k])) platoSencillo(m[k], lunes, i, k, dia, h);
   });
 
   /* Tu pan: las recetas cuentan en rebanadas de 30 g de pan integral; se pasan a las tuyas (mismo número de rebanadas) */
@@ -1390,6 +1390,8 @@ function aplicarCambios(meal, cambio) {
     var c = cambio[it[0]];
     if (!c) return true;
     if (c === "-") { if (it[2] === "p" || it[2] === "c") { falta.push(it[0]); return true; } return false; }
+    /* Recetas cuya base no admite cambio (la pizza de pollo no sale con pavo en lonchas): falta, como si no lo hubieras cogido */
+    if (meal.ref && meal.ref.fijo && meal.ref.fijo.indexOf(it[0]) >= 0) { falta.push(it[0]); return true; }
     var q = cantidadEquivalente(it[0], c, it[1], it[2]);
     it[0] = c; it[1] = q; if (subs.indexOf(c) < 0 && it[3] !== "postre") subs.push(c);
     return true;
