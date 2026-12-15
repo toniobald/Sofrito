@@ -894,7 +894,14 @@ var DESAYUNOS = [
   { id: "porridge", n: "Porridge de avena con whey y skyr", peso: 1,
     ing: [["avena", 60, "c"], ["whey", 30, "p"], ["skyr", 100, "p"], ["fruta", 1, "x"]],
     esp: ["canela"],
-    pasos: ["En un bol grande: la avena con 200 ml de agua o leche y una pizca de canela.", "Al micro 2 min, remueve y 1 min más (vigila que no se salga).", "Deja templar 1 min y mezcla la proteína en polvo. Si la echas muy caliente, hace grumos.", "Encima, el skyr y la fruta troceada."] }
+    pasos: ["En un bol grande: la avena con 200 ml de agua o leche y una pizca de canela.", "Al micro 2 min, remueve y 1 min más (vigila que no se salga).", "Deja templar 1 min y mezcla la proteína en polvo. Si la echas muy caliente, hace grumos.", "Encima, el skyr y la fruta troceada."] },
+  { id: "bizcocho_avena_micro", n: "Bizcocho de avena, plátano y whey al micro", peso: 1,
+    ing: [["avena", 40, "c"], ["whey", 30, "p"], ["platano", 1, "x"], ["leche_entera", 80, "x"], ["miel", 15, "x"], ["chocolate", 10, "x"]],
+    pasos: ["Bate la avena, medio plátano, la leche, la proteína (mejor de vainilla), la miel y 1 cucharadita de polvo de hornear.",
+      "Echa la mezcla en un cuenco grande: tiene que sobrar espacio, porque va a subir en el microondas.",
+      "Corta en rodajas la otra mitad del plátano y ponla por encima.",
+      "Trocea el chocolate y repártelo por encima.",
+      "Microondas 2 minutos. Vigílalo para que no se salga del cuenco."] }
 ];
 
 /* Post-entreno (o merienda los días sin gym) */
