@@ -286,6 +286,14 @@ var ALIMENTOS_MAS = {
       "Pon la pasta de cacahuete a cucharadas y haz remolinos con un cuchillo.",
       "Horno a 180 °C, 18–22 min. Deja que enfríe antes de cortar.",
       "La miel, por encima al servir (sin hornear)."] },
+  brownie_boniato: { n: "Brownie de boniato", sec: "huevos", u: "ud", ul: ["trozo", "trozos"], est: "envase", m: { k: 129, p: 4.4, c: 20.4, f: 3.4 }, syn: ["brownie de boniato", "brownie de batata", "brownie boniato"], extra: true, postre: true,
+    receta: ["Ingredientes (8 trozos): 350 g de boniato, 3 huevos M, 20 g de cacao puro en polvo, 45 g de harina, 60 g de miel y 20 g de chocolate 70 %. Es sobre todo hidrato: va bien en el desayuno o 1–2 h antes de entrenar.",
+      "Cuece el boniato (al vapor, en el micro o asado) hasta que esté blando. Pélalo y deja que temple.",
+      "Tritura el boniato con los huevos y la miel hasta que quede una crema lisa.",
+      "Añade el cacao y la harina y mezcla sin batir de más.",
+      "Trocea el chocolate y mételo en la masa (deja unos trozos para ponerlos encima).",
+      "Molde con papel de horno. Horno a 180 °C, 25–30 min, hasta que al pinchar salga casi limpio.",
+      "Deja que enfríe del todo antes de cortar en 8: en caliente se rompe."] },
   /* Cerveza: por tercio o lata de 33 cl (una caña ≈ 0,6). «al» = gramos de alcohol (7 kcal/g, aparte del hidrato).
      Datos de la tienda oficial de Mahou San Miguel, por 100 ml × 3,3 */
   mahou_clasica: { n: "Mahou Clásica (tercio o lata)", sec: "latas", u: "ud", ul: ["tercio", "tercios"], est: "envase", m: { k: 139, p: 1, c: 11.2, f: 0 }, al: 12.5, syn: ["mahou clasica", "mahou"], extra: true },
