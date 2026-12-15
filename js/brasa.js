@@ -196,6 +196,8 @@ var BRASA = (function () {
       dice: function (c) { return ["Es tarde", c.sig && c.sig.key === "cena" ? "Si aún no has cenado, algo ligero: el plato con menos hidrato o un skyr. Mejor dormir bien que cuadrar números." : "Lo que no hayas comido hoy, déjalo. Mañana el plan empieza de cero."]; } },
 
     /* — Patrones de la semana: lo que se repite — */
+    { id: "peso-ajuste", p: 59, cara: "avisa", cuando: function () { var tp = tendenciaPeso(); return tp && tp.propone; },
+      dice: function () { var tp = tendenciaPeso(); return [tp.propone < 0 ? "El peso lleva dos semanas parado" : "Estás bajando muy rápido", textoPeso(tp) + " Ábreme y te lo cambio con un toque."]; } },
     { id: "salta-patron", p: 58, cara: "avisa", cuando: function (c) { return c.masSaltada && c.saltos[c.masSaltada] >= 3 && c.con7.length >= 4; },
       dice: function (c) { var k = c.masSaltada, n = c.saltos[k]; return [SLOT_C[k] + " se te escapa", "Te has saltado " + SLOT[k] + " " + veces(n) + " en la última semana. " + (k === "desayuno" ? "Si es por falta de tiempo, cambia a un desayuno rápido en Semana." : k === "post" ? "Si es por la hora, muévela en Ajustes › Horarios; si es por el plato, cámbialo por un batido." : "Si es por el plato, cámbialo en Semana; si es por el horario, ajústalo en Ajustes.")]; } },
     { id: "fuera-mucho", p: 56, cara: "avisa", cuando: function (c) { return c.fuera7 >= 3; },
@@ -334,6 +336,13 @@ var BRASA = (function () {
       var ult = chat.lastElementChild; if (ult) ult.scrollIntoView({ block: "nearest", behavior: "smooth" });
     }
     /* «Me hago tal cosa» con IA: entiende marcas y cosas que la app no trae; si falla, el cálculo local */
+    if (RE_APUNTA.test(norm(texto)) && r.id !== "apunta" && typeof IA !== "undefined" && IA.activa()) {
+      IA.extraer(texto, catalogo()).then(function (o) {
+        var res = propuestaApunta(leer(), norm(texto), desdeIA(o));
+        mostrar(res ? Object.assign(res, { ia: true }) : r);
+      }, function () { mostrar(r); });
+      return;
+    }
     if (quiereOtra(norm(texto)) && (r.id === "otra" || r.id === "nada") && typeof IA !== "undefined" && IA.activa()) {
       IA.extraer(texto, catalogo()).then(function (o) {
         var res = propuestaOtra(leer(), norm(texto), desdeIA(o));
@@ -462,7 +471,71 @@ var BRASA = (function () {
     return r.join("; ");
   }
 
+  /* ---------- «Apúntame…» / «me he comido…»: lo que comiste de verdad, apuntado en su comida ---------- */
+  var APUNTE = null;
+  var RE_APUNTA = /^(?!no\b).*\b(apunta(me|lo|la)?|anota(me|lo|la)?|registra(me|lo)?|me (he )?(comido|tomado|bebido|zampado|metido|cenado|desayunado)|(he|ya) (comido|cenado|desayunado|merendado|tomado|bebido)|me (comi|tome|bebi)|cene|desayune|merende|al final (he|me))\b/;
+  /* Raciones de envase típicas, para «un kéfir», «medio bote de kéfir», «un skyr» */
+  var ENVASE = { kefir: 500, skyr: 150, yogur: 125, batido: 500, leche: 250, leche_entera: 250, alpro_cereza: 150 };
+  function rolDe(id) {
+    var a = alimento(id), m = macros(id, 1), k = m.k || 1;
+    if (a.sec === "verdura") return "v";
+    if (m.p * 4 / k >= 0.3) return "p";
+    if (m.c * 4 / k >= 0.5 && a.sec !== "fruta") return "c";
+    return "x";
+  }
+  function propuestaApunta(c, q, ext) {
+    if (!c.cd || !ext.ids.length) return null;
+    var d = diaActivo(), L = lunesDe(d), i = idxDia(d), claves = c.cd.lista.map(function (x) { return x.key; });
+    var postre = /\b(de postre|postre|ademas|tambien|encima|extra)\b/.test(q);
+    var k = ext.comida || slotDe(q);
+    if (k && claves.indexOf(k) < 0) k = null;
+    if (!k) {
+      var hechas = c.cd.lista.filter(function (x) { return x.hecho; });
+      k = postre && hechas.length ? hechas[hechas.length - 1].key : c.atrasadas.length ? c.atrasadas[0].key : c.sig ? c.sig.key : claves[claves.length - 1];
+    }
+    var x0 = null; c.cd.lista.forEach(function (y) { if (y.key === k) x0 = y; });
+    if (x0 && x0.hecho) postre = true;
+    var antes = S.cfg.propios; S.cfg.propios = Object.assign({}, antes || {}, ext.propios || {});
+    var items = [], faltan = [], medio = /\b(medio|media|mitad)\b/.test(q);
+    ext.ids.forEach(function (id) {
+      var a = alimento(id), n = ext.fijos[id];
+      if (n == null) {
+        if (a.u === "ud") n = medio ? 0.5 : 1;
+        else if (ENVASE[id]) n = medio ? ENVASE[id] / 2 : ENVASE[id];
+      }
+      if (n == null) { faltan.push(corto(id)); return; }
+      items.push([id, n, rolDe(id)]);
+    });
+    if (faltan.length) { S.cfg.propios = antes; return { cara: "atenta", t: "¿Cuánto " + (faltan.length > 1 ? "de cada cosa" : "") + "? Dímelo con gramos, así lo apunto bien: «apúntame 150 g de " + esc(faltan[0]) + "»." }; }
+    var m = sumaMacros(items);
+    var txt = items.map(function (it) { return "<b>" + llevaUno(it) + "</b>"; });
+    S.cfg.propios = antes;
+    APUNTE = { l: L, i: i, k: k, items: items, postre: postre, propios: ext.propios || {} };
+    var nombre = { desayuno: "desayuno", post: "post-entreno", comida: "comida", cena: "merienda-cena" }[k];
+    var t = (postre ? "Lo sumo a tu <b>" + nombre + "</b>" : "Apunto como tu <b>" + nombre + "</b> (" + esc(x0 ? x0.hora : "") + ")") + ": " + lista(txt) + ".";
+    t += "<br>" + Math.round(m.k) + " kcal · P " + Math.round(m.p) + " · HC " + Math.round(m.c) + " · G " + Math.round(m.f) + ".";
+    t += postre ? " El resto del día se reajusta para que cuadre." : " La marco como hecha y lo que queda del día se reajusta solo.";
+    if (ext.notas) t += "<br><small>" + ext.notas + "</small>";
+    t += '<div class="fila b-acc"><button class="btn peq" data-a="apunta-chat">Apuntar</button><button class="btn sec peq" data-a="apunta-cambia">Es otra comida</button></div>';
+    return { cara: "feliz", t: t, chips: ["¿Cuánta proteína me falta?", "¿Qué me toca ahora?"] };
+  }
+
+  function respuestaPeso(tp, pre) {
+    var t = (pre || "") + (tp ? textoPeso(tp) : "Aún no tengo ningún peso tuyo. Dímelo así: «peso 96,4».");
+    if (tp && tp.propone) t += '<div class="fila b-acc"><button class="btn peq"' + attrs({ a: "kcal-ajusta", d: tp.propone }) + ">" + (tp.propone > 0 ? "Subir" : "Bajar") + " 100 kcal</button></div>";
+    return { cara: tp && tp.propone ? "avisa" : "atenta", t: t, chips: ["¿Cuánta proteína me falta?", "¿Cómo voy esta semana?"] };
+  }
   var INTENCIONES = [
+    { id: "peso-apunta", si: /\b(peso|pesado|pesao|pesando|bascula)\b\D{0,14}\d{2,3}([.,]\d+)?/, r: function (c, q) {
+      /* «97,2» llega como «97 2» (la coma se va al normalizar) */
+      var m = q.match(/\b(\d{2,3})(?:[ .](\d{1,2}))?\b/); if (!m) return null;
+      var kg = m[1] + (m[2] ? "." + m[2] : "");
+      if (!apuntarPeso(iso(diaActivo()), kg)) return null;
+      guardar();
+      return respuestaPeso(tendenciaPeso(), "Apuntado: <b>" + kg.replace(".", ",") + " kg</b> hoy. ");
+    } },
+    { id: "peso", si: /\b(peso|pesado|adelgaz\w*|bajando|bajo de peso|estancad\w*|bascula|kilos)\b/, r: function () { return respuestaPeso(tendenciaPeso()); } },
+    { id: "apunta", si: RE_APUNTA, r: function (c, q) { var a = alimentosEn(q); return a.ids.length ? propuestaApunta(c, q, { ids: a.ids, fijos: a.fijos }) : null; } },
     { id: "otra", si: RE_OTRA, r: function (c, q) { var a = alimentosEn(q); return propuestaOtra(c, q, { ids: a.ids, fijos: a.fijos }); } },
     { id: "saludo", si: /^(hola|buenas|hey|ey|que tal|buenos dias|buenas tardes|buenas noches)\b/, r: function (c) {
       var top = evaluar(c)[0];
@@ -645,5 +718,5 @@ var BRASA = (function () {
     return { cara: "atenta", id: "nada", t: "Eso no lo sé leer todavía. Pregúntame por tu día, la proteína, lo que te toca, mañana, la compra, la tanda, los tápers o cómo va tu semana.", chips: SUGE.slice(0, 4) };
   }
 
-  return { pendiente: function () { return PEND; }, contexto: contexto, enviar: enviar, responder: responder, sugerencias: SUGE, norm: norm, svg: svg, leer: leer, evaluar: evaluar, tarjeta: tarjeta, hoja: hoja, reglas: REGLAS, noche: noche, animo: animo, energia: energia };
+  return { pendiente: function () { return PEND; }, apunte: function () { return APUNTE; }, limpiaApunte: function () { APUNTE = null; }, contexto: contexto, enviar: enviar, responder: responder, sugerencias: SUGE, norm: norm, svg: svg, leer: leer, evaluar: evaluar, tarjeta: tarjeta, hoja: hoja, reglas: REGLAS, noche: noche, animo: animo, energia: energia };
 })();

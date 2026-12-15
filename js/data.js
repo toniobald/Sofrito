@@ -206,6 +206,7 @@ var ALIMENTOS_MAS = {
   mozzarella_fresca: { n: "Mozzarella fresca", sec: "huevos", u: "g", est: "envase", m: { k: 250, p: 18, c: 1, f: 19 }, syn: ["mozzarella fresca", "burrata"], extra: true },
   queso_crema_l: { n: "Queso crema light", sec: "huevos", u: "g", est: "envase", m: { k: 155, p: 7.4, c: 4.6, f: 11.5 }, syn: ["queso crema light", "philadelphia light", "queso de untar light"], extra: true },
   salsa_bbq: { n: "Salsa barbacoa", sec: "desp", u: "g", est: "envase", m: { k: 172, p: 0.8, c: 40.8, f: 0.6 }, syn: ["salsa barbacoa", "barbacoa"], extra: true },
+  spray:      { n: "Aceite en spray (unas pulverizaciones)", sec: "desp", u: "g", est: "envase", m: { k: 900, p: 0, c: 0, f: 100 }, syn: ["spray", "aceite en spray"], extra: true },
   mantequilla: { n: "Mantequilla", sec: "huevos", u: "g", est: "envase", m: { k: 740, p: 0.7, c: 0.6, f: 82 }, syn: ["mantequilla"], extra: true },
   pan_barra: { n: "Pan blanco (barra)", sec: "pan", u: "g", est: "envase", m: { k: 270, p: 9, c: 55, f: 1.5 }, syn: ["barra de pan", "pan blanco", "baguette", "bocadillo", "bocata"], extra: true },
   pan_molde: { n: "Pan de molde", sec: "pan", u: "g", est: "envase", m: { k: 250, p: 10, c: 42, f: 4.5 }, syn: ["pan de molde", "pan bimbo"], extra: true },
@@ -298,6 +299,11 @@ var ALIMENTOS_MAS = {
       "Trocea el chocolate y mételo en la masa (deja unos trozos para ponerlos encima).",
       "Molde con papel de horno. Horno a 180 °C, 25–30 min, hasta que al pinchar salga casi limpio.",
       "Deja que enfríe del todo antes de cortar en 8: en caliente se rompe."] },
+  yogur_cafe_chia: { n: "Yogur griego con café y chía", sec: "huevos", u: "ud", ul: ["bol", "boles"], est: "envase", m: { k: 229, p: 7, c: 12, f: 16 }, syn: ["yogur con cafe y chia", "yogur cafe chia", "postre de cafe"], extra: true, postre: true,
+    receta: ["Ingredientes (1 bol): 1 yogur griego (125 g), 1 cucharada de chía (~12 g), un chorrito de café (frío o templado) y miel al gusto (calculado con 1 cucharadita, 7 g).",
+      "Pon el yogur en un bol y añade la chía.",
+      "Agrega el café y la miel, y mezcla hasta que quede todo integrado.",
+      "A la nevera mínimo 30 min, para que la chía se hidrate. Puedes dejarlo hecho de la noche antes."] },
   /* Cerveza: por tercio o lata de 33 cl (una caña ≈ 0,6). «al» = gramos de alcohol (7 kcal/g, aparte del hidrato).
      Datos de la tienda oficial de Mahou San Miguel, por 100 ml × 3,3 */
   mahou_clasica: { n: "Mahou Clásica (tercio o lata)", sec: "latas", u: "ud", ul: ["tercio", "tercios"], est: "envase", m: { k: 139, p: 1, c: 11.2, f: 0 }, al: 12.5, syn: ["mahou clasica", "mahou"], extra: true },

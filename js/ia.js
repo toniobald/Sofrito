@@ -5,7 +5,7 @@
    - Tope diario dentro de la app para no agotar la cuota gratuita por un despiste. */
 
 var IA = (function () {
-  var KK = "lar-gemini", KM = "lar-gemini-modelo", KU = "lar-gemini-uso", TOPE = 60;
+  var KK = "lar-gemini", KM = "lar-gemini-modelo", KR = "lar-gemini-reserva", KU = "lar-gemini-uso", TOPE = 60;
   var BASE = "https://generativelanguage.googleapis.com/v1beta/";
 
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -33,17 +33,44 @@ var IA = (function () {
     cand.sort(function (a, b) { var va = parseFloat((a.match(/[\d.]+/) || ["0"])[0]), vb = parseFloat((b.match(/[\d.]+/) || ["0"])[0]); return vb - va; });
     return cand[0] || null;
   }
+  /* Reservas: si el modelo principal está saturado (503) o sin cuota (429), se prueba el siguiente.
+     Los «lite» van al final: contestan peor, pero casi nunca están llenos */
+  var RESERVA = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.0-flash", "gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash-lite"];
+  function reservas(modelos) {
+    var ok = modelos.filter(function (m) { return !m.supportedGenerationMethods || m.supportedGenerationMethods.indexOf("generateContent") >= 0; }).map(function (m) { return m.name.replace(/^models\//, ""); });
+    return RESERVA.filter(function (n) { return ok.indexOf(n) >= 0; });
+  }
+  function cola() {
+    var r = []; try { r = JSON.parse(ls(KR) || "[]"); } catch (e) {}
+    if (!r.length) r = RESERVA;
+    return [modelo()].concat(r.filter(function (n) { return n !== modelo(); }));
+  }
+  var saturado = function (e) { return e && (e.status === 503 || e.status === 429 || e.status === 500 || e.status === 0 || e.status === 404); };
+  /* Prueba modelo a modelo hasta que uno conteste; espera un momento entre intentos */
+  function generar(cuerpo) {
+    var lista = cola(), i = 0, ultimo = null;
+    function uno() {
+      if (i >= lista.length) { var x = new Error("saturado"); x.status = ultimo && ultimo.status; x.detalle = ultimo && ultimo.message; throw x; }
+      var m = lista[i++];
+      return pedir("models/" + m + ":generateContent", clave(), cuerpo).catch(function (e) {
+        ultimo = e;
+        if (!saturado(e)) throw e;
+        return new Promise(function (ok) { setTimeout(ok, i === 1 ? 600 : 300); }).then(uno);
+      });
+    }
+    return Promise.resolve().then(uno);
+  }
   function conectar(k) {
     k = String(k || "").trim();
     if (!k) return Promise.reject(new Error("Pega la clave de Gemini."));
     return pedir("models?pageSize=200", k).then(function (j) {
       var m = elegir(j.models || []);
       if (!m) throw new Error("Tu clave no tiene ningún modelo Flash disponible.");
-      ls(KK, k); ls(KM, m);
+      ls(KK, k); ls(KM, m); ls(KR, JSON.stringify(reservas(j.models || [])));
       return m;
     }, function (e) { throw new Error(e.status === 400 || e.status === 403 ? "Esa clave no funciona. Cópiala otra vez de Google AI Studio." : e.message); });
   }
-  function quitar() { ls(KK, null); ls(KM, null); }
+  function quitar() { ls(KK, null); ls(KM, null); ls(KR, null); }
 
   /* La biblia en forma de instrucciones: cómo leer los datos y cómo hablar */
   var REGLAS = [
@@ -58,7 +85,9 @@ var IA = (function () {
     "- Si se salta una comida, no hay que meterla entera en la siguiente: basta con recuperar la proteína (skyr 150 g = 16 g; batido de whey = 25 g).",
     "- Una comida de fuera sin calcular no cuenta en los números: pídele que la registre en Hoy (No la cocino yo) para que el día se reajuste.",
     "- Un día puntual por encima de kcal no estropea la semana: al día siguiente, plan normal, sin compensar pasando hambre.",
-    "- Turno de noche: la comida fuerte es antes de entrar y la de madrugada, ligera. Después de la última noche, dormir sin culpa.",
+    "- Turno de noche: la comida fuerte es antes de entrar y la de madrugada, ligera (unos 40 g de proteína y poco hidrato). Después de la última noche, dormir sin culpa.",
+    "- Cocina con aceite en spray: no propongas añadir aceite ni frutos secos para cuadrar la grasa. Si falta grasa, huevo entero o crema de cacahuete; si no, que la compense el hidrato.",
+    "- Si dice que ha comido algo, dile que lo escriba así para que la app lo apunte sola: «apúntame 200 g de pollo y 80 g de arroz en la cena». Su peso: «peso 96,4».",
     "- Los tápers en nevera duran 3 días; a partir del cuarto, mejor tirarlos.",
     "- La proteína es la prioridad del plan; el hidrato se ajusta según si entrena o no.",
     "No das consejo médico: ante síntomas, enfermedades, medicación o trastornos de la conducta alimentaria, recomienda con tacto hablar con un profesional.",
@@ -73,7 +102,7 @@ var IA = (function () {
     var contents = hist.slice(-8).concat([{ role: "user", parts: [{ text: texto }] }]);
     var cuerpo = { systemInstruction: { parts: [{ text: REGLAS + "\n\nDATOS DE AHORA MISMO:\n" + contexto }] }, contents: contents };
     sumaUso();
-    return pedir("models/" + modelo() + ":generateContent", clave(), cuerpo).then(function (j) {
+    return generar(cuerpo).then(function (j) {
       var c = j.candidates && j.candidates[0], partes = (c && c.content && c.content.parts) || [];
       var t = partes.filter(function (p) { return p.text && !p.thought; }).map(function (p) { return p.text; }).join("").trim();
       if (!t) throw new Error("vacía");
@@ -106,7 +135,7 @@ var IA = (function () {
         required: ["ingredientes"] } }
     };
     sumaUso();
-    return pedir("models/" + modelo() + ":generateContent", clave(), cuerpo).then(function (j) {
+    return generar(cuerpo).then(function (j) {
       var c = j.candidates && j.candidates[0], partes = (c && c.content && c.content.parts) || [];
       var t = partes.filter(function (p) { return p.text && !p.thought; }).map(function (p) { return p.text; }).join("").trim();
       var o = JSON.parse(t.replace(/^```(json)?|```$/g, ""));
