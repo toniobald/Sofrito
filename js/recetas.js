@@ -730,10 +730,10 @@ var PLATOS = [
       "Deja reposar 2 min y córtala en porciones. La ensalada, al lado, con el aceite que te marque."],
     truco: "El secreto es la base fina y el primer horneado sin nada: si le pones el tomate desde el principio, el pollo suelta agua y queda una masa blanda. Si quieres más sabor a pizza, unas gotas de tabasco o guindilla en el tomate." },
 
-  { id: "burrito_butter", n: "Burritos de butter chicken", cat: "pollo", co: "India", fake: true, fijo: ["pollo"], sinAceite: true, min: 45, batch: true, taper: true,
-    ing: [["pollo", 135, "p"], ["tortilla", 1, "x"], ["arroz_vasito", 0.6, "c"], ["mozzarella", 40, "x"], ["yogur", 20, "x"], ["tomate_tr", 65, "x"], ["cebolla", 25, "v"], ["queso_crema_l", 10, "x"], ["mantequilla", 3, "x"]],
+  { id: "burrito_butter", n: "Burritos de butter chicken", cat: "pollo", co: "India", fake: true, fijo: ["pollo"], sinAceite: true, racion: true, min: 45, batch: true, taper: true,
+    ing: [["pollo", 133, "p"], ["tortilla", 1, "x"], ["arroz_vasito", 0.6, "c"], ["mozzarella", 40, "x"], ["yogur", 20, "x"], ["tomate_tr", 67, "x"], ["cebolla", 20, "v"], ["queso_crema_l", 10, "x"], ["mantequilla", 3, "x"]],
     esp: ["pimenton", "comino", "garam", "curcuma", "ajo", "jengibre", "limon_r"],
-    pasos: ["Los pasos son la tanda del vídeo (6 burritos). Las cantidades de arriba son las de tu burrito de hoy: si te marca más pollo que lo que sale por burrito, rellénalo más o cómete el resto aparte.",
+    pasos: ["Salen 6 burritos iguales. Los pasos son para la tanda entera; las cantidades de arriba son las de un burrito (la sexta parte). Se come uno tal cual y el resto del día se ajusta alrededor.",
       "Adobo: 800 g de pechuga en dados con 120 g de yogur griego 0 %, 1 cdta de pimentón, 1 de comino, 1½ de garam masala, ½ de cúrcuma, 1½ de sal, 2 cdtas de ajo machacado, 2 de jengibre rallado y el zumo de 1 limón. Mezcla bien y a la nevera el máximo que puedas (mejor toda la noche).",
       "Pollo: sartén grande a fuego fuerte, sin aceite. Dóralo por tandas, que no se amontone, 6-8 min hasta que esté hecho. Sácalo.",
       "Salsa, en la misma sartén: 20 g de mantequilla light y 1 cebolla mediana en tiras, 5 min a fuego medio hasta que esté blanda. Añade las mismas especias que al pollo, 2 cdtas de ajo y 2 de jengibre, y 30 g de tomate concentrado: 1 min removiendo.",
