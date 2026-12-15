@@ -847,13 +847,29 @@ function bloqueSueno() {
 }
 function grupo(titulo, contenido, abierto, extra) { return '<details class="aj"' + (abierto ? " open" : "") + "><summary>" + titulo + (extra || "") + '</summary><div class="in">' + contenido + "</div></details>"; }
 
+/* El peso en una frase: media, ritmo y qué hacer */
+function textoPeso(tp) {
+  var t = "Último: <b>" + num(tp.ultimo, 1) + " kg</b> (" + fechaCorta(tp.fecha) + ")";
+  if (tp.media7) t += " · media de 7 días: <b>" + num(tp.media7, 1) + " kg</b>";
+  if (tp.ritmo == null) return t + ". Con unas 3 pesadas por semana durante dos semanas te digo a qué ritmo vas.";
+  var pc = num(Math.abs(tp.pct), 1).replace(".", ",");
+  t += Math.abs(tp.ritmo) < 0.05 ? ". En dos semanas, la media no se ha movido. " : ". En dos semanas: " + (tp.ritmo <= 0 ? "−" : "+") + num(Math.abs(tp.ritmo), 1) + " kg/semana (" + (tp.ritmo <= 0 ? "−" : "+") + pc + " %). ";
+  if (tp.pct <= -0.5 && tp.pct >= -1) t += "Ritmo bueno para perder grasa sin perder músculo (0,5–1 % por semana).";
+  else if (tp.pct < -1) t += "Bajas rápido: más del 1 % por semana se lleva músculo." + (tp.propone ? " Propuesta: +100 kcal de hidrato." : "");
+  else if (tp.pct > -0.25) t += "Parado." + (tp.propone ? " Antes de tocar nada: lo que no se apunta (bebidas, picoteo, fines de semana) y los pasos. Si eso está bien: −100 kcal de hidrato." : " Acabas de cambiar las kcal: espera a que pasen dos semanas.");
+  else t += "Algo lento, pero baja: dale una semana más antes de tocar nada.";
+  return t;
+}
+
 function vAjustes() {
   var c = S.cfg, hc = carbsObjetivo(), x;
   var h = cabecera("objetivo, rutina y datos", "Los <em>ajustes</em>"), G = {};
 
   var kg = c.peso, porKg = function (g) { return kg ? " · " + num(g / kg, 1) + " g/kg" : ""; };
   var es = estimacion();
-  x = campoNum("Peso", "Con él se comprueba todo por kilo", "peso", c.peso || "", "kg") +
+  var tp = tendenciaPeso();
+  x = campoNum("Peso", tp && tp.media7 ? "Media de 7 días; se actualiza al apuntar tu peso a la Brasa" : "Con él se comprueba todo por kilo. Apunta tu peso a la Brasa («peso 96,4») y saco la media", "peso", c.peso || "", "kg") +
+    (tp ? '<div class="est"><p class="peq" style="margin:0">' + textoPeso(tp) + "</p>" + (tp.propone ? '<button class="chip mt"' + attrs({ a: "kcal-ajusta", d: tp.propone }) + ">" + (tp.propone > 0 ? "Subir" : "Bajar") + " 100 kcal (hidrato)</button>" : "") + "</div>" : "") +
     campoNum("Altura", "", "talla", c.talla || "", "cm") +
     campoNum("Edad", "", "edad", c.edad || "", "años") +
     '<div class="campo"><label>Sexo<small>Cambia la fórmula del gasto en reposo</small></label>' + selCfg("sexo", [["h", "Hombre"], ["m", "Mujer"]], c.sexo || "h", "str") + "</div>" +
@@ -866,7 +882,7 @@ function vAjustes() {
     campoNum("Proteína", (kg ? "Evidencia: 1,6–2,2 g/kg = " + Math.round(1.6 * kg) + "–" + Math.round(2.2 * kg) + " g" : "Pon tu peso para ver tu rango") + porKg(c.prot), "prot", c.prot, "g") +
     campoNum("Grasa", (c.kcal ? "Guías: 20–35 % de las kcal = " + Math.round(0.2 * c.kcal / 9) + "–" + Math.round(0.35 * c.kcal / 9) + " g" : "Orientativo 70-90 g") + porKg(c.grasa), "grasa", c.grasa, "g") +
     '<div class="campo"><label>Hidratos<small>(kcal − 4×prot − 9×grasa) ÷ 4' + (kg && hc != null ? " · " + num(hc / kg, 1) + " g/kg (fuerza: 3–7 g/kg)" : "") + '</small></label><b class="num">' + (hc == null ? "pendiente" : hc + " g") + "</b></div>" +
-    campoSw("Ajustar raciones al objetivo", "Aceite para la grasa; arroz, pasta, patata… para las kcal", "ajusteHC", c.ajusteHC) +
+    campoSw("Ajustar raciones al objetivo", "Arroz, pasta, patata… para las kcal; la grasa, con huevo o crema de cacahuete, nunca con aceite", "ajusteHC", c.ajusteHC) +
     campoSw("Menú sencillo", "Comida y cena: proteína + hidrato + verdura de lo que has comprado, con sus gramos y cómo hacerlo. Apagado: recetas completas", "sencillo", c.sencillo) +
     '<div class="campo"><label>Tu pan<small>El que compras para las tostadas</small></label>' + selCfg("pan", [["pan", "Integral"], ["pan_centeno", "De centeno"], ["pan_molde", "De molde"], ["pan_barra", "Blanco (barra)"]], c.pan || "pan", "str") + "</div>" +
     campoNum("Peso de tu rebanada", "Pesa una: las recetas van en rebanadas", "rebanada", c.rebanada || 30, "g") +
@@ -1544,6 +1560,45 @@ var ACC = {
     if (d.real) delete d.real[P.k];
     guardar(); FX.s("check"); render();
     var fila = el.closest(".b-acc"); if (fila) fila.innerHTML = '<span class="peq">' + I.check + " Apuntado en tu plan de hoy</span>";
+    return false;
+  },
+  "apunta-chat": function (e, el) {
+    var P = BRASA.apunte(); if (!P) return false;
+    S.cfg.propios = S.cfg.propios || {}; for (var pid in P.propios) S.cfg.propios[pid] = P.propios[pid];
+    var d = S.semanas[P.l].dias[P.i]; d.real = d.real || {}; d.hecho = d.hecho || {};
+    var its = P.items.map(function (it) { return it.slice(0, 3); });
+    if (P.postre) {
+      if (!d.hecho[P.k]) { var cdh = comidasDia(P.l, P.i); cdh.lista.forEach(function (y) { if (y.key === P.k && !y.fuera) d.real[P.k] = y.items.map(clone); }); }
+      d.real[P.k] = (d.real[P.k] || []).concat(its.map(function (it) { return [it[0], it[1], "x"]; }));
+    } else d.real[P.k] = its;
+    d.hecho[P.k] = true;
+    if (d.otra) delete d.otra[P.k];
+    guardar(); FX.s("check"); render();
+    var f = sumaDias(P.l, P.i), cd = comidasDia(P.l, P.i), reg = { p: 0, k: 0 };
+    cd.lista.forEach(function (y) { if (y.hecho || (y.fuera && y.ext && y.ext.mac)) { var mm = y.fuera ? y.ext.mac : y.mac; reg.p += mm.p; reg.k += mm.k; } });
+    var fila = el.closest(".b-acc");
+    if (fila) fila.innerHTML = '<span class="peq">' + I.check + " Apuntado. Llevas " + Math.round(reg.p) + " g de proteína de " + S.cfg.prot + " y " + Math.round(reg.k) + " kcal" + (hechasDia(f) >= totalDia(f) ? ". Día cerrado." : "; el resto ya está reajustado.") + "</span>";
+    BRASA.limpiaApunte();
+    return false;
+  },
+  "apunta-cambia": function (e, el) {
+    var P = BRASA.apunte(); if (!P) return false;
+    var cd = comidasDia(P.l, P.i), fila = el.closest(".b-acc");
+    if (fila) fila.innerHTML = cd.lista.filter(function (y) { return y.key !== P.k && !y.fuera; }).map(function (y) { return '<button class="chip"' + attrs({ a: "apunta-en", k: y.key }) + ">" + esc(etiquetaComida(y, cd.dia)[0]) + " · " + esc(y.hora) + "</button>"; }).join("");
+    return false;
+  },
+  "apunta-en": function (e, el) {
+    var P = BRASA.apunte(); if (!P) return false;
+    P.k = e.k; var d = S.semanas[P.l].dias[P.i]; P.postre = !!(d.hecho && d.hecho[e.k]);
+    var fila = el.closest(".b-acc");
+    if (fila) fila.innerHTML = '<span class="peq">Va a ' + esc(e.k === "cena" ? "la merienda-cena" : e.k === "post" ? "el post-entreno" : "la " + e.k) + '.</span> <button class="btn peq" data-a="apunta-chat">Apuntar</button>';
+    return false;
+  },
+  "kcal-ajusta": function (e, el) {
+    var d = +e.d; if (!S.cfg.kcal || !d) return false;
+    S.cfg.kcal += d; S.cfg.kcalCambio = iso(diaActivo());
+    guardar(); FX.s("check"); render(); toast("Objetivo: " + S.cfg.kcal + " kcal. El cambio sale del hidrato; proteína y grasa igual");
+    var fila = el.closest(".b-acc"); if (fila) fila.innerHTML = '<span class="peq">' + I.check + " Hecho: " + S.cfg.kcal + " kcal. Lo vuelvo a mirar en dos semanas.</span>";
     return false;
   },
   "otra-chat-ajustar": function () {

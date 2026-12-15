@@ -401,6 +401,8 @@ function comidasDia(lunes, i) {
     var r0 = m[kr].ref; m[kr].ref = Object.create(r0);
     m[kr].ref.n = nombreDeLoComido(real[kr]); m[kr].ref.pasos = ["Apuntado tal y como lo comiste."]; m[kr].ref.real = true;
     delete m[kr].ref.truco; delete m[kr].ref.prev;
+    /* Ya no es un plato de la tanda ni de táper: no cuenta para cocinar ni para la compra */
+    m[kr].ref.batch = false; m[kr].ref.taper = false;
   }
   /* Menú sencillo: comida y cena = proteína + hidrato + verdura de lo que tienes, con los gramos que tocaban */
   if (S.cfg.sencillo) ["comida", "cena"].forEach(function (k) {
@@ -573,8 +575,15 @@ function alimentosEn(texto) {
   var q = " " + normTxt(texto).replace(/[^a-z0-9ñ ]/g, " ").replace(/\s+/g, " ") + " ", pares = [];
   for (var id in SINONIMOS) SINONIMOS[id].forEach(function (s) { pares.push([s, id]); });
   for (var ia in ALIMENTOS) if (ALIMENTOS[ia].syn) ALIMENTOS[ia].syn.forEach(function (s) { pares.push([s, ia]); });
-  for (var pid in (S.cfg.propios || {})) pares.push([normTxt(S.cfg.propios[pid].n), pid]);
-  pares.sort(function (a, b) { return b[0].length - a[0].length; });
+  /* Tus alimentos: por su nombre entero, sin lo de entre paréntesis y por la marca («alpro»); a igual largo, ganan los tuyos */
+  var propios = S.cfg.propios || {}, pal = {};
+  for (var pid in propios) {
+    var nn = normTxt(propios[pid].n).replace(/[^a-z0-9ñ ()]/g, " ").replace(/\s+/g, " ").trim(), base = nn.replace(/\s*\(.*$/, "").trim();
+    pares.push([nn.replace(/[()]/g, ""), pid, 1]); if (base && base !== nn) pares.push([base, pid, 1]);
+    var w = base.split(" ")[0]; if (w && w.length >= 4) (pal[w] = pal[w] || []).push(pid);
+  }
+  for (var w2 in pal) if (pal[w2].length === 1 && !pares.some(function (pr) { return pr[0] === w2; })) pares.push([w2, pal[w2][0], 1]);
+  pares.sort(function (a, b) { return b[0].length - a[0].length || (b[2] || 0) - (a[2] || 0); });
   var ids = [], pos = {}, fijos = {}, NUM = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4 };
   /* «2 tostadas (de pan de molde)», «3 rebanadas»: cada una ~30 g del pan que digas */
   var mt = q.match(/(\d+|una|dos|tres|cuatro) (?:tostadas?|rebanadas?)(?: de (pan de molde|pan de centeno|pan blanco|pan integral|pan))?/);
@@ -582,6 +591,12 @@ function alimentosEn(texto) {
     var pid = { "pan de molde": "pan_molde", "pan de centeno": "pan_centeno", "pan blanco": "pan_barra" }[mt[2]] || "pan";
     ids.push(pid); pos[pid] = mt.index; fijos[pid] = (NUM[mt[1]] || parseInt(mt[1], 10)) * 30;
     q = q.slice(0, mt.index) + new Array(mt[0].length + 1).join(" ") + q.slice(mt.index + mt[0].length);
+  }
+  /* «un scoop / dos cacitos de proteína»: 30 g de whey cada uno */
+  var ms = q.match(/(\d+|un|una|uno|dos|tres|cuatro|medio) (?:scoops?|cacitos?|cazos?|cacillos?)(?: de (?:proteina|whey|batido))?/);
+  if (ms) {
+    ids.push("whey"); pos.whey = ms.index; fijos.whey = (ms[1] === "medio" ? 0.5 : NUM[ms[1]] || parseInt(ms[1], 10)) * 30;
+    q = q.slice(0, ms.index) + new Array(ms[0].length + 1).join(" ") + q.slice(ms.index + ms[0].length);
   }
   pares.forEach(function (pr) {
     var re = new RegExp("(?:(\\d+(?:[.,]\\d+)?|un|una|uno|dos|tres|cuatro) ?(g|gr|grs|gramos|kg)? (?:de )?)?\\b" + pr[0] + "\\b");
@@ -966,7 +981,7 @@ function minHidrato(id) {
 /* De madrugada (00:00–05:59) el cuerpo tolera peor el hidrato y la grasa (Morris 2015, Scheer 2009) y una comida
    pequeña rinde y sienta mejor que una grande en el turno (Gupta 2019): poca cantidad de hidrato y casi sin aceite;
    lo demás va a la comida de antes del turno */
-var NOCHE = { hc: 35, aceite: 5 };
+var NOCHE = { hc: 35, aceite: 5, prot: 40 };
 function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
   var deMadrugada = function (k) { return !!(h && h[k] && minD(h[k]) >= 1440); }, libreNoche = false;
   /* Tus tres números son fijos: proteína, grasa e hidrato (el que sale de tus kcal). Las kcal salen solas */
@@ -1017,6 +1032,39 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
   pend.forEach(function (k) { m[k].items.forEach(function (it) { if (it[2] === "c" && !it[3] && it[1] < minHidrato(it[0])) it[1] = minHidrato(it[0]); }); });
   /* Y techo: nadie se come 600 g de patata en un plato, venga de la receta o del reparto */
   pend.forEach(function (k) { m[k].items.forEach(function (it) { if (it[2] === "c" && !it[3]) it[1] = Math.min(it[1], topeSencillo(it[0])); }); });
+  /* Madrugada (00:00–05:59): el tupper es la toma pequeña del día (NIOSH: comer poco de 00 a 06; Gupta 2019,
+     Diabetologia 2024: comer de noche empeora la tolerancia a la glucosa). Proteína ~0,4 g/kg (≈40 g),
+     media ración de hidrato como mucho, sin postre. Lo que sobra lo recoge el resto del día (la cena de las 20:00) */
+  var capNoche = new Map(), libreProtNoche = false;
+  /* …si queda otra comida que recoja lo que se le quita; si el tupper es lo único que queda, se come lo que haga falta */
+  var otraAntes = pend.some(function (k) { return !deMadrugada(k) && (k === "comida" || k === "cena" || k === "post"); });
+  if (otraAntes) pend.forEach(function (k) {
+    if (!deMadrugada(k)) return;
+    var its = m[k].items;
+    var sk = its.filter(function (it) { return it[3] === "postre"; });
+    if (sk.length) {
+      m[k].items = its = its.filter(function (it) { return it[3] !== "postre"; });
+      var dest = ["comida", "post", "desayuno"].filter(function (x) { return pend.indexOf(x) >= 0 && !deMadrugada(x); })[0];
+      if (dest) sk.forEach(function (it) {
+        var ya = m[dest].items.filter(function (x) { return x[0] === it[0] && x[3] === "postre"; })[0];
+        if (ya) ya[1] = Math.min(TOPE_SENCILLO[it[0]] || Infinity, ya[1] + it[1]); else m[dest].items.push(it);
+      });
+    }
+    its.forEach(function (it) {
+      if (it[2] !== "c" || it[3]) return;
+      var cg = macros(it[0], 1).c; if (!cg) return;
+      it[1] = Math.min(it[1], Math.max(minHidrato(it[0]), alimento(it[0]).u === "ud" ? Math.round(NOCHE.hc / cg * 2) / 2 : Math.round(NOCHE.hc / cg / 5) * 5));
+      capNoche.set(it, it[1]);
+    });
+    var ps = its.filter(function (it) { return it[2] === "p" && !it[3] && alimento(it[0]).u === "g"; });
+    var pTot = 0; its.forEach(function (it) { pTot += macros(it[0], it[1]).p; });
+    if (ps.length && pTot > NOCHE.prot) {
+      var pPs = 0; ps.forEach(function (it) { pPs += macros(it[0], it[1]).p; });
+      var f = Math.max(0, (pPs - (pTot - NOCHE.prot)) / pPs);
+      ps.forEach(function (it) { it[1] = Math.max(80, Math.round(it[1] * f / 5) * 5); });
+    }
+    ps.forEach(function (it) { capNoche.set(it, it[1]); });
+  });
   /* Si con lo ya comido más media ración por plato te pasas del hidrato del día, el suelo se quita */
   var fijoC = 0; keys.forEach(function (k) { if (pend.indexOf(k) < 0) fijoC += (dia.fuera[k] && ext[k] && ext[k].mac ? ext[k].mac : sumaMacros(m[k].items)).c; });
   var sueloC = 0; pend.forEach(function (k) { m[k].items.forEach(function (it) { if (it[2] === "c" && !it[3]) sueloC += macros(it[0], minHidrato(it[0])).c; }); });
@@ -1035,6 +1083,7 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
   /* Hasta dónde puede crecer un alimento sin pasarse del plato ni de su tope */
   function maxDe(x) {
     if (alimento(x.it[0]).sec === "fruta") return Math.max(x.it[1], deMadrugada(x.k) ? 1 : 2);
+    if (capNoche.has(x.it) && !(x.it[2] === "p" ? libreProtNoche : libreNoche)) return Math.max(x.it[1], capNoche.get(x.it));
     if (deMadrugada(x.k) && !libreNoche && x.it[2] === "c" && !x.it[3]) {
       var cg = macros(x.it[0], 1).c, capN = cg ? Math.max(minHidrato(x.it[0]), NOCHE.hc / cg) : x.it[1];
       if (x.it[1] >= capN) return x.it[1];
@@ -1211,6 +1260,15 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     paso();
     var t = tot();
     if (Math.abs(T.c - t.c) <= 0.5 && Math.abs(T.p - t.p) <= 0.5 && Math.abs(T.f - t.f) <= 0.5) break;
+  }
+  /* La proteína manda: si con el tupper de madrugada recortado no se llega (has comido fuera…), ese tope se suelta */
+  if (capNoche.size && T.p - tot().p > CIERRE.tolP) {
+    libreProtNoche = true;
+    for (var r1 = 0; r1 < 30; r1++) {
+      paso();
+      var t1 = tot();
+      if (Math.abs(T.c - t1.c) <= 0.5 && Math.abs(T.p - t1.p) <= 0.5 && Math.abs(T.f - t1.f) <= 0.5) break;
+    }
   }
   /* Sin aceite para cuadrar: si con la comida de verdad la grasa no llega (o se pasa), esas kcal las pone (o las quita) el hidrato.
      Sin rellenar con más frutos secos; la proteína no se toca y las kcal del día se mantienen */
@@ -1678,4 +1736,37 @@ function racha(hoyIso) {
   var f = diaCompleto(hoyIso) ? hoyIso : sumaDias(hoyIso, -1), n = 0;
   while (n < 400 && diaCompleto(f)) { n++; f = sumaDias(f, -1); }
   return n;
+}
+
+/* ---------- Peso: media de 7 días y ritmo ----------
+   El dato de un día no dice nada (agua, sal, hidrato); la media de 7 días sí (Helms 2014: 0,5–1 % del peso por semana).
+   Se compara tu media de ahora con la de hace 14 días. Si en 2 semanas no se mueve, o baja más del 1 % semanal,
+   te propone ±100 kcal, siempre del hidrato. Los 14 días de espera y los 100 kcal son práctica habitual de
+   entrenadores, no cifra de una guía */
+function apuntarPeso(fecha, kg) {
+  kg = +String(kg).replace(",", ".");
+  if (!(kg > 30 && kg < 300)) return false;
+  S.pesos = S.pesos || {}; S.pesos[fecha] = Math.round(kg * 10) / 10;
+  var t = tendenciaPeso(); if (t && t.media7) S.cfg.peso = Math.round(t.media7 * 10) / 10;
+  return true;
+}
+function mediaPeso(hasta, dias) {
+  var P = S.pesos || {}, s = 0, n = 0;
+  for (var k = 0; k < dias; k++) { var f = sumaDias(hasta, -k); if (P[f]) { s += P[f]; n++; } }
+  return n ? { m: s / n, n: n } : null;
+}
+function tendenciaPeso() {
+  var P = S.pesos || {}, fechas = Object.keys(P).sort(); if (!fechas.length) return null;
+  var hoy = iso(diaActivo()), ult = fechas[fechas.length - 1];
+  var a = mediaPeso(hoy, 7), b = mediaPeso(sumaDias(hoy, -14), 7);
+  var r = { ultimo: P[ult], fecha: ult, n: fechas.length, media7: a ? a.m : null, desde: fechas[0] };
+  if (a && b && a.n >= 3 && b.n >= 3) {
+    r.ritmo = (a.m - b.m) / 2; r.pct = r.ritmo / b.m * 100;
+    var desdeCambio = S.cfg.kcalCambio ? Math.round((deIso(hoy) - deIso(S.cfg.kcalCambio)) / 86400000) : 99;
+    if (desdeCambio >= 14 && S.cfg.kcal) {
+      if (r.pct > -0.25) r.propone = -100;
+      else if (r.pct < -1) r.propone = 100;
+    }
+  }
+  return r;
 }
