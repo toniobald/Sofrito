@@ -906,7 +906,7 @@ var POSTS = [
   { id: "batido_avena", n: "Batido de whey + avena con canela", peso: 2,
     ing: [["whey", 40, "p"], ["avena", 50, "c"]],
     esp: ["canela"],
-    pasos: ["En un bol: la avena con 200 ml de agua y canela. Al micro 2 min.", "Aparte, la proteína en polvo con 250–300 ml de agua en el vaso mezclador. O, cuando la avena se temple, mézclala dentro: queda como unas natillas."] },
+    pasos: ["En un bol: la avena con el doble de agua que de avena (50 g → 100 ml; 100 g → 200 ml) y canela. Al micro 2 min, remueve, y 1 min más si aún está caldosa.", "La proteína, una de dos: en el vaso mezclador con 250–300 ml de agua y te la bebes aparte; o dentro del bol cuando se temple, sin más agua (si no se deja mezclar, un chorrito, 2–3 cucharadas). Si la mezclas dentro y además le echas el agua del batido, queda una sopa."] },
   { id: "arroz_atun", n: "Bolsita de arroz con atún", peso: 1,
     ing: [["atun", 100, "p"], ["arroz", 1, "c"]],
     esp: ["pimenton", "soja"],
