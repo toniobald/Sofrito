@@ -30,7 +30,8 @@ var ESPECIAS = {
   ketchup:    { n: "Ketchup sin azúcar añadido" },
   maicena:    { n: "Maicena" },
   bbq:        { n: "Salsa barbacoa (mejor sin azúcar)" },
-  spray:      { n: "Aceite en spray (o un pincel)" }
+  spray:      { n: "Aceite en spray (o un pincel)" },
+  garam:      { n: "Garam masala" }
 };
 
 var PLATOS = [
@@ -715,6 +716,34 @@ var PLATOS = [
       "Sartén muy caliente sin aceite: carne en dos bolas, aplástalas contra la sartén con una espátula o un vaso hasta que queden finas. Sal y pimienta. 2 min, vuelta, mozzarella encima, 1 min.",
       "Pan tostado 1 min, mostaza, ketchup, lechuga, tomate, cebolla y las dos carnes."],
     truco: "Lo de aplastarla en la sartén muy caliente es lo que le da la costra de hamburguesería. Cero forma, cero moldes." },
+
+  { id: "pizza_base_pollo", n: "Pizza con base de pollo", cat: "pollo", co: "Tipo pizza", fake: true, fijo: ["pollo"], min: 40, batch: false, taper: true,
+    ing: [["pollo", 250, "p"], ["huevo", 1, "x"], ["tomate_tr", 100, "x"], ["mozzarella", 40, "x"], ["parmesano", 10, "x"], ["ensalada", 60, "v"]],
+    esp: ["oregano", "ajo_polvo", "pimienta", "spray"],
+    pasos: ["Precalienta el horno a 200 °C (o la air fryer a 190 °C).",
+      "Base: la pechuga en trozos a la picadora o al vaso de la batidora con el huevo, sal, ajo en polvo, orégano y pimienta. Tritura hasta que quede una pasta fina, sin trozos (1 min).",
+      "Papel de horno en la bandeja (o en la cesta de la air fryer). Pon la pasta en el centro, tapa con otro papel de horno y aplástala con la mano o un rodillo hasta dejar un círculo fino, de medio centímetro como mucho. Quita el papel de arriba. Si queda gruesa, sale como una hamburguesa; fina queda crujiente.",
+      { t: "Base sola, sin nada encima:", af: "190 °C · 10-12 min", ho: "200 °C · 15-18 min, hasta que esté blanca, firme y algo dorada por los bordes" },
+      "Sácala, dale la vuelta con cuidado (con el papel ayuda) y seca con papel de cocina el jugo que haya soltado: si no, la base queda blanda.",
+      "Encima: el tomate triturado bien extendido hasta casi el borde, con una pizca de sal y orégano. Luego la mozzarella y el parmesano.",
+      { t: "Con todo encima:", af: "190 °C · 5-6 min", ho: "200 °C · 8-10 min, hasta que el queso se funda y dore" },
+      "Deja reposar 2 min y córtala en porciones. La ensalada, al lado, con el aceite que te marque."],
+    truco: "El secreto es la base fina y el primer horneado sin nada: si le pones el tomate desde el principio, el pollo suelta agua y queda una masa blanda. Si quieres más sabor a pizza, unas gotas de tabasco o guindilla en el tomate." },
+
+  { id: "burrito_butter", n: "Burritos de butter chicken", cat: "pollo", co: "India", fake: true, fijo: ["pollo"], sinAceite: true, min: 45, batch: true, taper: true,
+    ing: [["pollo", 135, "p"], ["tortilla", 1, "x"], ["arroz_vasito", 0.6, "c"], ["mozzarella", 40, "x"], ["yogur", 20, "x"], ["tomate_tr", 65, "x"], ["cebolla", 25, "v"], ["queso_crema_l", 10, "x"], ["mantequilla", 3, "x"]],
+    esp: ["pimenton", "comino", "garam", "curcuma", "ajo", "jengibre", "limon_r"],
+    pasos: ["Los pasos son la tanda del vídeo (6 burritos). Las cantidades de arriba son las de tu burrito de hoy: si te marca más pollo que lo que sale por burrito, rellénalo más o cómete el resto aparte.",
+      "Adobo: 800 g de pechuga en dados con 120 g de yogur griego 0 %, 1 cdta de pimentón, 1 de comino, 1½ de garam masala, ½ de cúrcuma, 1½ de sal, 2 cdtas de ajo machacado, 2 de jengibre rallado y el zumo de 1 limón. Mezcla bien y a la nevera el máximo que puedas (mejor toda la noche).",
+      "Pollo: sartén grande a fuego fuerte, sin aceite. Dóralo por tandas, que no se amontone, 6-8 min hasta que esté hecho. Sácalo.",
+      "Salsa, en la misma sartén: 20 g de mantequilla light y 1 cebolla mediana en tiras, 5 min a fuego medio hasta que esté blanda. Añade las mismas especias que al pollo, 2 cdtas de ajo y 2 de jengibre, y 30 g de tomate concentrado: 1 min removiendo.",
+      "Echa 400 g de tomate troceado y 80 ml de agua (enjuaga con ella la lata). 10 min a fuego suave. Tritúrala si la quieres fina.",
+      "Fuera del fuego, 60 g de queso crema light hasta que se funda. Vuelve el pollo a la salsa y mezcla.",
+      "Montaje: calienta las 6 tortillas 10 s en el micro para que no se rompan. En cada una, 75 g de arroz cocido (450 g en total), una sexta parte del pollo con salsa y 40 g de queso rallado light. Dobla los lados hacia dentro y enrolla bien apretado.",
+      "Sartén a fuego medio y el burrito con el cierre hacia abajo, 1-2 min por lado, hasta que se dore y quede sellado.",
+      "Para guardar: deja que se enfríen y envuélvelos en papel de aluminio. Nevera hasta una semana o congelador un par de meses.",
+      "Recalentar: quita el aluminio, envuélvelo en papel de cocina húmedo y al micro 3-4 min desde la nevera (7-8 desde el congelador), dándole la vuelta a mitad. Luego 2 min en la sartén o la air fryer para que cruja."],
+    truco: "Cuanto más tiempo de adobo, más tierno y sabroso queda el pollo. En el vídeo usa tortillas de proteína Mission: si no las encuentras, las de trigo normales valen (unos 5 g menos de proteína por burrito)." },
 
   { id: "kebab_plato", n: "Plato kebab de pollo con patatas y salsa de yogur", cat: "pollo", co: "Tipo kebab", fake: true, min: 25, batch: true, taper: true,
     ing: [["pollo", 175, "p"], ["patata", 250, "c"], ["ensalada", 60, "v"], ["tomate", 60, "v"], ["cebolla", 30, "v"], ["yogur", 80, "x"], ["aceite", 10, "x"]],

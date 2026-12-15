@@ -325,6 +325,7 @@ function tarjetaComida(L, i, x, dia, abierta, clave) {
       '<button class="btn sec"' + attrs({ a: "cambiar", l: L, i: i, k: x.key }) + ">" + I.cambiar + "Cambiar</button>" +
       '<button class="btn sec"' + attrs({ a: "otra", l: L, i: i, k: x.key }) + ">" + I.cambiar + (p.otra ? "Ajustar lo mío" : "Me hago otra cosa") + "</button>" +
       '<button class="btn sec"' + attrs({ a: "postre", l: L, i: i, k: x.key }) + ">" + I.libro + "Añadir postre</button>" +
+      (S.cfg.sencillo && dia.receta && dia.receta[x.key] ? '<button class="btn sec"' + attrs({ a: "a-sencillo", l: L, i: i, k: x.key }) + ">" + I.cambiar + "Volver al plato sencillo</button>" : "") +
       '<button class="btn sec"' + attrs({ a: "fuera", l: L, i: i, k: x.key }) + ">" + I.fuera + "No la cocino yo</button></div>";
   }
   h += "</div></div></div>";
@@ -1587,6 +1588,7 @@ var ACC = {
   },
   fuera: function (e) { UI.fuFoto = null; hojaFuera(e.l, +e.i, e.k); return false; },
   postre: function (e) { hojaPostre(e.l, +e.i, e.k); return false; },
+  "a-sencillo": function (e) { var d = S.semanas[e.l].dias[+e.i]; if (d.receta) delete d.receta[e.k]; guardar(); FX.s("cambio"); toast("Vuelves al plato sencillo"); },
   "postre-pon": function (e) {
     var d = S.semanas[e.l].dias[+e.i]; d.postres = d.postres || {}; d.postres[e.k] = { id: e.id, q: +e.q };
     guardar(); cerrarHoja(true); FX.s("check"); toast("Postre añadido: " + nombreSimple(e.id).replace(/ \(.*\)/, "").toLowerCase());
@@ -1642,8 +1644,10 @@ var ACC = {
   poner: function (e) { hojaPoner(e.id); return false; },
   "poner-ok": function (e) {
     var d = S.semanas[e.l].dias[+e.i], antes = d[e.k];
-    d[e.k] = e.id; guardar(); cerrarHoja(true); FX.s("cambio");
-    toast(plato(e.id).n + " · " + DIAS[+e.i].toLowerCase(), { txt: "Deshacer", fn: function () { d[e.k] = antes; guardar(); FX.s("cambio"); render(); } });
+    /* Con el menú sencillo, ese día manda la receta que has puesto */
+    var rAntes = (d.receta || {})[e.k];
+    d[e.k] = e.id; d.receta = d.receta || {}; d.receta[e.k] = true; guardar(); cerrarHoja(true); FX.s("cambio");
+    toast(plato(e.id).n + " · " + DIAS[+e.i].toLowerCase(), { txt: "Deshacer", fn: function () { d[e.k] = antes; if (!rAntes) delete d.receta[e.k]; guardar(); FX.s("cambio"); render(); } });
   },
   azar: function (e) { cerrarHoja(true); return ACC.cambiar({ l: e.l, i: e.i, k: e.k, sinTaper: 1 }, document.body); },
   elegir: function (e) {

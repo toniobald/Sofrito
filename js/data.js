@@ -202,6 +202,7 @@ var ALIMENTOS_MAS = {
   feta: { n: "Queso feta", sec: "huevos", u: "g", est: "envase", m: { k: 265, p: 14, c: 4, f: 21 }, syn: ["feta"], extra: true },
   parmesano: { n: "Parmesano", sec: "huevos", u: "g", est: "envase", m: { k: 400, p: 33, c: 0, f: 29 }, syn: ["parmesano"], extra: true },
   mozzarella_fresca: { n: "Mozzarella fresca", sec: "huevos", u: "g", est: "envase", m: { k: 250, p: 18, c: 1, f: 19 }, syn: ["mozzarella fresca", "burrata"], extra: true },
+  queso_crema_l: { n: "Queso crema light", sec: "huevos", u: "g", est: "envase", m: { k: 155, p: 7.4, c: 4.6, f: 11.5 }, syn: ["queso crema light", "philadelphia light", "queso de untar light"], extra: true },
   mantequilla: { n: "Mantequilla", sec: "huevos", u: "g", est: "envase", m: { k: 740, p: 0.7, c: 0.6, f: 82 }, syn: ["mantequilla"], extra: true },
   pan_barra: { n: "Pan blanco (barra)", sec: "pan", u: "g", est: "envase", m: { k: 270, p: 9, c: 55, f: 1.5 }, syn: ["barra de pan", "pan blanco", "baguette", "bocadillo", "bocata"], extra: true },
   pan_molde: { n: "Pan de molde", sec: "pan", u: "g", est: "envase", m: { k: 250, p: 10, c: 42, f: 4.5 }, syn: ["pan de molde", "pan bimbo"], extra: true },
@@ -286,6 +287,14 @@ var ALIMENTOS_MAS = {
       "Pon la pasta de cacahuete a cucharadas y haz remolinos con un cuchillo.",
       "Horno a 180 °C, 18–22 min. Deja que enfríe antes de cortar.",
       "La miel, por encima al servir (sin hornear)."] },
+  brownie_boniato: { n: "Brownie de boniato", sec: "huevos", u: "ud", ul: ["trozo", "trozos"], est: "envase", m: { k: 129, p: 4.4, c: 20.4, f: 3.4 }, syn: ["brownie de boniato", "brownie de batata", "brownie boniato"], extra: true, postre: true,
+    receta: ["Ingredientes (8 trozos): 350 g de boniato, 3 huevos M, 20 g de cacao puro en polvo, 45 g de harina, 60 g de miel y 20 g de chocolate 70 %. Es sobre todo hidrato: va bien en el desayuno o 1–2 h antes de entrenar.",
+      "Cuece el boniato (al vapor, en el micro o asado) hasta que esté blando. Pélalo y deja que temple.",
+      "Tritura el boniato con los huevos y la miel hasta que quede una crema lisa.",
+      "Añade el cacao y la harina y mezcla sin batir de más.",
+      "Trocea el chocolate y mételo en la masa (deja unos trozos para ponerlos encima).",
+      "Molde con papel de horno. Horno a 180 °C, 25–30 min, hasta que al pinchar salga casi limpio.",
+      "Deja que enfríe del todo antes de cortar en 8: en caliente se rompe."] },
   /* Cerveza: por tercio o lata de 33 cl (una caña ≈ 0,6). «al» = gramos de alcohol (7 kcal/g, aparte del hidrato).
      Datos de la tienda oficial de Mahou San Miguel, por 100 ml × 3,3 */
   mahou_clasica: { n: "Mahou Clásica (tercio o lata)", sec: "latas", u: "ud", ul: ["tercio", "tercios"], est: "envase", m: { k: 139, p: 1, c: 11.2, f: 0 }, al: 12.5, syn: ["mahou clasica", "mahou"], extra: true },

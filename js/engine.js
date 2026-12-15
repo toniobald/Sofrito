@@ -374,7 +374,7 @@ function comidasDia(lunes, i) {
   if (delta && S.cfg.ajusteHC && S.cfg.kcal) compensar(m, dia, delta);
   /* Menú sencillo: comida y cena = proteína + hidrato + verdura de lo que tienes, con los gramos que tocaban */
   if (S.cfg.sencillo) ["comida", "cena"].forEach(function (k) {
-    if (m[k] && !otra[k] && !dia.hecho[k] && !dia.fuera[k]) platoSencillo(m[k], lunes, i, k, dia, h);
+    if (m[k] && !otra[k] && !dia.hecho[k] && !dia.fuera[k] && !(dia.receta && dia.receta[k])) platoSencillo(m[k], lunes, i, k, dia, h);
   });
 
   /* Tu pan: las recetas cuentan en rebanadas de 30 g de pan integral; se pasan a las tuyas (mismo número de rebanadas) */
@@ -630,6 +630,9 @@ function ajustarHidratos(m, dia) {
     var noche = dia.t === "n";
     /* Noche: la cena de las 03:00 es la ligera, el aceite va a la comida de las 20:00 */
     var topeC = m.comida.ref.fake ? 10 : noche ? 30 : 20, topeN = m.cena.ref.fake || noche ? 10 : 20;
+    /* Los platos sin aceite (burritos…) no reciben ni una gota */
+    if (m.comida.ref.sinAceite) topeC = 0;
+    if (m.cena.ref.sinAceite) topeN = 0;
     for (var g = 0; g < 8 && grasa() < cfg.grasa - 4; g++) {
       var sig = noche ? (ac[1] < topeC ? ac : an) : sumaMacros(m.comida.items).f <= sumaMacros(m.cena.items).f ? ac : an;
       function tope(x) { return x === ac ? topeC : topeN; }
@@ -1034,6 +1037,8 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     /* Todos los platos que quedan llevan su mando de aceite; el de antes del gym, con poco (grasa = digestión lenta) */
     var r = [];
     platos.forEach(function (k) {
+      /* Platos que no llevan aceite (burritos…): su grasa la ponen sus ingredientes; el resto del día compensa */
+      if (m[k].ref && m[k].ref.sinAceite) return;
       var it = null; m[k].items.forEach(function (x) { if (x[0] === "aceite" && !x[3]) it = x; });
       if (!it) { it = ["aceite", 0, "x"]; var items = m[k].items, n = items.filter(function (x) { return !x[3]; }).length; items.splice(n, 0, it); }
       r.push({ it: it, k: k });
@@ -1390,6 +1395,8 @@ function aplicarCambios(meal, cambio) {
     var c = cambio[it[0]];
     if (!c) return true;
     if (c === "-") { if (it[2] === "p" || it[2] === "c") { falta.push(it[0]); return true; } return false; }
+    /* Recetas cuya base no admite cambio (la pizza de pollo no sale con pavo en lonchas): falta, como si no lo hubieras cogido */
+    if (meal.ref && meal.ref.fijo && meal.ref.fijo.indexOf(it[0]) >= 0) { falta.push(it[0]); return true; }
     var q = cantidadEquivalente(it[0], c, it[1], it[2]);
     it[0] = c; it[1] = q; if (subs.indexOf(c) < 0 && it[3] !== "postre") subs.push(c);
     return true;
