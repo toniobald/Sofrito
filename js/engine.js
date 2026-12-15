@@ -394,6 +394,14 @@ function comidasDia(lunes, i) {
     else if (dia.fuera[kk] && ext[kk] && ext[kk].mac) delta += ext[kk].mac.k - sumaMacros(m[kk].items).k;
   }
   if (delta && S.cfg.ajusteHC && S.cfg.kcal) compensar(m, dia, delta);
+  /* Si lo que apuntaste no es el plato previsto (otra proteína u otro hidrato), el nombre sale de lo que comiste */
+  for (var kr in m) if (dia.hecho[kr] && real[kr] && m[kr].ref) {
+    var base = function (its) { return its.filter(function (it) { return !it[3] && (it[2] === "p" || it[2] === "c"); }).map(function (it) { return alimento(it[0]).sec === "pan" ? "pan" : it[0]; }).sort().join(","); };
+    if (base(real[kr]) === base(m[kr].ref.ing || [])) continue;
+    var r0 = m[kr].ref; m[kr].ref = Object.create(r0);
+    m[kr].ref.n = nombreDeLoComido(real[kr]); m[kr].ref.pasos = ["Apuntado tal y como lo comiste."]; m[kr].ref.real = true;
+    delete m[kr].ref.truco; delete m[kr].ref.prev;
+  }
   /* Menú sencillo: comida y cena = proteína + hidrato + verdura de lo que tienes, con los gramos que tocaban */
   if (S.cfg.sencillo) ["comida", "cena"].forEach(function (k) {
     if (m[k] && !otra[k] && !dia.hecho[k] && !dia.fuera[k] && !(dia.receta && dia.receta[k])) platoSencillo(m[k], lunes, i, k, dia, h);
@@ -1266,6 +1274,22 @@ function redondearCierre(m, pend, tot, T, tope, deMadrugada) {
     });
   });
   pend.forEach(function (k) { m[k].items = m[k].items.filter(function (it) { return it[1] > 0; }); });
+}
+/* «Kéfir y mandarina»: el nombre de una comida a partir de lo que llevó */
+function nombreDeLoComido(items) {
+  var ns = [];
+  items.forEach(function (it) {
+    if (it[0] === "aceite" || it[0] === "sal") return;
+    var n = alimento(it[0]).n.replace(/\s*\(.*?\)/g, "").trim();
+    if (ns.indexOf(n) < 0) ns.push(n);
+  });
+  ns = ns.map(function (n, j) {
+    /* Las marcas («Mahou Clásica») se quedan como están; lo demás, en minúscula salvo la primera */
+    var marca = /\s[A-ZÁÉÍÓÚÑ]/.test(n);
+    return j === 0 || marca ? n : n.charAt(0).toLowerCase() + n.slice(1);
+  });
+  if (!ns.length) return "Lo que comiste";
+  return ns.length === 1 ? ns[0] : ns.slice(0, -1).join(", ") + " y " + ns[ns.length - 1];
 }
 function nombreSencillo(el) {
   var r = [el.c, el.v].filter(Boolean).map(function (x) { return nombreSimple(x).toLowerCase(); });
