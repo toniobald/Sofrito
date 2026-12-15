@@ -526,6 +526,20 @@ var BRASA = (function () {
     return { cara: tp && tp.propone ? "avisa" : "atenta", t: t, chips: ["¿Cuánta proteína me falta?", "¿Cómo voy esta semana?"] };
   }
   var INTENCIONES = [
+    { id: "despensa-claras", si: /\b(me quedan?|quedan|tengo|hay)\b\D{0,12}\b(\d{2,4}) ?(g|gr|gramos|ml)? (de )?claras\b/, r: function (c, q) {
+      var n = +q.match(/\b(\d{2,4}) ?(g|gr|gramos|ml)? (de )?claras\b/)[1], hoy = iso(diaActivo());
+      S.despensa = S.despensa || {}; S.despensa.claras = { n: n, fecha: hoy };
+      guardar();
+      var hasta = siguienteCompra(hoy), pd = clarasDelDia(hoy);
+      return { cara: "feliz", t: "Apuntado: <b>" + n + " g de claras</b> hasta la compra del " + fechaCorta(hasta) + ". El plan no pone más de <b>" + pd + " g al día</b>; la proteína que falte, con lo demás. Si el brick abierto caduca antes, congela lo que no vayas a gastar en táperes de 200–250 g (la clara congela bien; mira que el envase no diga «no congelar») y sácalo a la nevera la noche antes." };
+    } },
+    { id: "despensa-huevos", si: /\b(me quedan?|quedan|tengo|hay)\b\D{0,12}\b(\d{1,2})\b ?huevos?\b/, r: function (c, q) {
+      var n = +q.match(/\b(\d{1,2})\b ?huevos?\b/)[1], hoy = iso(diaActivo());
+      S.despensa = S.despensa || {}; S.despensa.huevo = { n: n, fecha: hoy };
+      guardar();
+      var hasta = siguienteCompra(hoy), dias = Math.round((deIso(hasta) - deIso(hoy)) / 86400000) + 1, pd = huevosDelDia(hoy);
+      return { cara: "feliz", t: "Apuntado: <b>" + n + " huevos</b> hasta la compra del " + fechaCorta(hasta) + " (" + dias + " días). El plan no pone más de <b>" + pd + " al día</b>; si falta grasa, la pone otra cosa (crema de cacahuete, hidrato)." };
+    } },
     { id: "peso-apunta", si: /\b(peso|pesado|pesao|pesando|bascula)\b\D{0,14}\d{2,3}([.,]\d+)?/, r: function (c, q) {
       /* «97,2» llega como «97 2» (la coma se va al normalizar) */
       var m = q.match(/\b(\d{2,3})(?:[ .](\d{1,2}))?\b/); if (!m) return null;
