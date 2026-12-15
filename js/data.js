@@ -279,6 +279,13 @@ var ALIMENTOS_MAS = {
      Por trozo (¼ de tarta). Yogur de proteína de 160 g (~95 kcal, 15 g de proteína), queso crema light ~150 kcal/100 g */
   tarta_queso: { n: "Tarta de queso proteica", sec: "huevos", u: "ud", ul: ["trozo", "trozos"], est: "envase", m: { k: 162, p: 15.3, c: 5.7, f: 8.3 }, syn: ["tarta de queso", "cheesecake"], extra: true, postre: true,
     receta: ["Ingredientes (4 trozos): 3 huevos, 2 yogures de proteína sabor caramelo, 150 g de queso crema light. Opcional: 1 cucharada de eritritol.", "Bate todo en un bol hasta que no queden grumos.", "A un molde pequeño (vale de silicona o con papel de horno).", "Air fryer 30 min a 150 °C, u horno 35–40 min a 170 °C. Tiene que temblar un poco en el centro.", "Deja que enfríe y a la nevera al menos 2 h: ahí coge la textura."] },
+  brownie_queso: { n: "Brownie con capa de queso y cacahuete", sec: "huevos", u: "ud", ul: ["trozo", "trozos"], est: "envase", m: { k: 185, p: 18, c: 15, f: 6.3 }, syn: ["brownie"], extra: true, postre: true,
+    receta: ["Ingredientes (4 trozos). Brownie: 1 plátano, 1 huevo, 1 cucharada de crema de cacahuete en polvo, 1 scoop de proteína de chocolate, 2 cucharadas de cacao puro en polvo, ½ cucharadita de levadura y una pizca de sal. Capa de queso: 200 g de queso cottage, 1 huevo, ½ cucharadita de vainilla. Encima: 2 cucharadas de crema de cacahuete en polvo mezcladas con un chorrito de agua, y 1 cucharada de miel.",
+      "Brownie: aplasta el plátano y mézclalo con el resto de sus ingredientes. Extiéndelo en un molde con papel de horno.",
+      "Capa de queso: tritura el cottage con el huevo y la vainilla hasta que quede liso, y échalo por encima.",
+      "Pon la pasta de cacahuete a cucharadas y haz remolinos con un cuchillo.",
+      "Horno a 180 °C, 18–22 min. Deja que enfríe antes de cortar.",
+      "La miel, por encima al servir (sin hornear)."] },
   /* Cerveza: por tercio o lata de 33 cl (una caña ≈ 0,6). «al» = gramos de alcohol (7 kcal/g, aparte del hidrato).
      Datos de la tienda oficial de Mahou San Miguel, por 100 ml × 3,3 */
   mahou_clasica: { n: "Mahou Clásica (tercio o lata)", sec: "latas", u: "ud", ul: ["tercio", "tercios"], est: "envase", m: { k: 139, p: 1, c: 11.2, f: 0 }, al: 12.5, syn: ["mahou clasica", "mahou"], extra: true },
