@@ -207,13 +207,28 @@ function pendientesSalud(M, ahora) {
     for (const x of cd.lista) {
       const id = M.iso(d) + "-" + x.key;
       if (!x.hecho || hechas[id] || (x.fuera && !(x.ext && x.ext.mac))) continue;
-      let t = fechaHora(M, d, x.hora); if (t > ahora) t = ahora;
+      /* El tupper de madrugada (03:00) es del día de la app que lo cierra, no del siguiente: a Salud va a las 23:59
+         de ese día, para que cada día de Salud (de 00:00 a 00:00) sume lo mismo que el día de la app */
+      let t = M.minutos(x.hora) < 360 ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59) : fechaHora(M, d, x.hora);
+      if (t > ahora) t = ahora;
       const p2 = n => (n < 10 ? "0" : "") + n;
       out.push({ id, nombre: NOMBRE[x.key] + ": " + (x.fuera ? (x.ext.plato || "comida de fuera") : x.ref.n),
         fecha: t.getFullYear() + "-" + p2(t.getMonth() + 1) + "-" + p2(t.getDate()) + " " + p2(t.getHours()) + ":" + p2(t.getMinutes()),
         kcal: Math.round(x.mac.k), prot: Math.round(x.mac.p), hc: Math.round(x.mac.c), grasa: Math.round(x.mac.f) });
       hechas[id] = M.iso(d);
     }
+    /* El picoteo (lo de entre horas) va tal cual, cada cosa una vez; el de madrugada, a las 23:59 de su día como el tupper */
+    (cd.pico || []).forEach(function (x) {
+      const id = M.iso(d) + "-pico-" + (x.t || x.n);
+      if (hechas[id] || !x.mac) return;
+      const hm = x.h ? M.minutos(x.h) : 23 * 60 + 59;
+      let t = hm < 360 ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59) : new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(hm / 60), hm % 60);
+      if (t > ahora) t = ahora;
+      const p2 = n => (n < 10 ? "0" : "") + n;
+      out.push({ id, nombre: "Picoteo: " + x.n, fecha: t.getFullYear() + "-" + p2(t.getMonth() + 1) + "-" + p2(t.getDate()) + " " + p2(t.getHours()) + ":" + p2(t.getMinutes()),
+        kcal: Math.round(x.mac.k), prot: Math.round(x.mac.p), hc: Math.round(x.mac.c), grasa: Math.round(x.mac.f) });
+      hechas[id] = M.iso(d);
+    });
   }
   /* Olvida lo de hace más de una semana */
   const corte = new Date(hoy); corte.setDate(corte.getDate() - 7);

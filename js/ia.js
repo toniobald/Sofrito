@@ -144,11 +144,45 @@ var IA = (function () {
     });
   }
 
+  /* Picoteo por foto: qué es y cuánto. Si se ve la etiqueta, sus valores; si no, los típicos.
+     Solo se manda la foto y lo que escribas; nada de tus datos */
+  function foto(b64, nota) {
+    if (!activa()) return Promise.reject(new Error("sin-clave"));
+    if (uso() >= TOPE) return Promise.reject(new Error("tope"));
+    var reglas = [
+      "La foto es algo que alguien va a comer o ha comido entre horas (un picoteo): un plato, una porción, una bolsa o un envase. Responde solo JSON.",
+      "items: cada cosa distinta que se ve. nombre: corto, en español de España (p. ej. «Roscón de nata», «Patatas fritas Lay's»).",
+      "kcal, prot, hc, grasa: por 100 g. Si se ve la tabla nutricional del envase, copia esos valores y pon etiqueta: true. Si no, valores típicos de ese alimento en España y etiqueta: false.",
+      "gramos: lo que se va a comer. Si es un envase cerrado, su peso neto si se ve (si no, el tamaño habitual). Si es una ración servida, estímala por el tamaño del plato, la mano o los cubiertos.",
+      "Si el texto dice cuánto se come (la mitad, 3 trozos, 40 g), manda el texto sobre la foto.",
+      "nota: una frase corta con lo que has supuesto (p. ej. «Bolsa de 150 g; si solo comes un puñado, son unos 30 g»). Si no es comida, items vacío y explícalo en nota."
+    ].join("\n");
+    var parts = [{ inlineData: { mimeType: "image/jpeg", data: b64 } }];
+    if (nota) parts.push({ text: nota });
+    var cuerpo = {
+      systemInstruction: { parts: [{ text: reglas }] },
+      contents: [{ role: "user", parts: parts }],
+      generationConfig: { responseMimeType: "application/json", responseSchema: { type: "OBJECT", properties: {
+        items: { type: "ARRAY", items: { type: "OBJECT", properties: {
+          nombre: { type: "STRING" }, gramos: { type: "NUMBER" }, kcal: { type: "NUMBER" }, prot: { type: "NUMBER" }, hc: { type: "NUMBER" }, grasa: { type: "NUMBER" }, etiqueta: { type: "BOOLEAN" } },
+          required: ["nombre", "gramos", "kcal", "prot", "hc", "grasa"] } },
+        nota: { type: "STRING" } }, required: ["items"] } }
+    };
+    sumaUso();
+    return generar(cuerpo).then(function (j) {
+      var c = j.candidates && j.candidates[0], partes = (c && c.content && c.content.parts) || [];
+      var t = partes.filter(function (p) { return p.text && !p.thought; }).map(function (p) { return p.text; }).join("").trim();
+      var o = JSON.parse(t.replace(/^```(json)?|```$/g, ""));
+      if (!o || !o.items) throw new Error("vacía");
+      return o;
+    });
+  }
+
   /* Texto del modelo → HTML seguro: se escapa todo y solo se permite **negrita** y saltos de línea */
   function html(t) {
     return String(t).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; })
       .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^\s*[-*]\s+/gm, "· ").replace(/\n{2,}/g, "<br><br>").replace(/\n/g, "<br>");
   }
 
-  return { activa: activa, extraer: extraer, conectar: conectar, quitar: quitar, preguntar: preguntar, html: html, modelo: modelo, uso: uso, tope: TOPE, clave: clave, _poner: function (k, m) { ls(KK, k); if (m) ls(KM, m); } };
+  return { activa: activa, extraer: extraer, foto: foto, conectar: conectar, quitar: quitar, preguntar: preguntar, html: html, modelo: modelo, uso: uso, tope: TOPE, clave: clave, _poner: function (k, m) { ls(KK, k); if (m) ls(KM, m); } };
 })();

@@ -473,7 +473,8 @@ var BRASA = (function () {
 
   /* ---------- «Apúntame…» / «me he comido…»: lo que comiste de verdad, apuntado en su comida ---------- */
   var APUNTE = null;
-  var RE_APUNTA = /^(?!no\b).*\b(apunta(me|lo|la)?|anota(me|lo|la)?|registra(me|lo)?|me (he )?(comido|tomado|bebido|zampado|metido|cenado|desayunado)|(he|ya) (comido|cenado|desayunado|merendado|tomado|bebido)|me (comi|tome|bebi)|cene|desayune|merende|al final (he|me))\b/;
+  var RE_PICO = /\b(picoteo|picotead[oa]|picad[oa]|pique|picar|entre horas|un cacho|un trozo|una bolsa|un puñado|un punado|en la fiesta|en el brindis|viendo (una|la) peli)\b/;
+  var RE_APUNTA = /^(?!no\b).*\b(apunta(me|lo|la)?|anota(me|lo|la)?|registra(me|lo)?|me (he )?(comido|tomado|bebido|zampado|metido|cenado|desayunado)|(he|ya) (comido|cenado|desayunado|merendado|tomado|bebido|picado|picoteado)|pique|me (comi|tome|bebi)|cene|desayune|merende|al final (he|me))\b/;
   /* Raciones de envase típicas, para «un kéfir», «medio bote de kéfir», «un skyr» */
   var ENVASE = { kefir: 500, skyr: 150, yogur: 125, batido: 500, leche: 250, leche_entera: 250, alpro_cereza: 150 };
   function rolDe(id) {
@@ -510,6 +511,14 @@ var BRASA = (function () {
     var m = sumaMacros(items);
     var txt = items.map(function (it) { return "<b>" + llevaUno(it) + "</b>"; });
     S.cfg.propios = antes;
+    /* Picoteo: lo de entre horas no es ninguna comida del plan; se apunta aparte y el resto del día se reajusta */
+    if (!ext.comida && !slotDe(q) && (RE_PICO.test(q) || items.every(function (it) { var a = alimento(it[0]); return a.pico || a.al; }))) {
+      APUNTE = { l: L, i: i, pico: true, items: items, propios: ext.propios || {} };
+      var tp = "Lo apunto como <b>picoteo</b>, sin tocar tus comidas: " + lista(txt) + ".<br>" + Math.round(m.k) + " kcal · P " + Math.round(m.p) + " · HC " + Math.round(m.c) + " · G " + Math.round(m.f) + ". Lo que queda del día se reajusta solo.";
+      if (ext.notas) tp += "<br><small>" + ext.notas + "</small>";
+      tp += '<div class="fila b-acc"><button class="btn peq" data-a="apunta-chat">Apuntar</button><button class="btn sec peq" data-a="apunta-cambia">Es una comida</button></div>';
+      return { cara: "atenta", t: tp, chips: ["¿Cómo voy hoy?", "¿Qué me toca ahora?"] };
+    }
     APUNTE = { l: L, i: i, k: k, items: items, postre: postre, propios: ext.propios || {} };
     var nombre = { desayuno: "desayuno", post: "post-entreno", comida: "comida", cena: "merienda-cena" }[k];
     var t = (postre ? "Lo sumo a tu <b>" + nombre + "</b>" : "Apunto como tu <b>" + nombre + "</b> (" + esc(x0 ? x0.hora : "") + ")") + ": " + lista(txt) + ".";
