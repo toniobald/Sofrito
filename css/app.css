@@ -743,3 +743,5 @@ input, select, textarea, .inp, .sel { font-size: 16px; }
 .sen-c { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 4px; }
 .sen-c::-webkit-scrollbar { display: none; }
 .sen-c .chip { flex-shrink: 0; }
+.pico { margin: 14px 0 4px; }
+.pico .tabla-ing { margin-top: 4px; }

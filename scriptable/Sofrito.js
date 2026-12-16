@@ -217,6 +217,18 @@ function pendientesSalud(M, ahora) {
         kcal: Math.round(x.mac.k), prot: Math.round(x.mac.p), hc: Math.round(x.mac.c), grasa: Math.round(x.mac.f) });
       hechas[id] = M.iso(d);
     }
+    /* El picoteo (lo de entre horas) va tal cual, cada cosa una vez; el de madrugada, a las 23:59 de su día como el tupper */
+    (cd.pico || []).forEach(function (x) {
+      const id = M.iso(d) + "-pico-" + (x.t || x.n);
+      if (hechas[id] || !x.mac) return;
+      const hm = x.h ? M.minutos(x.h) : 23 * 60 + 59;
+      let t = hm < 360 ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59) : new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(hm / 60), hm % 60);
+      if (t > ahora) t = ahora;
+      const p2 = n => (n < 10 ? "0" : "") + n;
+      out.push({ id, nombre: "Picoteo: " + x.n, fecha: t.getFullYear() + "-" + p2(t.getMonth() + 1) + "-" + p2(t.getDate()) + " " + p2(t.getHours()) + ":" + p2(t.getMinutes()),
+        kcal: Math.round(x.mac.k), prot: Math.round(x.mac.p), hc: Math.round(x.mac.c), grasa: Math.round(x.mac.f) });
+      hechas[id] = M.iso(d);
+    });
   }
   /* Olvida lo de hace más de una semana */
   const corte = new Date(hoy); corte.setDate(corte.getDate() - 7);

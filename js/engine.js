@@ -483,7 +483,12 @@ function comidasDia(lunes, i) {
   });
   var com = { k: 0, p: 0, c: 0, f: 0 };
   lista.forEach(function (x) { if (x.hecho && (!x.fuera || (x.ext && x.ext.mac))) { com.k += x.mac.k; com.p += x.mac.p; com.c += x.mac.c; com.f += x.mac.f; } });
-  return { dia: dia, lista: lista, tot: tot, com: com, pendiente: pendiente, gymHora: h.gym, ht: ht, junta: P.junta, objDia: objDia };
+  /* El picoteo cuenta como comido y en el total del día */
+  var pic = picoteoDe(dia);
+  if (pic.k) ["k", "p", "c", "f"].forEach(function (z) { tot[z] += pic[z]; com[z] += pic[z]; });
+  /* El objetivo del día que se enseña es el del día entero: lo del picoteo vuelve a sumarse */
+  if (objDia && objDia.pic) { objDia = Object.assign({}, objDia); objDia.c += objDia.pic.c; objDia.f += objDia.pic.f; objDia.p += objDia.pic.p; }
+  return { dia: dia, lista: lista, tot: tot, com: com, pendiente: pendiente, gymHora: h.gym, ht: ht, junta: P.junta, objDia: objDia, pico: dia.pico || [], picMac: pic };
 }
 
 /* Sin post-entreno, su proteína pasa a la proteína de las otras comidas (piezas en gramos, de 10 en 10, hasta +40 %).
@@ -638,6 +643,14 @@ function alimentosEn(texto) {
     if (!m) return;
     q = q.slice(0, m.index) + new Array(m[0].length + 1).join(" ") + q.slice(m.index + m[0].length);
     if (ids.indexOf(pr[1]) < 0) { ids.push(pr[1]); pos[pr[1]] = m.index; }
+    /* «una bolsa de patatas de 40 g»: los gramos también pueden ir detrás */
+    var tras = (!m[1] || (NUM[m[1]] && !m[2])) && q.slice(m.index + m[0].length).match(/^\s*(?:de\s+)?(\d+(?:[.,]\d+)?) ?(g|gr|grs|gramos|kg)\b/);
+    if (tras && alimento(pr[1]).u !== "ud") {
+      var nt = parseFloat(tras[1].replace(",", ".")); if (tras[2] === "kg") nt *= 1000;
+      fijos[pr[1]] = nt; var it0 = m.index + m[0].length;
+      q = q.slice(0, it0) + new Array(tras[0].length + 1).join(" ") + q.slice(it0 + tras[0].length);
+      return;
+    }
     if (m[1]) {
       var esUd = alimento(pr[1]).u === "ud", n = NUM[m[1]] || parseFloat(m[1].replace(",", "."));
       if (m[2] === "kg") n *= 1000;
@@ -1100,6 +1113,15 @@ function nombreTentempie(its) {
   var n = partes.length > 1 ? partes.slice(0, -1).join(", ") + " y " + partes[partes.length - 1] : partes[0];
   return n.charAt(0).toUpperCase() + n.slice(1);
 }
+/* Picoteo del día: lo apuntado fuera de las comidas ({n, mac, id, q, h, t}) */
+function picoteoDe(dia) {
+  var t = { k: 0, p: 0, c: 0, f: 0, al: 0 };
+  ((dia && dia.pico) || []).forEach(function (x) {
+    var m = x.mac || {}; t.k += +m.k || 0; t.p += +m.p || 0; t.c += +m.c || 0; t.f += +m.f || 0;
+    if (x.id && ALIMENTOS[x.id]) t.al += (alimento(x.id).al || 0) * (+x.q || 0) * 7;
+  });
+  return t;
+}
 function tentempieNoche(lunes, i) {
   var d = disponibles(lunes), fr = frutasCompradas(lunes).length > 0;
   /* El atún: el que tengas (natural o en aceite); el pan, cualquiera */
@@ -1155,9 +1177,17 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
      salen del hidrato y de la grasa que quedan, a partes según su peso en tus kcal; la proteína no se toca */
   var alK = 0;
   Object.keys(m).forEach(function (k) { if (m[k] && !(dia.fuera[k] && ext[k] && ext[k].mac)) m[k].items.forEach(function (it) { alK += (alimento(it[0]).al || 0) * it[1] * 7; }); });
+  var PIC = picoteoDe(dia); alK += PIC.al;
   if (alK) {
     var kc = T.c * 4, kf = T.f * 9, sh = kc / (kc + kf || 1);
     T.c = Math.max(0, Math.round(T.c - alK * sh / 4)); T.f = Math.max(0, Math.round(T.f - alK * (1 - sh) / 9));
+  }
+  /* El picoteo (lo de entre horas) ya está comido: sale de lo que les toca a las comidas que quedan.
+     Si trae más grasa o proteína de la que queda, lo que sobra sale del hidrato */
+  if (PIC.k) {
+    var exF = Math.max(0, PIC.f - T.f), exP = Math.max(0, PIC.p - T.p);
+    T.p = Math.max(0, Math.round(T.p - PIC.p)); T.f = Math.max(0, Math.round(T.f - PIC.f));
+    T.c = Math.max(0, Math.round(T.c - PIC.c - exF * 9 / 4 - exP)); T.pic = PIC;
   }
   /* Si lo ya comido (hecho o de fuera) se pasa de grasa, esa grasa ya no se puede quitar: sus kcal de más salen del hidrato
      que queda, para que el día no se dispare. La proteína sigue igual */

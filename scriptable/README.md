@@ -48,6 +48,7 @@ Necesitan el widget puesto en algún sitio: es lo que hace que el script se ejec
 Atajos ejecuta el script en segundo plano. El script le pasa las comidas que has marcado como hechas
 (hoy y los dos días anteriores) y aún no están apuntadas, con su hora, y Atajos las registra en Salud.
 Cada comida se apunta una sola vez. Desmarcar en Sofrito no la borra de Salud.
+El picoteo (botón «Apuntar picoteo» en Hoy, o «he picado…» a Lar) también va, cada cosa una vez.
 El tupper de madrugada (03:00) se apunta a las 23:59 del día al que pertenece en la app, para que cada día de Salud sume lo mismo que el de la app.
 Si algo sale mal, abre el script en Scriptable › **Reenviar a Salud lo de hoy** (borra antes lo de hoy en Salud).
 
