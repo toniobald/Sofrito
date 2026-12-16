@@ -48,8 +48,11 @@ async function texto(url, nombre, cab) {
 }
 
 async function cargar(cx) {
-  const datos = JSON.parse(await texto("https://api.github.com/repos/" + cx.repo + "/contents/cocina.json", "cocina.json",
-    { Authorization: "Bearer " + cx.token, Accept: "application/vnd.github.raw", "X-GitHub-Api-Version": "2022-11-28" }));
+  /* Sin conexión (el Llavero no se abre con el iPhone bloqueado: así es como corre el atajo de Salud de madrugada)
+     se usa la última copia de tu plan, la que bajó el widget o el script la última vez que el iPhone estaba desbloqueado */
+  const datos = JSON.parse(cx ? await texto("https://api.github.com/repos/" + cx.repo + "/contents/cocina.json", "cocina.json",
+    { Authorization: "Bearer " + cx.token, Accept: "application/vnd.github.raw", "X-GitHub-Api-Version": "2022-11-28" })
+    : fm.readString(cache("cocina.json")));
   let src = "";
   for (const f of ["data.js", "recetas.js", "engine.js"]) src += (await texto(APP + "js/" + f + "?v=" + Date.now(), f)) + "\n";
   /* El motor de la app, aislado: S es su estado */
@@ -558,8 +561,10 @@ function widget(M, ahora, lista, err, brasa) {
 /* ---------- Arranque ---------- */
 const ahora = new Date();
 let M = null, lista = [], err = null, avisos = 0;
-const cx = await conexion();
-if (!cx) err = "Abre el script en Scriptable para conectarlo.";
+let cx = null;
+try { cx = await conexion(); } catch (e) { cx = null; }
+const copia = fm.fileExists(cache("cocina.json"));
+if (!cx && !copia) err = "Abre el script en Scriptable para conectarlo.";
 else {
   try {
     M = await cargar(cx);
