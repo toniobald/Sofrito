@@ -1179,7 +1179,19 @@ function hojaPico(l, i, refresco) {
   var P = UI.pico;
   if (!P || P.l !== l || P.i !== i) P = UI.pico = { l: l, i: i, id: null, q: "", n: "" };
   var h = "<h2>Apuntar <em>picoteo</em></h2><p class='sub'>Lo que comes fuera de las comidas. No cambia ninguna: cuenta como comido y lo que queda del día se reajusta.</p>";
-  if (P.id) {
+  if (P.foto) {
+    var F = P.foto;
+    h += '<div class="fila" style="gap:12px;align-items:center;margin:4px 0 8px"><img class="fu-mini" src="' + F.url + '" alt=""><span class="peq mut">' + esc(F.nota || "Revisa los gramos: es una estimación.") + "</span></div>";
+    if (!F.items.length) h += '<p class="peq">No he visto comida en la foto. Prueba con otra o apúntalo a mano.</p>';
+    F.items.forEach(function (it, n) {
+      h += '<div class="subgrupo">' + esc(it.nombre) + (it.etiqueta ? " · etiqueta" : "") + "</div>" +
+        '<p class="peq mut" style="margin:0 0 6px">Por 100 g: ' + num(it.kcal) + " kcal · P " + num(it.prot, 1) + " · HC " + num(it.hc, 1) + " · G " + num(it.grasa, 1) + (it.etiqueta ? "" : " (valores típicos)") + "</p>" +
+        '<div class="campo"><label>Cuánto</label><div class="fila"><input class="inp pf-g" data-n="' + n + '" type="number" step="any" inputmode="decimal" value="' + Math.round(it.gramos) + '"><span class="peq mut">g</span></div></div>';
+    });
+    h += '<div id="pf-mac">' + macFoto() + "</div>";
+    if (F.items.length) h += '<button class="btn fuego ancho mt"' + attrs({ a: "pico-foto-ok" }) + ">" + I.check + "Apuntar</button>";
+    h += '<button class="btn sec ancho mt"' + attrs({ a: "pico-otro" }) + ">Volver</button>";
+  } else if (P.id) {
     var a = alimento(P.id), ud = a.u === "ud";
     if (P.n === "") P.n = ud ? 1 : 100;
     h += '<div class="subgrupo">' + esc(a.n) + "</div>" + (a.nota ? '<p class="peq mut" style="margin:0 0 8px">' + esc(a.nota) + "</p>" : "");
@@ -1188,6 +1200,10 @@ function hojaPico(l, i, refresco) {
     h += '<button class="btn fuego ancho mt"' + attrs({ a: "pico-ok" }) + ">" + I.check + "Apuntar</button>";
     h += '<button class="btn sec ancho mt"' + attrs({ a: "pico-otro" }) + ">Elegir otra cosa</button>";
   } else {
+    h += '<label class="btn sec ancho">' + I.foto + '<input type="file" id="pi-foto" accept="image/*" hidden><span id="pi-foto-t">Hazle una foto (plato, bolsa o etiqueta)</span></label>' +
+      '<input id="pi-nota" class="inp ot-q" style="margin-top:8px" placeholder="Opcional: «me como la mitad», «3 trozos»…" autocomplete="off">' +
+      '<p class="peq mut" style="margin:6px 0 10px">' + (IA.activa() ? "Gemini mira la foto y estima qué es y cuánto. Si se ve la etiqueta, usa sus valores." : "Para la foto hace falta Gemini: conéctalo en Ajustes › La Brasa · IA.") + "</p>";
+    h += '<div class="subgrupo">O búscalo</div>';
     h += '<input id="pi-q" class="inp ot-q" type="search" placeholder="Busca: roscón, patatas, cerveza…" autocomplete="off" value="' + esc(P.q) + '"><div id="pi-lista">' + listaPico() + "</div>";
     h += '<div class="subgrupo">Si no está: a mano</div><p class="peq mut" style="margin:0 0 6px">Copia la etiqueta o ponlo a ojo.</p>';
     h += '<div class="campo"><label>Qué era</label><input class="inp ot-q" id="pm-n" style="width:60%" placeholder="Bombón, canapé…"></div>';
@@ -1198,6 +1214,11 @@ function hojaPico(l, i, refresco) {
   }
   if (refresco) { var hj = $("#hoja"), y = hj.scrollTop; hj.innerHTML = '<div class="asa"></div>' + h; hj.scrollTop = y; FX.hapticos(hj); }
   else abrirHoja(h);
+}
+function macFoto() {
+  var t = { k: 0, p: 0, c: 0, f: 0 };
+  UI.pico.foto.items.forEach(function (it) { var g = (+it.gramos || 0) / 100; t.k += it.kcal * g; t.p += it.prot * g; t.c += it.hc * g; t.f += it.grasa * g; });
+  return '<div class="meal-r" style="margin:8px 0 4px"><span><b>' + num(t.k) + "</b> kcal</span><span>P <b>" + num(t.p) + "</b></span><span>HC <b>" + num(t.c) + "</b></span><span>G <b>" + num(t.f) + "</b></span></div>";
 }
 function cantPico() { var v = parseFloat(String(UI.pico.n).replace(",", ".")); return v > 0 ? v : 0; }
 function macPico() {
@@ -1217,12 +1238,15 @@ function listaPico() {
   return r.slice(0, 30).map(function (id) { var a = alimento(id); return '<button class="opcion"' + attrs({ a: "pico-elige", id: id }) + '><span class="n">' + esc(a.n) + "<small>" + (a.u === "ud" ? "por " + (a.ul ? a.ul[0] : "unidad") : "100 g") + ": " + num(a.m.k) + " kcal · P " + num(a.m.p) + " · HC " + num(a.m.c) + " · G " + num(a.m.f) + "</small></span></button>"; }).join("");
 }
 function apuntarPico(l, i, x) {
-  var d = S.semanas[l].dias[i], ah = new Date();
-  x.h = pad(ah.getHours()) + ":" + pad(ah.getMinutes()); x.t = Date.now();
-  ["k", "p", "c", "f"].forEach(function (z) { x.mac[z] = Math.round((+x.mac[z] || 0) * 10) / 10; });
-  d.pico = (d.pico || []).concat([x]);
+  var d = S.semanas[l].dias[i], ah = new Date(), xs = [].concat(x), k = 0;
+  xs.forEach(function (y, n) {
+    y.h = pad(ah.getHours()) + ":" + pad(ah.getMinutes()); y.t = Date.now() + n;
+    ["k", "p", "c", "f"].forEach(function (z) { y.mac[z] = Math.round((+y.mac[z] || 0) * 10) / 10; });
+    k += y.mac.k;
+  });
+  d.pico = (d.pico || []).concat(xs);
   guardar(); cerrarHoja(true); FX.s("check"); UI.pico = null;
-  toast("Apuntado: " + x.n + " · " + num(x.mac.k) + " kcal. El resto del día ya está reajustado");
+  toast("Apuntado: " + (xs.length === 1 ? xs[0].n : xs.length + " cosas") + " · " + num(k) + " kcal. El resto del día ya está reajustado");
 }
 
 /* Solo cuando hay tápers guardados: usar uno o pedir otro plato al azar */
@@ -1697,7 +1721,15 @@ var ACC = {
   "otra-borrar": function () { var O = UI.otra, d = S.semanas[O.l].dias[O.i]; if (d.otra) delete d.otra[O.k]; guardar(); cerrarHoja(true); FX.s("cambio"); toast("Vuelves a lo del plan"); },
   pico: function (e) { UI.pico = null; hojaPico(e.l, +e.i); return false; },
   "pico-elige": function (e) { UI.pico.id = e.id; UI.pico.n = ""; FX.s("tap"); hojaPico(UI.pico.l, UI.pico.i, true); return false; },
-  "pico-otro": function () { UI.pico.id = null; FX.s("tap"); hojaPico(UI.pico.l, UI.pico.i, true); return false; },
+  "pico-foto-ok": function () {
+    var P = UI.pico, xs = P.foto.items.filter(function (it) { return +it.gramos > 0; }).map(function (it) {
+      var g = it.gramos / 100;
+      return { n: it.nombre + " · " + num(it.gramos) + " g" + (it.etiqueta ? "" : " (foto)"), q: +it.gramos, mac: { k: it.kcal * g, p: it.prot * g, c: it.hc * g, f: it.grasa * g } };
+    });
+    if (!xs.length) { toast("Pon cuánto"); return false; }
+    apuntarPico(P.l, P.i, xs);
+  },
+  "pico-otro": function () { UI.pico.id = null; UI.pico.foto = null; FX.s("tap"); hojaPico(UI.pico.l, UI.pico.i, true); return false; },
   "pico-ok": function () {
     var P = UI.pico, q = cantPico(); if (!q) { toast("Pon cuánto"); return false; }
     var a = alimento(P.id), m = macros(P.id, q);
@@ -2205,11 +2237,31 @@ function iniciar() {
       document.querySelectorAll(".fc-op").forEach(function (b) { b.style.display = (qf ? b.dataset.txt.indexOf(qf) >= 0 : !b.dataset.otra) ? "" : "none"; });
     }
     if (ev.target.id === "pi-q" && UI.pico) { UI.pico.q = ev.target.value; $("#pi-lista").innerHTML = listaPico(); }
+    if (ev.target.classList && ev.target.classList.contains("pf-g") && UI.pico && UI.pico.foto) { UI.pico.foto.items[+ev.target.dataset.n].gramos = parseFloat(String(ev.target.value).replace(",", ".")) || 0; $("#pf-mac").innerHTML = macFoto(); }
     if (ev.target.id === "pi-n" && UI.pico) { UI.pico.n = ev.target.value; $("#pi-mac").innerHTML = macPico(); }
     if (ev.target.id === "ot-q" && UI.otra) { UI.otra.q = ev.target.value; $("#ot-lista").innerHTML = listaOtra(); }
   });
   document.addEventListener("change", function (ev) {
     var el = ev.target;
+    if (el.id === "pi-foto") {
+      var fp = el.files[0]; if (!fp || !UI.pico) return;
+      if (!IA.activa()) { toast("Conecta Gemini en Ajustes › La Brasa · IA"); return; }
+      var nota = ($("#pi-nota") || {}).value || "", Pp = UI.pico;
+      $("#pi-foto-t").textContent = "Mirando la foto…";
+      prepararFoto(fp).then(function (f) {
+        return IA.foto(f.b64, nota.trim()).then(function (o) {
+          if (UI.pico !== Pp) return;
+          Pp.foto = { url: f.url, nota: o.nota || "", items: (o.items || []).map(function (it) {
+            return { nombre: String(it.nombre || "Picoteo").slice(0, 60), gramos: Math.max(0, +it.gramos || 0), kcal: Math.max(0, +it.kcal || 0), prot: Math.max(0, +it.prot || 0), hc: Math.max(0, +it.hc || 0), grasa: Math.max(0, +it.grasa || 0), etiqueta: !!it.etiqueta };
+          }) };
+          FX.s("tap"); hojaPico(Pp.l, Pp.i, true);
+        });
+      }).catch(function (e) {
+        var t = $("#pi-foto-t"); if (t) t.textContent = "Hazle una foto (plato, bolsa o etiqueta)";
+        toast(e.message === "tope" ? "Hoy ya has usado todas las consultas a Gemini" : e.message === "saturado" ? "Gemini está saturado: prueba en un rato o búscalo en la lista" : "No he podido leer la foto: " + e.message);
+      });
+      return;
+    }
     if (el.id === "fu-foto") {
       var fl = el.files[0]; if (!fl) return;
       $("#fu-foto-t").textContent = "Preparando…";
