@@ -235,6 +235,8 @@ var ALIMENTOS_MAS = {
   cacahuetes: { n: "Cacahuetes tostados", sec: "desp", u: "g", est: "crudo", m: { k: 590, p: 26, c: 11, f: 49 }, syn: ["cacahuetes"], extra: true },
   pistachos: { n: "Pistachos", sec: "desp", u: "g", est: "crudo", m: { k: 570, p: 20, c: 17, f: 46 }, syn: ["pistachos"], extra: true },
   chocolate: { n: "Chocolate negro 70 %", sec: "desp", u: "g", est: "crudo", m: { k: 580, p: 8, c: 30, f: 45 }, syn: ["chocolate negro", "chocolate"], extra: true },
+  edulcorante: { n: "Edulcorante (sucralosa, stevia…)", sec: "desp", u: "g", est: "envase", m: { k: 0, p: 0, c: 0, f: 0 }, syn: ["edulcorante", "sacarina", "stevia", "sucralosa", "eritritol"], extra: true },
+  vainilla: { n: "Aroma de vainilla", sec: "desp", u: "g", est: "envase", m: { k: 0, p: 0, c: 0, f: 0 }, syn: ["vainilla", "esencia de vainilla", "aroma de vainilla"], extra: true },
   cacao: { n: "Cacao puro en polvo", sec: "desp", u: "g", est: "crudo", m: { k: 360, p: 20, c: 15, f: 20 }, syn: ["cacao en polvo", "cacao puro", "cola cao", "colacao"], extra: true },
   crema_cacao: { n: "Crema de cacao", sec: "desp", u: "g", est: "crudo", m: { k: 540, p: 6, c: 57, f: 31 }, syn: ["nutella", "nocilla", "crema de cacao"], extra: true },
   mermelada: { n: "Mermelada", sec: "desp", u: "g", est: "crudo", m: { k: 250, p: 0.4, c: 60, f: 0 }, syn: ["mermelada"], extra: true },
