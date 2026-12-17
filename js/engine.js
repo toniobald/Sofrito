@@ -1231,6 +1231,9 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
   pend.forEach(function (k) { m[k].items.forEach(function (it) { if (it[2] === "c" && !it[3] && it[1] < minHidrato(it[0])) it[1] = minHidrato(it[0]); }); });
   /* Y techo: nadie se come 600 g de patata en un plato, venga de la receta o del reparto */
   pend.forEach(function (k) { m[k].items.forEach(function (it) { if (it[2] === "c" && !it[3]) it[1] = Math.min(it[1], topeSencillo(it[0])); }); });
+  /* …ni del tope de su receta (un bizcocho con 100 g de avena no hay quien se lo coma en un desayuno) */
+  function topeReceta(k, id) { var r = m[k].ref; return r && r.max && r.max[id] != null ? r.max[id] : Infinity; }
+  pend.forEach(function (k) { m[k].items.forEach(function (it) { it[1] = Math.min(it[1], topeReceta(k, it[0])); }); });
   /* Despensa: no más claras al día de las que te quedan (repartidas hasta la compra) */
   if (CIERRE.clarasDia != null) {
     var clRest = CIERRE.clarasDia;
@@ -1302,7 +1305,7 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
   }
   function maxDe1(x) {
     /* En el tentempié de madrugada la fruta puede ser doble: es lo que termina de rellenar el día */
-    if (alimento(x.it[0]).sec === "fruta") return Math.max(x.it[1], deMadrugada(x.k) && !(m[x.k].ref && m[x.k].ref.tentempie) ? 1 : 2);
+    if (alimento(x.it[0]).sec === "fruta") return Math.max(x.it[1], Math.min(topeReceta(x.k, x.it[0]), deMadrugada(x.k) && !(m[x.k].ref && m[x.k].ref.tentempie) ? 1 : 2));
     /* Topes del tentempié, salvo que sea lo único que queda del día (comiste fuera): entonces llena lo que falte */
     if (deMadrugada(x.k) && otraAntes && TOPE_NOCHE[x.it[0]] && x.it[1] >= TOPE_NOCHE[x.it[0]]) return x.it[1];
     if (deMadrugada(x.k) && otraAntes && TOPE_NOCHE[x.it[0]]) return Math.min(TOPE_NOCHE[x.it[0]], maxDe0(x));
@@ -1315,7 +1318,7 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     return maxDe0(x);
   }
   function maxDe0(x) {
-    var id = x.it[0], tope = Math.max(x.it[1], x.it[2] === "p" && alimento(id).u === "g" ? Math.min(topeSencillo(id), CIERRE.protMax) : topeSencillo(id));
+    var id = x.it[0], tope = Math.max(x.it[1], Math.min(topeReceta(x.k, id), x.it[2] === "p" && alimento(id).u === "g" ? Math.min(topeSencillo(id), CIERRE.protMax) : topeSencillo(id)));
     if (x.k !== "comida" && x.k !== "cena") return Math.max(x.it[1], tope);
     var sitio = maxPlato - pesoPlato(m[x.k].items), ph = pesoHecho([id, 1]);
     return Math.max(x.it[1], Math.min(tope, x.it[1] + (ph > 0 ? sitio / ph : 0)));

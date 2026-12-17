@@ -898,6 +898,7 @@ var DESAYUNOS = [
   { id: "bizcocho_avena_micro", n: "Bizcocho de avena, plátano y whey al micro", peso: 3,
     ing: [["avena", 40, "c"], ["whey", 30, "p"], ["platano", 1, "x"], ["leche_entera", 80, "x"], ["miel", 15, "x"], ["chocolate", 10, "x"]],
     liq: { id: "leche_entera", con: "avena", r: 2 },
+    max: { avena: 60, platano: 1 },
     pasos: ["Bate la avena, medio plátano, la leche (el doble que de avena: tiene que quedar una masa espesa pero que se mueva), la proteína (mejor de vainilla), la miel y 1 cucharadita de polvo de hornear.",
       "Echa la mezcla en un cuenco grande: tiene que sobrar espacio, porque va a subir en el microondas.",
       "Corta en rodajas la otra mitad del plátano y ponla por encima.",
