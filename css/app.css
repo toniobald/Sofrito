@@ -750,3 +750,6 @@ input, select, textarea, .inp, .sel { font-size: 16px; }
 .comi-t .cm-g { width: 84px; padding: 8px 10px; }
 .comi-b { margin-top: 10px; }
 .comi-t .fila small { min-width: 58px; }
+.extra-v { margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; background: var(--fuego-s, rgba(214, 90, 40, .1)); font-size: 14px; }
+.extra-v b { color: var(--fuego); margin-right: 4px; }
+.extra-v + .extra-v { margin-top: 4px; }
