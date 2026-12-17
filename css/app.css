@@ -745,3 +745,8 @@ input, select, textarea, .inp, .sel { font-size: 16px; }
 .sen-c .chip { flex-shrink: 0; }
 .pico { margin: 14px 0 4px; }
 .pico .tabla-ing { margin-top: 4px; }
+.comi-t > div > span:first-child { flex: 1; }
+.comi-t .fila { display: flex; align-items: center; gap: 6px; }
+.comi-t .cm-g { width: 84px; padding: 8px 10px; }
+.comi-b { margin-top: 10px; }
+.comi-t .fila small { min-width: 58px; }
