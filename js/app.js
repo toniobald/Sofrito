@@ -312,6 +312,8 @@ function tarjetaComida(L, i, x, dia, abierta, clave) {
   h += '<button class="meal-r"' + attrs({ a: "abrir", c: clave }) + ">" +
     (est === "sin" ? "<span>sin estimar · toca para calcular</span>" : est === "pend" ? '<span class="calc">Calculando… 1-2 min</span>' : est === "err" ? '<span style="color:var(--fuego)">No se pudo calcular</span>' :
       (est === "ok" ? "<span>≈</span>" : "") + "<span><b>" + num(x.mac.k) + "</b> kcal</span><span>P <b>" + num(x.mac.p) + "</b></span><span>HC <b>" + num(x.mac.c) + "</b></span><span>G <b>" + num(x.mac.f) + "</b></span>") + '<span class="mas">' + I.flecha + "</span></button>";
+  /* Postre y batido, a la vista sin abrir la tarjeta: si no se ven, se olvidan */
+  if (!x.fuera) h += extrasVista(x.items);
   h += '<div class="meal-det"><div>';
   if (x.fuera) {
     h += '<p class="fuera-msg" style="margin-top:10px">' + (ex && ex.desc ? esc(ex.desc) : "Fuera, en casa de alguien o ya preparada. " + (esPlato && p.batch ? "Si el táper ya estaba hecho, queda guardado." : "No cuenta en la compra.")) + "</p>";
@@ -338,6 +340,16 @@ function tarjetaComida(L, i, x, dia, abierta, clave) {
 }
 
 /* Lo que va aparte del plato: el postre, el batido de proteína y el puñado de frutos secos */
+function extrasVista(items) {
+  var de = function (it) {
+    var c = cantidad(it[0], it[1]), n = nombreSimple(it[0]).toLowerCase().replace(/ \(.*\)/, "");
+    return normTxt(c).indexOf(normTxt(n).split(" ")[0].replace(/s$/, "")) >= 0 ? c : c + " de " + n;
+  };
+  var pos = items.filter(function (it) { return it[3] === "postre" && alimento(it[0]).m.k; }), bat = items.filter(function (it) { return it[3] === "batido"; }), h = "";
+  if (pos.length) h += '<div class="extra-v"><b>+ Postre</b> ' + esc(pos.map(de).join(", ").replace(/, ([^,]*)$/, " y $1")) + "</div>";
+  if (bat.length) h += '<div class="extra-v"><b>+ Batido</b> ' + esc(bat.map(function (it) { return cantidad(it[0], it[1]); }).join(" + ")) + " de whey</div>";
+  return h;
+}
 function aparteHTML(items) {
   var de = function (it) {
     var c = cantidad(it[0], it[1]), n = nombreSimple(it[0]).toLowerCase().replace(/ \(.*\)/, "");
@@ -345,9 +357,9 @@ function aparteHTML(items) {
     return normTxt(c).indexOf(normTxt(n).split(" ")[0].replace(/s$/, "")) >= 0 ? c : c + " de " + n;
   };
   var h = "", pos = items.filter(function (it) { return it[3] === "postre"; });
-  if (pos.length) h += '<p class="peq mut" style="margin:4px 0 0">De postre: ' + esc(pos.map(de).join(" y ")) + "</p>";
+
   items.forEach(function (it) {
-    if (it[3] === "batido") h += '<p class="peq" style="margin:4px 0 0"><b>Batido:</b> ' + esc(cantidad(it[0], it[1])) + " de proteína en polvo con agua (o leche si te cabe). Es lo que falta para llegar a tu proteína.</p>";
+    if (it[3] === "batido") h += '<p class="peq mut" style="margin:4px 0 0">El batido es lo que falta para llegar a tu proteína. Si no te apetece beberlo, mézclalo con el skyr del postre.</p>';
     if (it[3] === "extra") h += '<p class="peq" style="margin:4px 0 0"><b>Aparte:</b> ' + esc(de(it)) + ", es la grasa que te falta para el día.</p>";
   });
   return h;

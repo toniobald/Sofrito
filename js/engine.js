@@ -1672,7 +1672,9 @@ function redondearCierre(m, pend, tot, T, tope, deMadrugada) {
 function nombreDeLoComido(items) {
   var ns = [];
   items.forEach(function (it) {
-    if (it[0] === "aceite" || it[0] === "sal") return;
+    /* El título es el plato: ni aceite, ni lo que no tiene kcal (edulcorante, vainilla), ni el postre o el batido de aparte */
+    if (it[0] === "aceite" || it[0] === "spray" || it[0] === "sal" || !alimento(it[0]).m.k) return;
+    if ((it[3] === "postre" || it[3] === "batido") && items.some(function (x) { return !x[3] && x[0] !== "spray" && x[0] !== "aceite"; })) return;
     var n = alimento(it[0]).n.replace(/\s*\(.*?\)/g, "").trim();
     if (ns.indexOf(n) < 0) ns.push(n);
   });
