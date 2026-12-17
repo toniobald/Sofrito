@@ -436,6 +436,17 @@ function comidasDia(lunes, i) {
   /* El día cierra en tus objetivos: kcal, proteína y grasa (lo que aún no has comido se ajusta) */
   CIERRE.huevosDia = huevosDelDia(sumaDias(lunes, i)); CIERRE.clarasDia = clarasDelDia(sumaDias(lunes, i));
   CIERRE.T = null; cerrarDia(m, dia, ext, otra, P.keys, h, lunes); var objDia = CIERRE.T && (CIERRE.T.al || CIERRE.T.sobraF || CIERRE.T.ajusteF) ? CIERRE.T : null;
+  /* Lo que se moja sigue a lo que se moja: si el cierre sube la avena, la leche sube con ella (receta con «liq»).
+     La avena baja lo justo para que el plato tenga las mismas kcal que dio el cierre */
+  for (var kl in m) {
+    var rl = m[kl].ref; if (!rl || !rl.liq || dia.hecho[kl]) continue;
+    var av = null, le = null;
+    m[kl].items.forEach(function (it) { if (it[0] === rl.liq.con && !av) av = it; if (it[0] === rl.liq.id && !le) le = it; });
+    if (!av || !le) continue;
+    var kTot = macros(av[0], av[1]).k + macros(le[0], le[1]).k, kAv = macros(av[0], 1).k, kLe = macros(le[0], 1).k;
+    av[1] = Math.max(minHidrato(av[0]), Math.round(kTot / (kAv + rl.liq.r * kLe) / 5) * 5);
+    le[1] = Math.round(av[1] * rl.liq.r / 10) * 10;
+  }
   /* El tupper de madrugada se llama por lo que lleva de verdad tras el cierre (si quita la fruta, el título no la nombra) */
   for (var kt in m) if (m[kt].ref && m[kt].ref.tentempie && !dia.hecho[kt]) { m[kt].ref.n = nombreTentempie(m[kt].items); m[kt].ref.ing = m[kt].items; }
   /* El nombre dice los huevos que lleva de verdad: si el cierre ha cambiado claras por huevos, el título cambia con él */
