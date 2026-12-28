@@ -447,6 +447,12 @@ function comidasDia(lunes, i) {
     av[1] = Math.max(minHidrato(av[0]), Math.round(kTot / (kAv + rl.liq.r * kLe) / 5) * 5);
     le[1] = Math.round(av[1] * rl.liq.r / 10) * 10;
   }
+  /* El pan, en rebanadas enteras de tu pan (Ajustes): 150 g no se cortan, 3 rebanadas sí */
+  for (var kpn in m) if (!dia.hecho[kpn] && !(dia.fuera && dia.fuera[kpn]) && !otra[kpn]) m[kpn].items.forEach(function (it) {
+    var ap = alimento(it[0]); if (ap.sec !== "pan" || ap.u !== "g" || /tortitas|biscotes|pan_burger|pita|tortilla/.test(it[0])) return;
+    var rb = it[0] === (S.cfg.pan || "pan") ? +S.cfg.rebanada || 30 : 30;
+    it[1] = Math.max(rb, Math.round(it[1] / rb) * rb);
+  });
   /* El tupper de madrugada se llama por lo que lleva de verdad tras el cierre (si quita la fruta, el título no la nombra) */
   for (var kt in m) if (m[kt].ref && m[kt].ref.tentempie && !dia.hecho[kt]) { m[kt].ref.n = nombreTentempie(m[kt].items); m[kt].ref.ing = m[kt].items; }
   /* El nombre dice los huevos que lleva de verdad: si el cierre ha cambiado claras por huevos, el título cambia con él */
@@ -1734,6 +1740,11 @@ function topeSencillo(id) {
 function redondeoSencillo(id, q) {
   var a = alimento(id);
   if (a.u === "ud") return Math.max(id === "huevo" ? 2 : 0.5, Math.round(q * (id === "arroz" ? 2 : 1)) / (id === "arroz" ? 2 : 1));
+  /* El pan va en rebanadas enteras: las de tu pan (Ajustes) o de 30 g */
+  if (a.sec === "pan" && !/tortitas|biscotes|pan_burger|pita|tortilla/.test(id)) {
+    var rb = id === (S.cfg.pan || "pan") ? +S.cfg.rebanada || 30 : 30;
+    return Math.max(rb, Math.round(q / rb) * rb);
+  }
   var paso = a.m.k > 250 ? 10 : 25, min = tipoSencillo(id) === "p" ? 100 : paso * 2;
   return Math.max(min, Math.round(q / paso) * paso);
 }
