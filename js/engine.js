@@ -515,7 +515,7 @@ function comidasDia(lunes, i) {
 /* Pre-entreno (comida a 2 h 30 o menos del gym): proteína como mucho 0,4 g/kg (tope de la dosis por toma de la ISSN, 2017)
    y grasa baja (las guías piden comida previa baja en grasa y fibra; el tope de 15 g es nuestra forma de concretarlo).
    La proteína que no entra aquí pasa a la comida siguiente. */
-var PRE = { min: 150, pKg: 0.4, pSinPeso: 40, grasa: 15 };
+var PRE = { min: 150, pKg: 0.25, pSinPeso: 25, grasa: 8, kcal1h: 300, kcal: 400 };
 /* Estimación de calorías. Gasto en reposo: Mifflin-St Jeor (1990), la ecuación que más veces acierta
    dentro de un ±10 % (Frankenfield 2005). Por un factor de actividad. Objetivo: ritmo de cambio de peso por
    semana; para perder grasa conservando músculo, 0,5–1 % del peso a la semana (Helms 2014). ~7.700 kcal por kg.
@@ -1231,6 +1231,23 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     if (cocinado) its.push(["spray", 2, "x"]);
   });
   if (!pend.length) return null;
+  /* Pre-entreno ligero: con el gym a menos de 2 h y media, nada de grasas de relleno (crema de cacahuete, chocolate…)
+     y como mucho ~350 kcal si falta 1 h o ~450 si faltan más. No crece al cuadrar: lo que no cabe va al resto del día */
+  var preLig = {};
+  pend.forEach(function (k) {
+    if (!dia.gym || !h || !h.gym || !h[k] || deMadrugada(k)) return;
+    var gap = minD(h.gym) - minD(h[k]); if (!(gap > 0 && gap <= PRE.min)) return;
+    /* Lo que mejor funciona antes de pesas (ISSN 2017, ACSM 2016): hidrato fácil y algo de proteína, casi sin grasa
+       ni fibra. Con 1 h: un plátano y un cacito de whey con agua (~210 kcal). Con más margen, además 2 tortitas de arroz con miel */
+    var its = [["platano", 1, "c"], [CIERRE.whey, 25, "p"]];
+    if (gap > 75) its.push(["tortitas_arroz", 20, "c"], ["miel", 10, "x"]);
+    m[k].items = its;
+    m[k].ref = Object.create(m[k].ref || {});
+    m[k].ref.n = gap > 75 ? "Plátano, tortitas de arroz con miel y whey con agua" : "Plátano y batido de whey con agua";
+    m[k].ref.ing = m[k].items; m[k].ref.pre = true; m[k].ref.sencillo = false; m[k].ref.racion = false;
+    m[k].ref.pasos = ["Bate el cacito de whey con 250–300 ml de agua fría.", gap > 75 ? "Cómete el plátano y las tortitas con la miel, 1–2 h antes de entrenar." : "Cómete el plátano con el batido, una hora antes de entrenar."];
+    preLig[k] = true;
+  });
   var platos = pend.filter(function (k) { return k === "comida" || k === "cena"; }), platosTodos = platos;
   var esPre = function (k) { return !!(m[k].ref && m[k].ref.pre); };
   /* Suelo de hidrato: ningún plato pendiente con menos de media ración, venga de donde venga */
@@ -1310,6 +1327,7 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     return maxDe1(x);
   }
   function maxDe1(x) {
+    if (preLig[x.k]) return x.it[1];
     /* En el tentempié de madrugada la fruta puede ser doble: es lo que termina de rellenar el día */
     if (alimento(x.it[0]).sec === "fruta") return Math.max(x.it[1], Math.min(topeReceta(x.k, x.it[0]), deMadrugada(x.k) && !(m[x.k].ref && m[x.k].ref.tentempie) ? 1 : 2));
     /* Topes del tentempié, salvo que sea lo único que queda del día (comiste fuera): entonces llena lo que falte */
@@ -1333,6 +1351,7 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
      y menos carne, y la proteína que falte la pone el batido (la que menos kcal y grasa trae por gramo) */
   var apretado = false;
   function minDe(x) {
+    if (preLig[x.k]) return x.it[1];
     var a = alimento(x.it[0]);
     /* Lo que ya está en una ración mínima de verdad no baja de ahí (o se queda o se quita entero, abajo) */
     if (MINIMO[x.it[0]] && x.it[1] >= MINIMO[x.it[0]]) return Math.min(x.it[1], Math.max(MINIMO[x.it[0]], minDe0(x)));
@@ -1360,10 +1379,10 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     return falta;
   }
   function batido() {
-    var b = busca(pend, function (it) { return it[3] === "batido"; })[0] || busca(pend, function (it) { return it[0] === CIERRE.whey; })[0];
+    var b = busca(pend, function (it, k) { return it[3] === "batido" && !preLig[k]; })[0] || busca(pend, function (it, k) { return it[0] === CIERRE.whey && !preLig[k]; })[0];
     if (b) return b;
     /* El batido va con el post-entreno si lo hay; si no, con la comida más ligera que quede */
-    var k = ["post", "comida", "cena", "desayuno"].filter(function (x) { return pend.indexOf(x) >= 0; })[0] || pend[0];
+    var k = ["post", "comida", "cena", "desayuno"].filter(function (x) { return pend.indexOf(x) >= 0 && !preLig[x]; })[0] || pend[0];
     var it = [CIERRE.whey, 0, "x", "batido"]; m[k].items.push(it);
     return { it: it, k: k };
   }
@@ -1403,7 +1422,7 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     /* Y la avena, con su cucharada de crema de cacahuete (hasta 15 g) */
     var cf = macros("cacahuete", 1).f;
     ["desayuno", "post"].forEach(function (k) {
-      if (pend.indexOf(k) < 0 || falta < 1) return;
+      if (pend.indexOf(k) < 0 || falta < 1 || preLig[k]) return;
       var its = m[k].items;
       if (!its.some(function (it) { return it[0] === "avena" && !it[3]; })) return;
       var cc = null; its.forEach(function (it) { if (it[0] === "cacahuete" && !it[3]) cc = it; });
@@ -1440,7 +1459,7 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
         if (b2) b2.it[1] = Math.min(CIERRE.wheyMax, b2.it[1] + dP / macros(CIERRE.whey, 1).p);
       }
     } else if (dP < -0.5) {
-      var bb = busca(pend, function (it) { return it[3] === "batido"; })[0] || busca(pend, function (it) { return it[0] === CIERRE.whey; })[0];
+      var bb = busca(pend, function (it, k) { return it[3] === "batido" && !preLig[k]; })[0] || busca(pend, function (it, k) { return it[0] === CIERRE.whey && !preLig[k]; })[0];
       if (bb) { var pw2 = macros(CIERRE.whey, 1).p, q0 = bb.it[1]; var nq0 = Math.max(0, q0 + dP / pw2); if (nq0 > 0 && nq0 < MINIMO.whey) nq0 = q0 >= MINIMO.whey ? MINIMO.whey : 0; bb.it[1] = nq0; dP -= (bb.it[1] - q0) * pw2; }
       if (dP < -0.5) dP = mover(busca(pend, function (it) { return it[3] === "postre" && it[0] === "skyr"; }).map(function (x) { return x; }), "p", dP);
       if (dP < -0.5) dP = mover(protes(), "p", dP);
@@ -1452,7 +1471,7 @@ function cerrarDia(m, dia, ext, otra, orden, h, lunes) {
     /* Sin aceite para cuadrar: si falta grasa, huevos enteros en lugar de claras o pavo en lonchas (misma proteína) */
     if (SOLO_SPRAY && dF > 2) { huevosPorMagro(dF); t = tot(); dF = T.f - t.f; }
     if (Math.abs(dF) > 0.5) {
-      var mandos = aceites().map(function (x) { return { it: x.it, max: esPre(x.k) ? Math.max(x.it[1], 10) : deMadrugada(x.k) ? NOCHE.aceite : CIERRE.aceiteMax }; });
+      var mandos = aceites().map(function (x) { return { it: x.it, max: preLig[x.k] ? x.it[1] : esPre(x.k) ? Math.max(x.it[1], 10) : deMadrugada(x.k) ? NOCHE.aceite : CIERRE.aceiteMax }; });
       /* Primero los platos que no van antes del gym */
       mandos.sort(function (a, b) { return a.max - b.max; }).reverse();
       if (!SOLO_SPRAY && pend.indexOf("desayuno") >= 0 && m.desayuno.items.some(function (it) { return alimento(it[0]).sec === "pan"; })) {
